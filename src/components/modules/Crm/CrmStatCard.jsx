@@ -22,7 +22,7 @@ const CrmStatCard = ({ icon: Icon, label, value, detail, tone = 'neutral', class
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'flex min-h-[7.5rem] flex-col justify-between rounded-2xl border p-4 text-left transition-shadow sm:p-5',
+        'flex min-h-[7.5rem] min-w-0 flex-col justify-between gap-2 rounded-2xl border p-3.5 text-left transition-shadow sm:p-5',
         onClick && 'cursor-pointer hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
         style.card, className
       )}
@@ -37,8 +37,8 @@ const CrmStatCard = ({ icon: Icon, label, value, detail, tone = 'neutral', class
         )}
       </div>
       <div>
-        <p className={cn('text-3xl font-bold tracking-tight tabular-nums sm:text-4xl', style.value)}>{value ?? '—'}</p>
-        {detail && <p className={cn('mt-1 text-xs leading-5', style.label)}>{detail}</p>}
+        <p className={cn('break-words text-2xl font-bold tracking-tight tabular-nums sm:text-4xl', style.value)}>{value ?? '—'}</p>
+        {detail && <p className={cn('mt-1 break-words text-xs leading-5', style.label)}>{detail}</p>}
       </div>
     </Tag>
   );
