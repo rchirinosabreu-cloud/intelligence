@@ -142,3 +142,28 @@ test('cliente no aprobó renombra el estado perdido legado sin duplicarlo', asyn
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+
+// Chatear desde el celular (28 de noviembre de 2026): «Abrir chat» lleva la conversación a pantalla completa, con la
+// caja de respuesta pegada abajo y sin desplazamiento lateral; la flecha vuelve a la ficha. En escritorio no aparece.
+test('mobile: the WhatsApp chat opens full screen with the reply box at the bottom', async () => {
+  const { page, errors } = await open({ width: 360, height: 740, mobile: true }, '/crm/oportunidades/lead-rous');
+  try {
+    await page.locator('[data-wa-open-full]').click();
+    const dialog = page.getByRole('dialog', { name: 'Conversación de WhatsApp' });
+    await dialog.waitFor();
+    const box = await dialog.boundingBox();
+    assert.deepEqual([box.x, box.y, box.width, box.height], [0, 0, 360, 740]);
+    const reply = await dialog.getByLabel('Responder por WhatsApp').boundingBox();
+    assert.ok(reply.y + reply.height <= 740 && reply.y > 600, `la caja de respuesta queda abajo (${reply.y})`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+    await page.screenshot({ path: 'output/crm/mobile-whatsapp-full.png' });
+    await dialog.getByRole('button', { name: 'Volver a la oportunidad' }).click();
+    await page.locator('[data-wa-open-full]').waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+  const desktop = await open({ width: 1440, height: 1000 }, '/crm/oportunidades/lead-rous');
+  try {
+    await desktop.page.locator('[data-crm-whatsapp]').waitFor();
+    assert.equal(await desktop.page.locator('[data-wa-open-full]').isVisible(), false);
+  } finally { await desktop.page.close(); }
+});

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
-import { MessageCircle, SendMessage, Check, AlertCircle, Loader2, Megaphone, Clock, ShieldCheck, Sparkles } from '@/components/ui/icons';
+import { MessageCircle, SendMessage, Check, AlertCircle, Loader2, Megaphone, Clock, ShieldCheck, Sparkles, ArrowLeft, ExpandView, ChevronDown } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { useCrmWhatsApp, useSendWhatsApp, useSetWhatsAppBria } from './crmApi';
 import { formatDateTime } from './crmPresentation';
@@ -69,25 +70,31 @@ const BRIEF_ROWS = [
   ['timeline', 'Para cuándo'], ['budget', 'Presupuesto']
 ];
 
-/** Lo que Bria averiguó en la conversación, para que el equipo no tenga que leerla entera. */
-const BriaBrief = ({ brief }) => {
+/** Lo que Bria averiguó en la conversación, para que el equipo no tenga que leerla entera. En el chat a pantalla
+ *  completa del celular empieza cerrado, para que los mensajes queden a la vista. */
+const BriaBrief = ({ brief, collapsed = false }) => {
   const rows = BRIEF_ROWS.filter(([key]) => brief?.[key]);
   if (!rows.length && !brief?.summary) return null;
   return (
-    <div className="mb-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/60" data-wa-brief>
-      <p className="brain-type-label mb-1.5 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-brand-cyan-deep dark:text-brand-cyan" /> Lo que Bria averiguó</p>
-      {brief.summary && <p className="brain-type-body mb-2">{brief.summary}</p>}
-      {rows.length > 0 && (
-        <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-          {rows.map(([key, label]) => (
-            <div key={key} className="flex min-w-0 gap-1.5">
-              <dt className="shrink-0 text-zinc-500 dark:text-zinc-400">{label}:</dt>
-              <dd className="min-w-0 break-words text-zinc-900 dark:text-zinc-50">{brief[key]}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </div>
+    <details open={!collapsed} className="group mb-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/60" data-wa-brief>
+      <summary className="brain-type-label flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+        <Sparkles className="h-3.5 w-3.5 text-brand-cyan-deep dark:text-brand-cyan" /> Lo que Bria averiguó
+        <ChevronDown className="ml-auto h-4 w-4 text-zinc-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="mt-1.5">
+        {brief.summary && <p className="brain-type-body mb-2">{brief.summary}</p>}
+        {rows.length > 0 && (
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+            {rows.map(([key, label]) => (
+              <div key={key} className="flex min-w-0 gap-1.5">
+                <dt className="shrink-0 text-zinc-500 dark:text-zinc-400">{label}:</dt>
+                <dd className="min-w-0 break-words text-zinc-900 dark:text-zinc-50">{brief[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </details>
   );
 };
 
@@ -121,17 +128,43 @@ const BriaStatus = ({ leadId, contact, available }) => {
   );
 };
 
+/** La ventana de 24 horas se vuelve a medir en el navegador cada 30 segundos: si se cierra con la ficha abierta, la caja
+ *  de respuesta desaparece sin esperar la siguiente consulta (el servidor igual rechaza el envío). */
+const useWindowOpen = contact => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!contact?.windowClosesAt) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [contact?.windowClosesAt]);
+  if (!contact?.canReply) return false;
+  return !contact.windowClosesAt || new Date(contact.windowClosesAt).getTime() > now;
+};
+
 const CrmWhatsAppPanel = ({ leadId, origin }) => {
   const { data, isLoading, error } = useCrmWhatsApp(leadId);
   const send = useSendWhatsApp();
   const [text, setText] = useState('');
-  const listRef = useRef(null);
+  // En el celular la conversación se abre a pantalla completa, como en WhatsApp: encabezado arriba, mensajes en
+  // el medio y la caja de respuesta pegada abajo (28 de noviembre de 2026, Rodny: chatear desde el celular).
+  const [expanded, setExpanded] = useState(false);
+  const scrollRef = useRef(null);
   const messages = data?.messages || [];
   const contact = data?.contacts?.[0] || null;
+  const canReply = useWindowOpen(contact);
 
   useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages.length]);
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [messages.length, expanded]);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = event => { if (event.key === 'Escape') setExpanded(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', onKey); };
+  }, [expanded]);
 
   // Solo aparece si hay conversación, o si la oportunidad vino por WhatsApp y todavía carga.
   if (!isLoading && !error && !contact && origin !== 'WHATSAPP') return null;
@@ -139,76 +172,114 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
   const submit = event => {
     event.preventDefault();
     const value = text.trim();
-    if (!value) return;
+    if (!value || !canReply) return;
     send.mutate({ id: leadId, text: value }, {
       onSuccess: () => { setText(''); toast.success('Mensaje enviado por WhatsApp.'); },
       onError: failure => toast.error(failure.message)
     });
   };
 
-  return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-950" data-crm-whatsapp>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-          <MessageCircle className="h-4 w-4 text-brand-cyan-deep dark:text-brand-cyan" /> Conversación de WhatsApp
-        </h2>
-        {contact?.phone && <span className="text-xs text-zinc-500 dark:text-zinc-400">{contact.profileName ? `${contact.profileName} · ` : ''}{contact.phone}</span>}
-      </div>
+  const who = contact ? [contact.profileName, contact.phone].filter(Boolean).join(' · ') : '';
 
-      {contact && (contact.authorizationPending ? (
-        <p className="mb-3 flex items-start gap-2 rounded-xl bg-status-attention/15 px-3 py-2 text-xs text-status-attention-fg" data-wa-consent="pending">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Aún no autoriza el tratamiento de sus datos. Bria se lo pidió en la bienvenida y no conversa con la persona hasta que acepte; si responde «No acepto», la conversación se borra.
-        </p>
-      ) : (
-        <p className="mb-3 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400" data-wa-consent="ok">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand-cyan-deep dark:text-brand-cyan" /> Autorizó el tratamiento de sus datos el {formatDateTime(contact.dataAuthorizedAt)}
-        </p>
-      ))}
+  const consent = contact && (contact.authorizationPending ? (
+    <p className="mb-3 flex items-start gap-2 rounded-xl bg-status-attention/15 px-3 py-2 text-xs text-status-attention-fg" data-wa-consent="pending">
+      <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Aún no autoriza el tratamiento de sus datos. Bria se lo pidió en la bienvenida y no conversa con la persona hasta que acepte; si responde «No acepto», la conversación se borra.
+    </p>
+  ) : (
+    <p className="mb-3 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400" data-wa-consent="ok">
+      <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand-cyan-deep dark:text-brand-cyan" /> Autorizó el tratamiento de sus datos el {formatDateTime(contact.dataAuthorizedAt)}
+    </p>
+  ));
 
+  const list = messages.length === 0 ? (
+    <p className="rounded-xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">Todavía no hay mensajes de WhatsApp con esta persona.</p>
+  ) : (
+    <ol
+      ref={expanded ? undefined : scrollRef}
+      className={cn('space-y-2 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900/60', !expanded && 'max-h-[60vh] overflow-y-auto overscroll-contain sm:max-h-[26rem]')}
+      aria-label="Mensajes de WhatsApp"
+    >
+      {messages.map(message => <Bubble key={message.id} message={message} />)}
+    </ol>
+  );
+
+  const composer = contact && (canReply ? (
+    <div className={cn(expanded ? 'border-t border-zinc-200 bg-white px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950' : 'mt-3')}>
+      <form onSubmit={submit} className="flex items-end gap-2">
+        <label htmlFor={`wa-reply-${leadId}`} className="sr-only">Responder por WhatsApp</label>
+        <textarea
+          id={`wa-reply-${leadId}`}
+          value={text}
+          onChange={event => setText(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event); }}
+          maxLength={data?.maxLength || 4096}
+          rows={expanded ? 1 : 2}
+          placeholder="Escribe la respuesta…"
+          className="max-h-40 min-h-[2.75rem] w-full min-w-0 flex-1 resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50"
+        />
+        <Button type="submit" disabled={send.isPending || !text.trim()} aria-label="Enviar" className="h-11 w-11 shrink-0 gap-2 rounded-full p-0 sm:w-auto sm:rounded-xl sm:px-4">
+          {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendMessage className="h-4 w-4" />} <span className="hidden sm:inline">Enviar</span>
+        </Button>
+      </form>
+      {contact.windowClosesAt && (
+        <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">Puedes escribirle libre hasta el {formatDateTime(contact.windowClosesAt)}</p>
+      )}
+    </div>
+  ) : (
+    <p className={cn('flex items-start gap-2 bg-status-attention/15 px-3 py-2.5 text-sm text-status-attention-fg', expanded ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'mt-3 rounded-xl')} data-wa-window="closed">
+      <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+      Pasaron más de 24 horas desde su último mensaje. WhatsApp solo deja escribirle con una plantilla aprobada; mientras tanto, llámala o escríbele por otro medio.
+    </p>
+  ));
+
+  const body = (
+    <>
+      {consent}
       <BriaStatus leadId={leadId} contact={contact} available={Boolean(data?.briaAvailable)} />
-      <BriaBrief brief={contact?.brief} />
-
+      <BriaBrief brief={contact?.brief} collapsed={expanded} />
       {isLoading && <p className="flex items-center gap-2 py-6 text-sm text-zinc-500"><Loader2 className="h-4 w-4 animate-spin" /> Cargando la conversación…</p>}
       {error && <p className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error.message}</p>}
+      {!isLoading && !error && list}
+    </>
+  );
 
-      {!isLoading && !error && (
-        <>
-          {messages.length === 0 ? (
-            <p className="rounded-xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">Todavía no hay mensajes de WhatsApp con esta persona.</p>
-          ) : (
-            <ol ref={listRef} className="max-h-[26rem] space-y-2 overflow-y-auto overscroll-contain rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900/60" aria-label="Mensajes de WhatsApp">
-              {messages.map(message => <Bubble key={message.id} message={message} />)}
-            </ol>
-          )}
+  if (expanded) {
+    // Va en un portal: la ficha entra con una animación que usa `transform`, y eso encerraría el `fixed` en la ficha.
+    return createPortal(
+      <section role="dialog" aria-modal="true" aria-label="Conversación de WhatsApp" className="fixed inset-0 z-[80] flex h-[100dvh] flex-col bg-white dark:bg-zinc-950" data-crm-whatsapp data-wa-expanded>
+        <header className="flex items-center gap-2 border-b border-zinc-200 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 dark:border-zinc-800">
+          <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={() => setExpanded(false)} aria-label="Volver a la oportunidad">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50">{contact?.profileName || 'Conversación de WhatsApp'}</p>
+            {contact?.phone && <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{contact.phone}</p>}
+          </div>
+        </header>
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{body}</div>
+        {!isLoading && !error && composer}
+      </section>,
+      document.body
+    );
+  }
 
-          {contact && (contact.canReply ? (
-            <form onSubmit={submit} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-              <label htmlFor={`wa-reply-${leadId}`} className="sr-only">Responder por WhatsApp</label>
-              <textarea
-                id={`wa-reply-${leadId}`}
-                value={text}
-                onChange={event => setText(event.target.value)}
-                onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event); }}
-                maxLength={data?.maxLength || 4096}
-                rows={2}
-                placeholder="Escribe la respuesta…"
-                className="min-h-[2.75rem] w-full flex-1 resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50"
-              />
-              <Button type="submit" disabled={send.isPending || !text.trim()} className="w-full gap-2 sm:w-auto">
-                {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendMessage className="h-4 w-4" />} Enviar
-              </Button>
-            </form>
-          ) : (
-            <p className="mt-3 flex items-start gap-2 rounded-xl bg-status-attention/15 px-3 py-2.5 text-sm text-status-attention-fg">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-              Pasaron más de 24 horas desde su último mensaje. WhatsApp solo deja escribirle con una plantilla aprobada; mientras tanto, llámala o escríbele por otro medio.
-            </p>
-          ))}
-          {contact?.canReply && contact.windowClosesAt && (
-            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Puedes escribirle libre hasta el {formatDateTime(contact.windowClosesAt)}</p>
-          )}
-        </>
-      )}
+  return (
+    <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-950" data-crm-whatsapp>
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+            <MessageCircle className="h-4 w-4 shrink-0 text-brand-cyan-deep dark:text-brand-cyan" /> Conversación de WhatsApp
+          </h2>
+          {who && <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{who}</p>}
+        </div>
+        {contact && (
+          <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5 lg:hidden" onClick={() => setExpanded(true)} data-wa-open-full>
+            <ExpandView className="h-4 w-4" /> Abrir chat
+          </Button>
+        )}
+      </div>
+      {body}
+      {!isLoading && !error && composer}
     </section>
   );
 };
