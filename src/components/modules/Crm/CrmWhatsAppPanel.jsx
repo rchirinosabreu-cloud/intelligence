@@ -157,6 +157,24 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages.length, expanded]);
 
+  // Con el teclado abierto, iOS y Android achican el viewport visual pero no `100dvh`: el chat sigue al viewport
+  // visual para que la caja de respuesta quede encima del teclado (como TeamChat y BriaAssistant).
+  const [viewport, setViewport] = useState(null);
+  useEffect(() => {
+    if (!expanded || !window.visualViewport) return undefined;
+    const view = window.visualViewport;
+    const update = () => setViewport({ height: view.height, top: view.offsetTop });
+    update();
+    view.addEventListener('resize', update);
+    view.addEventListener('scroll', update);
+    return () => { view.removeEventListener('resize', update); view.removeEventListener('scroll', update); setViewport(null); };
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!expanded || !scrollRef.current) return;
+    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [viewport?.height, expanded]);
+
   useEffect(() => {
     if (!expanded) return undefined;
     const previous = document.body.style.overflow;
@@ -246,7 +264,8 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
   if (expanded) {
     // Va en un portal: la ficha entra con una animación que usa `transform`, y eso encerraría el `fixed` en la ficha.
     return createPortal(
-      <section role="dialog" aria-modal="true" aria-label="Conversación de WhatsApp" className="fixed inset-0 z-[80] flex h-[100dvh] flex-col bg-white dark:bg-zinc-950" data-crm-whatsapp data-wa-expanded>
+      <section role="dialog" aria-modal="true" aria-label="Conversación de WhatsApp" className="fixed inset-x-0 top-0 z-[80] flex h-[100dvh] flex-col bg-white dark:bg-zinc-950" data-crm-whatsapp data-wa-expanded
+        style={viewport ? { height: `${viewport.height}px`, top: `${viewport.top}px` } : undefined}>
         <header className="flex items-center gap-2 border-b border-zinc-200 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 dark:border-zinc-800">
           <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={() => setExpanded(false)} aria-label="Volver a la oportunidad">
             <ArrowLeft className="h-5 w-5" />
