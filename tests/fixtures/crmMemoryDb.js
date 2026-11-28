@@ -94,6 +94,7 @@ export function createCrmMemoryDb({ leads = [], activities = [], members = [], u
       },
       findUnique: async ({ where }) => state.quotations.find(item => item.id === where.id) || null,
       findMany: async ({ where = {} } = {}) => state.quotations.filter(item => matchWhere(item, where)),
+      update: async ({ where, data }) => Object.assign(state.quotations.find(item => item.id === where.id), data),
       updateMany: async ({ where = {}, data }) => {
         const hit = state.quotations.filter(item => matchWhere(item, where));
         hit.forEach(item => Object.assign(item, data));

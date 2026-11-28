@@ -10,7 +10,8 @@ import { answerLabel, selectedServices, SERVICE_CATEGORIES } from '../lib/commer
 import { stageOrder, stageGroup } from '../lib/crmRules.js';
 import { changeStage } from './crmService.js';
 import { isProviderUnavailable } from '../lib/aiAvailability.js';
-import { buildQuotationDraftRequest, applyModelDraft, generateQuotationDraft } from './quotationDraftAi.js';
+import { buildQuotationDraftRequest, applyModelDraft, generateQuotationDraft, leadContextForModel } from './quotationDraftAi.js';
+import { fetchOfficialUsdCopRate } from './exchangeRateService.js';
 
 // A quotation draft born from a CRM opportunity. The lines come from the model reading the whole request
 // (quotationDraftAi.js) and, when the model cannot answer, from the catalog names the public form suggested.
@@ -96,7 +97,7 @@ const parseMoney = value => {
  * What the form said about money, as a ceiling the draft must respect.
  * MENSUAL caps what the client pays in any single month; the other scopes cap the whole proposal.
  */
-export const budgetCeiling = request => {
+export const budgetCeiling = (request, { usdRate = null } = {}) => {
   const answers = request?.answers || {};
   if (answers['budget.has'] !== 'SI') return null;
   const amount = parseMoney(answers['budget.amount']);
@@ -104,14 +105,24 @@ export const budgetCeiling = request => {
   const currency = answers['budget.currency'] || 'COP';
   const scope = answers['budget.scope'];
   const base = { amount, currency, scope, scopeLabel: answerLabel('budget.scope', scope) || 'Presupuesto' };
+  // En dólares la cotización sale en dólares (Francisco, 28 de noviembre de 2026: «20 contenidos, 200 mil pesos» en
+  // una propuesta en dólares). Sin TRM, o en otra moneda, el tope no se aplica y se avisa.
+  if (currency === 'USD' && Number(usdRate) > 0) return { ...base, unsupported: false, usdRate: Number(usdRate), taxFactor: 1, mode: scope === 'MENSUAL' ? 'MONTHLY' : 'TOTAL' };
   if (currency !== 'COP') return { ...base, unsupported: true };
   return { ...base, unsupported: false, mode: scope === 'MENSUAL' ? 'MONTHLY' : 'TOTAL' };
 };
 
-const itemCharge = (item, mode, durationMonths) => {
+const itemCharge = (item, mode, durationMonths, taxFactor = TAX_FACTOR) => {
   const months = mode === 'TOTAL' && item.billingType === 'MONTHLY' ? durationMonths : 1;
-  return Number(item.price || 0) * Number(item.quantity || 1) * months * TAX_FACTOR;
+  return Number(item.price || 0) * Number(item.quantity || 1) * months * taxFactor;
 };
+
+/** El catálogo con sus precios en dólares, a la TRM del día; costos y precio de lista siguen en pesos. */
+export const catalogInUsd = (catalog, usdRate) => catalog.map(service => ({
+  ...service,
+  valor_neto: service.valor_neto == null ? service.valor_neto : Math.round((Number(service.valor_neto) / usdRate) * 100) / 100,
+  precio_comercial_sugerido: service.precio_comercial_sugerido == null ? service.precio_comercial_sugerido : Math.round((Number(service.precio_comercial_sugerido) / usdRate) * 100) / 100
+}));
 
 /**
  * Keeps the draft under the ceiling, line by line and in the order of priority: a line that does not fit drops to
@@ -121,6 +132,7 @@ const itemCharge = (item, mode, durationMonths) => {
  */
 export const fitItemsToBudget = (items, ceiling, catalog = [], durationMonths = 1) => {
   if (!ceiling || ceiling.unsupported) return { items, changes: [] };
+  const tax = ceiling.taxFactor ?? TAX_FACTOR;
   const byName = catalogIndex(catalog);
   const kept = [];
   const changes = [];
@@ -128,10 +140,10 @@ export const fitItemsToBudget = (items, ceiling, catalog = [], durationMonths = 
   for (const item of items) {
     if (ceiling.mode === 'MONTHLY' && item.billingType === 'ONE_TIME') {
       kept.push(item);
-      if (Number(item.price) > 0) changes.push({ kind: 'ONE_TIME_APART', name: item.name, charge: Math.round(itemCharge(item, 'MONTHLY', 1)) });
+      if (Number(item.price) > 0) changes.push({ kind: 'ONE_TIME_APART', name: item.name, charge: Math.round(itemCharge(item, 'MONTHLY', 1, tax)) });
       continue;
     }
-    const charge = itemCharge(item, ceiling.mode, durationMonths);
+    const charge = itemCharge(item, ceiling.mode, durationMonths, tax);
     if (spent + charge <= ceiling.amount) {
       kept.push(item);
       spent += charge;
@@ -141,11 +153,11 @@ export const fitItemsToBudget = (items, ceiling, catalog = [], durationMonths = 
     const cheaper = ladder
       ? ladder.slice(0, ladder.findIndex(name => fold(name) === fold(item.name))).reverse()
         .map(name => byName.get(fold(name))).filter(Boolean).map(service => catalogItem(service, item.quantity))
-        .find(candidate => candidate.price < item.price && spent + itemCharge(candidate, ceiling.mode, durationMonths) <= ceiling.amount)
+        .find(candidate => candidate.price < item.price && spent + itemCharge(candidate, ceiling.mode, durationMonths, tax) <= ceiling.amount)
       : null;
     if (cheaper) {
       kept.push(cheaper);
-      spent += itemCharge(cheaper, ceiling.mode, durationMonths);
+      spent += itemCharge(cheaper, ceiling.mode, durationMonths, tax);
       changes.push({ kind: 'DOWNGRADED', from: item.name, to: cheaper.name });
     } else {
       changes.push({ kind: 'EXCLUDED', name: item.name });
@@ -155,15 +167,16 @@ export const fitItemsToBudget = (items, ceiling, catalog = [], durationMonths = 
 };
 
 const formatCop = value => `$${Math.round(value).toLocaleString('es-CO')}`;
+const formatAmount = (value, currency) => (currency === 'USD' ? `US$${(Math.round(value * 100) / 100).toLocaleString('es-CO')}` : formatCop(value));
 
 /** One sentence for the bitácora explaining what the ceiling did to the draft. */
 export const describeBudgetFit = (ceiling, changes = []) => {
   if (!ceiling) return null;
-  const figure = `${formatCop(ceiling.amount)} ${ceiling.currency} (${ceiling.scopeLabel.toLowerCase()})`;
+  const figure = `${formatAmount(ceiling.amount, ceiling.currency)} ${ceiling.currency} (${ceiling.scopeLabel.toLowerCase()})`;
   if (ceiling.unsupported) return `Presupuesto indicado en ${ceiling.currency}: no se ajustó automáticamente, revisar contra ${figure}.`;
   const apart = changes.filter(change => change.kind === 'ONE_TIME_APART');
   const cuts = changes.filter(change => change.kind !== 'ONE_TIME_APART');
-  const apartNote = apart.length ? ` Se cobra una sola vez, fuera del tope mensual: ${apart.map(change => `«${change.name}» (${formatCop(change.charge)} con IVA)`).join(', ')}.` : '';
+  const apartNote = apart.length ? ` Se cobra una sola vez, fuera del tope mensual: ${apart.map(change => `«${change.name}» (${formatAmount(change.charge, ceiling.currency)}${ceiling.currency === 'USD' ? '' : ' con IVA'})`).join(', ')}.` : '';
   if (!cuts.length) return `Dentro del presupuesto indicado: ${figure}.${apartNote}`;
   const parts = cuts.map(change => (change.kind === 'DOWNGRADED' ? `«${change.from}» bajó a «${change.to}»` : `«${change.name}» quedó fuera`));
   return `Ajustado al presupuesto de ${figure}: ${parts.join('; ')}.${apartNote}`;
@@ -173,6 +186,16 @@ const line = (label, value) => (value ? `${label}: ${value}` : null);
 
 /** Human introduction for the proposal, built only from what the prospect wrote. */
 export const draftIntroductionText = (lead, request) => {
+  if (!request) {
+    // Sin formulario (llegó por WhatsApp): lo que Bria averiguó en la conversación.
+    const brief = (lead.whatsappContacts || []).map(contact => contact?.brief).find(value => value && typeof value === 'object');
+    return [
+      `Propuesta preparada a partir de nuestra conversación con ${lead.company || lead.contactName || 'el cliente'}.`,
+      line('Lo que nos contó', brief?.summary),
+      line('Servicio de interés', brief?.serviceInterest || lead.serviceInterest),
+      line('Para cuándo', brief?.timeline)
+    ].filter(Boolean).join('\n');
+  }
   const answers = request?.answers || {};
   const services = selectedServices(answers).map(value => SERVICE_CATEGORIES.find(item => item.value === value)?.label).filter(Boolean);
   const budget = answers['budget.has'] === 'SI' && answers['budget.amount']?.amount
@@ -203,11 +226,13 @@ const durationFor = (items, ceiling) => {
  * Pure: the request body a human would have sent to POST /api/quotations for this lead, plus what the budget did.
  * `ai` is the model's reading of the request (applyModelDraft); without it the form's suggested lines are used.
  */
-export const buildDraftBody = (lead, request, catalog = [], { ai = null } = {}) => {
-  const suggested = ai ? ai.items : draftItemsFromRequest(request, catalog);
-  const ceiling = budgetCeiling(request);
+export const buildDraftBody = (lead, request, catalog = [], { ai = null, usdRate = null } = {}) => {
+  const ceiling = budgetCeiling(request, { usdRate });
+  const inUsd = ceiling?.currency === 'USD' && !ceiling.unsupported;
+  const priced = inUsd ? catalogInUsd(catalog, ceiling.usdRate) : catalog;
+  const suggested = ai ? ai.items : draftItemsFromRequest(request, priced);
   const durationMonths = ai ? ai.durationMonths : durationFor(suggested, ceiling);
-  const { items, changes } = fitItemsToBudget(suggested, ceiling, catalog, durationMonths);
+  const { items, changes } = fitItemsToBudget(suggested, ceiling, priced, durationMonths);
   return {
     emisor_type: 'BRAIN_STUDIO',
     status: 'BORRADOR',
@@ -216,7 +241,8 @@ export const buildDraftBody = (lead, request, catalog = [], { ai = null } = {}) 
     client_type: lead.company ? 'EMPRESA' : 'PERSONA_NATURAL',
     client_email: lead.email || '',
     client_phone: lead.phone || '',
-    currency: 'COP',
+    currency: inUsd ? 'USD' : 'COP',
+    ...(inUsd ? { exchange_rate: ceiling.usdRate, exchange_rate_source: 'SUPERFINANCIERA_TRM', exchange_rate_date: new Date() } : {}),
     duration_months: items.some(item => item.billingType === 'MONTHLY') ? durationMonths : 1,
     items,
     proposal_details: { version: 1, title: `Propuesta para ${lead.company || lead.contactName || 'el cliente'}`, introductionHtml: plainTextToProposalHtml(draftIntroductionText(lead, request)) },
@@ -229,7 +255,7 @@ export const composeDraftRecord = (body, catalogServices, now = new Date()) => {
   const preparedItems = prepareQuotationItems(body.items, catalogServices);
   const durationMonths = normalizeQuotationDuration(body.duration_months);
   const discount = normalizeQuotationDiscount({});
-  const exchangeRateSnapshot = normalizeQuotationExchangeRate({ currency: body.currency });
+  const exchangeRateSnapshot = normalizeQuotationExchangeRate({ currency: body.currency, exchangeRate: body.exchange_rate, exchangeRateSource: body.exchange_rate_source, exchangeRateDate: body.exchange_rate_date });
   const isTaxExempt = resolveQuotationTaxExemption({ currency: body.currency, emisorType: body.emisor_type, clientType: body.client_type });
   const scenarioMode = isScenarioQuotation(preparedItems);
   const totals = scenarioMode
@@ -279,11 +305,14 @@ export const humanizeDraftAiFailure = error => {
  * Asks the model to read the request and choose lines. Any failure degrades to the form's suggested lines,
  * and the bitácora says so: Francys must know when a draft came out without the brief being read.
  */
-const readRequestWithModel = async ({ lead, request, catalog, generate }) => {
-  if (!request || typeof generate !== 'function') return { ai: null, failure: null };
+const readRequestWithModel = async ({ lead, request, catalog, generate, usdRate = null }) => {
+  const context = leadContextForModel(lead);
+  if ((!request && !context) || typeof generate !== 'function') return { ai: null, failure: null };
   try {
-    const { draft, model } = await generate(buildQuotationDraftRequest({ lead, request, catalog, ceiling: budgetCeiling(request) }));
-    return { ai: { ...applyModelDraft(draft, catalog, { catalogItem, customItem }), model: model || null }, failure: null };
+    const ceiling = budgetCeiling(request, { usdRate });
+    const priced = ceiling?.currency === 'USD' && !ceiling.unsupported ? catalogInUsd(catalog, ceiling.usdRate) : catalog;
+    const { draft, model } = await generate(buildQuotationDraftRequest({ lead, request, catalog, ceiling, context }));
+    return { ai: { ...applyModelDraft(draft, priced, { catalogItem, customItem }), model: model || null }, failure: null };
   } catch (error) {
     console.error('[QuotationDraft] El modelo no pudo armar el borrador:', error?.message || error);
     return { ai: null, failure: humanizeDraftAiFailure(error) };
@@ -298,20 +327,31 @@ const bulletList = (title, lines = []) => (lines.length ? [`${title}:`, ...lines
  * (Elisa, 13 de noviembre de 2026: Party Planner ended up with the automatic COT-0055 and a hand-made COT-0056).
  * A second alternative is created from Cotizaciones. `generate` is the model transport (injected by tests).
  */
-export const createQuotationDraftForLead = async (db, leadId, actor = {}, { now = new Date(), auto = false, generate = generateQuotationDraft } = {}) => {
-  const lead = await db.crmLead.findUnique({ where: { id: leadId }, include: { request: true, quotations: { select: { id: true, status: true, consecutive: true } } } });
+export const createQuotationDraftForLead = async (db, leadId, actor = {}, { now = new Date(), auto = false, generate = generateQuotationDraft, fetchRate = fetchOfficialUsdCopRate } = {}) => {
+  const lead = await db.crmLead.findUnique({ where: { id: leadId }, include: {
+    request: true, quotations: { select: { id: true, status: true, consecutive: true, items: true } },
+    whatsappContacts: { select: { brief: true } },
+    whatsappMessages: { orderBy: { occurredAt: 'desc' }, take: 60, select: { direction: true, authorName: true, text: true, occurredAt: true } },
+    activities: { orderBy: { occurredAt: 'desc' }, take: 20, select: { type: true, note: true, result: true, occurredAt: true } }
+  } });
   if (!lead || lead.archivedAt) throw notFound();
   const open = (lead.quotations || []).find(quotation => quotation.status === 'BORRADOR');
-  if (open) {
+  // Un borrador vacío (salió sin nada que leer) se vuelve a armar en el mismo, en vez de quedarse vacío para siempre.
+  const refill = open && !auto && Array.isArray(open.items) && open.items.length === 0 ? open : null;
+  if (open && !refill) {
     return { created: false, reason: 'already-has-draft', quotation: { id: open.id, code: formatQuotationCode(open.consecutive), status: open.status } };
   }
   const catalog = await db.serviceCatalog.findMany({ where: { activo: true } });
-  const { ai, failure } = await readRequestWithModel({ lead, request: lead.request, catalog, generate });
-  const body = buildDraftBody(lead, lead.request, catalog, { ai });
+  let usdRate = null, rateFailure = null;
+  if (lead.request?.answers?.['budget.has'] === 'SI' && lead.request?.answers?.['budget.currency'] === 'USD') {
+    try { usdRate = Number((await fetchRate()).rate) || null; } catch (error) { rateFailure = error?.message || 'sin respuesta'; }
+  }
+  const { ai, failure } = await readRequestWithModel({ lead, request: lead.request, catalog, generate, usdRate });
+  const body = buildDraftBody(lead, lead.request, catalog, { ai, usdRate });
   const used = catalog.filter(service => body.items.some(item => item.serviceId === service.id));
   const data = { ...composeDraftRecord(body, used, now), lead_id: lead.id };
   const customLines = body.items.filter(item => !item.serviceId).length;
-  const budgetNote = describeBudgetFit(budgetCeiling(lead.request), body.budget?.changes);
+  const budgetNote = describeBudgetFit(budgetCeiling(lead.request, { usdRate }), body.budget?.changes);
   const note = [
     `${auto ? 'Borrador de cotización generado automáticamente' : 'Borrador de cotización creado'}: ${formatQuotationCode('{code}')} con ${body.items.length} ${body.items.length === 1 ? 'línea' : 'líneas'}${customLines ? ` (${customLines} personalizada${customLines === 1 ? '' : 's'} por tarifar)` : ''}.`,
     ai?.summary || null,
@@ -319,10 +359,13 @@ export const createQuotationDraftForLead = async (db, leadId, actor = {}, { now 
     bulletList('Pendientes antes de emitir', ai?.pending),
     budgetNote,
     failure ? `Se armó sin leer el brief con IA (${failure}) a partir de las casillas del formulario: revisar con más cuidado.` : null,
-    !lead.request ? 'La oportunidad no tiene solicitud del formulario: el borrador sale vacío, con los datos de contacto.' : null
+    rateFailure ? `El cliente habla en dólares pero no se pudo consultar la TRM (${rateFailure}): el borrador quedó en pesos, cámbialo a USD en Cotizaciones.` : null,
+    !lead.request && !ai ? 'La oportunidad no tiene solicitud del formulario ni conversación para leer: el borrador sale con los datos de contacto.' : null,
+    !lead.request && ai ? 'Armado a partir de la conversación de WhatsApp y la bitácora (no llenó el formulario).' : null
   ].filter(Boolean).join('\n');
   return db.$transaction(async tx => {
-    const quotation = await tx.quotation.create({ data });
+    const { uuid_slug: _slug, created_at: _created, ...refillData } = data;
+    const quotation = refill ? await tx.quotation.update({ where: { id: refill.id }, data: refillData }) : await tx.quotation.create({ data });
     const code = formatQuotationCode(quotation.consecutive);
     await tx.crmActivity.create({
       data: {

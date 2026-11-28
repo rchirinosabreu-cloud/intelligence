@@ -60,10 +60,19 @@ test('issuing rejects missing money, mismatched percentages, invalid dates and d
     { ...plan, mode: 'FIXED', installments }
   ]) assert.throws(() => call('normalizeProposalDetails', { version: 1, paymentPlans: [bad], paymentTermsConfirmed: true }, options));
 });
-test('payment plan requires explicit confirmation of compatible terms before issue, not to save a draft', () => {
-  assert.throws(() => call('normalizeProposalDetails', { version: 1, paymentPlans: [plan] }, options), /condiciones/);
+test('emitir no frena por detalles: sin casilla de confirmación, cuotas en cero fuera, nombre e hito por defecto (Francisco, 28 de noviembre de 2026)', () => {
+  const result = call('normalizeProposalDetails', { version: 1, paymentPlans: [{ ...plan, installments: [
+    { id: 'a', label: '', value: 50, dueType: 'MILESTONE', milestone: '' },
+    { id: 'b', label: '', value: 0, dueType: 'MILESTONE', milestone: '' },
+    { id: 'c', label: 'Saldo', value: 50, dueType: 'AFTER_START', days: 45 }
+  ] }] }, options);
+  const rows = result.paymentPlans[0].installments;
+  assert.deepEqual(rows.map(row => row.id), ['a', 'c']);
+  assert.equal(rows[0].label, 'Cuota 1');
+  assert.equal(rows[0].milestone, 'Por acordar');
   const draft = call('normalizeProposalDetails', { version: 1, paymentPlans: [{ ...plan, installments: [] }] }, { ...options, issue: false });
   assert.equal(draft.paymentPlans.length, 1);
+  assert.equal(call('normalizeProposalDetails', { version: 1, paymentPlans: [{ ...plan, installments: [{ id: 'z', label: '', value: 0, dueType: 'MILESTONE' }] }] }, options).paymentPlans.length, 0, 'un plan sin valores no frena: se quita');
 });
 test('execution units do not multiply billing and phase order is independent of scenarios', () => {
   const result = call('normalizeProposalDetails', { version: 1, execution: { min: 9, max: 12, unit: 'WEEKS' }, phases: [{ id: 'f1', title: 'CRM', execution: { min: 3, max: 4, unit: 'WEEKS' }, starts: 'AT_START' }, { id: 'f2', title: 'Remisiones', execution: { min: 1, max: 2, unit: 'WEEKS' }, starts: 'PARALLEL' }] }, options);
@@ -102,4 +111,22 @@ test('un servicio admite nombre y descripción largos sin cortarlos (Rodny, 27 d
   assert.equal(item.name, name.trim());
   assert.ok(item.description.length > 13000);
   assert.ok(item.group.length > 200);
+});
+
+test('dividir en cuotas iguales siempre suma exacto', () => {
+  assert.deepEqual(call('equalInstallmentValues', 640, 3), [213.33, 213.33, 213.34]);
+  assert.deepEqual(call('equalInstallmentValues', 100, 3), [33.33, 33.33, 33.34]);
+  assert.deepEqual(call('equalInstallmentValues', 1000, 4), [250, 250, 250, 250]);
+});
+
+test('solo el valor total y el tope de horas al mes viajan con la propuesta (Francisco, 28 de noviembre de 2026)', () => {
+  assert.equal(call('normalizeProposalDetails', { version: 1, hideItemPrices: true }, options).hideItemPrices, true);
+  assert.equal(call('normalizeProposalDetails', { version: 1 }, options).hideItemPrices, false);
+  assert.equal(call('normalizeProposalItemFields', { hoursLimit: '8' }).hoursLimit, 8);
+  assert.equal(call('normalizeProposalItemFields', { hoursLimit: '' }).hoursLimit, null);
+  assert.throws(() => call('normalizeProposalItemFields', { hoursLimit: 1000 }), /horas/);
+  assert.equal(call('formatHoursLimit', 8), 'Hasta 8 horas al mes');
+  assert.equal(call('formatHoursLimit', 1.5), 'Hasta 1,5 horas al mes');
+  const [item] = prepareQuotationItems([{ name: 'Actualización de presentaciones', price: 100, quantity: 1, hoursLimit: 8 }]);
+  assert.equal(serializePublicQuotation({ status: 'ACTIVA', items: [item] }).items[0].hoursLimit, 8);
 });

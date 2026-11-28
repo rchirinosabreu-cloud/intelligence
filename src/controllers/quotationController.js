@@ -29,6 +29,7 @@ import { fetchOfficialUsdCopRate } from '../services/exchangeRateService.js';
 import { syncLeadStageFromQuotation, supersedeSiblingDrafts } from '../services/quotationDraftService.js';
 import { linkQuotationParty, readQuotationParty } from '../services/quotationPartyService.js';
 import { emailQuotation, sendQuotationByChannel } from '../services/quotationDeliveryService.js';
+import { QUOTATION_EMISORES } from '../components/public/legalEntity.js';
 import { assertQuotationFilesAttachable, listQuotationFiles, publicQuotationFile, setQuotationFiles } from '../services/quotationFileService.js';
 
 // A quotation born from the CRM moves its opportunity forward; a CRM hiccup never undoes the quotation itself.
@@ -86,20 +87,7 @@ const afterAcceptance = async (quotation, actor) => {
     await openFormalization(linked, actor);
 };
 
-const EMISORES_DATA = {
-    BRAIN_STUDIO: {
-        razonSocial: 'BRAIN STUDIO AGENCIA CREATIVA S.A.S',
-        nit: '901533409',
-        email: 'social.brainstudio@gmail.com',
-        whatsapp: '+57 300 4329276'
-    },
-    FRANCISCO_VILLA: {
-        nombre: 'Francisco Villa Zúñiga',
-        identificacion: 'CC 1.235.038.569',
-        email: 'fvilladigital@gmail.com',
-        whatsapp: '+57 300 4329276'
-    }
-};
+const EMISORES_DATA = QUOTATION_EMISORES;
 
 const VALID_EMISORES = new Set(['BRAIN_STUDIO', 'FRANCISCO_VILLA']);
 const VALID_CURRENCIES = new Set(['COP', 'USD']);
