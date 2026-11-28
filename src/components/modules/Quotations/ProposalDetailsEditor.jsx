@@ -89,6 +89,10 @@ export default function ProposalDetailsEditor({ value, onChange, totalsByScenari
       <label className="block space-y-2 text-sm">Título de la propuesta<input className={proposalInput} value={details.title || ''} onChange={e => change({ title: e.target.value })} /></label>
       <ProposalRichField label="Contexto y objetivos" value={details.introductionHtml} onChange={introductionHtml => change({ introductionHtml })} />
     </div></details>
+    <label className={`${panelClass} flex cursor-pointer items-start gap-3`} data-hide-item-prices>
+      <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-primary" checked={details.hideItemPrices === true} onChange={e => change({ hideItemPrices: e.target.checked })} />
+      <span className="min-w-0"><span className="block text-sm font-semibold">Mostrar solo el valor total</span><span className="mt-1 block text-sm leading-6 text-zinc-500 dark:text-zinc-400">El cliente ve qué incluye cada servicio, pero no su precio. Así la propuesta se lee como un solo paquete.</span></span>
+    </label>
     <details className={panelClass}><summary className="cursor-pointer text-sm font-semibold">Cronograma y etapas{phases.length ? ` · ${phases.length}` : ''}</summary><div className="mt-5 space-y-6">
       <ExecutionEditor value={details.execution} onChange={execution => change({ execution })} label="Plazo global (opcional)" />
       <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">Los plazos no multiplican el precio. Indica qué etapas van en paralelo; el plazo global no se suma automáticamente.</p>

@@ -73,7 +73,7 @@ test('the request to the model carries the budget rule, a strict schema and the 
   assert.equal(built.governanceContext.useCase, 'crm.quotation-draft');
   assert.match(built.prompt, /PRESUPUESTO MENSUAL: hasta 3\.000\.000 COP al mes/);
   assert.match(built.prompt, /si no lo dijo, 1/);
-  assert.match(built.prompt, /=== SOLICITUD ===[\s\S]*=== CATÁLOGO/);
+  assert.match(built.prompt, /=== SOLICITUD DEL FORMULARIO ===[\s\S]*=== CATÁLOGO/);
   const noBudget = buildQuotationDraftRequest({ lead, request: { answers: { need: 'x' } }, catalog: CATALOG, ceiling: null });
   assert.match(noBudget.prompt, /no indicó presupuesto/);
 });
@@ -162,4 +162,60 @@ test('a lead without a request never calls the model', async () => {
   assert.equal(result.ai.used, false);
   assert.equal(result.quotation.itemCount, 0);
   assert.match(db.state.activities.at(-1).note, /no tiene solicitud del formulario/);
+});
+
+// Francisco, 28 de noviembre de 2026: la oportunidad de WhatsApp de Carlos Castellano dio un borrador vacío.
+const WHATSAPP_LEAD = {
+  ...lead, id: 'lead-wa', company: 'Campaña Carlos Castellano', contactName: 'Juan',
+  whatsappContacts: [{ brief: { serviceInterest: 'Estrategia digital de campaña', budget: '6 millones', summary: 'Candidato a la alcaldía que quiere replicar la campaña de Vaquero.' } }],
+  whatsappMessages: [
+    { direction: 'IN', text: 'Hola, necesito la estrategia digital para la campaña de Carlos Castellano', occurredAt: new Date('2026-11-27T15:00:00Z') },
+    { direction: 'OUT', authorName: 'Bria', text: '¡Claro! ¿Qué presupuesto manejan?', occurredAt: new Date('2026-11-27T15:01:00Z') },
+    { direction: 'IN', text: 'Ya habíamos hablado de 6 millones con Francisco', occurredAt: new Date('2026-11-27T15:02:00Z') }
+  ]
+};
+
+test('una oportunidad de WhatsApp sin formulario se arma leyendo la conversación y lo que averiguó Bria', async () => {
+  const db = createCrmMemoryDb({ leads: [WHATSAPP_LEAD], catalog: CATALOG });
+  const calls = [];
+  const generate = async built => { calls.push(built); return { draft: MODEL_ANSWER, model: 'gpt-test' }; };
+  const result = await createQuotationDraftForLead(db, 'lead-wa', {}, { now: NOW, generate });
+  assert.equal(calls.length, 1, 'el modelo sí lee la conversación');
+  assert.match(calls[0].prompt, /No llenó el formulario/);
+  assert.match(calls[0].prompt, /=== CONVERSACIÓN, NOTAS Y REUNIONES CON EL CLIENTE ===[\s\S]*Lo que Bria averiguó por WhatsApp:[\s\S]*Presupuesto: 6 millones/);
+  assert.match(calls[0].prompt, /Cliente: Ya habíamos hablado de 6 millones con Francisco/);
+  assert.ok(result.quotation.itemCount > 0);
+  assert.match(db.state.activities.at(-1).note, /Armado a partir de la conversación de WhatsApp/);
+  assert.match(db.state.quotations[0].proposal_details.introductionHtml, /nuestra conversación con Campaña Carlos Castellano/);
+});
+
+test('un borrador que salió vacío se vuelve a armar en el mismo al pedirlo de nuevo', async () => {
+  const db = createCrmMemoryDb({ leads: [WHATSAPP_LEAD], catalog: CATALOG, quotations: [{ id: 'q-vacia', consecutive: 7, status: 'BORRADOR', lead_id: 'lead-wa', items: [] }] });
+  const result = await createQuotationDraftForLead(db, 'lead-wa', {}, { now: NOW, generate: async () => ({ draft: MODEL_ANSWER }) });
+  assert.equal(result.created, true);
+  assert.equal(db.state.quotations.length, 1, 'no crea otra');
+  assert.equal(result.quotation.id, 'q-vacia');
+  assert.ok(db.state.quotations[0].items.length > 0);
+  const again = await createQuotationDraftForLead(db, 'lead-wa', {}, { now: NOW, generate: async () => ({ draft: MODEL_ANSWER }) });
+  assert.equal(again.created, false, 'con contenido ya no se toca');
+});
+
+test('un presupuesto en dólares da una cotización en dólares, con el catálogo a la TRM y sin IVA', async () => {
+  const usdRequest = { ...request, answers: { ...request.answers, 'budget.amount': { amount: '1.000' }, 'budget.currency': 'USD', 'budget.scope': 'MENSUAL' } };
+  const db = createCrmMemoryDb({ leads: [lead], requests: [{ id: 'req-1', leadId: lead.id, ...usdRequest }], catalog: CATALOG });
+  const calls = [];
+  const result = await createQuotationDraftForLead(db, lead.id, {}, { now: NOW, fetchRate: async () => ({ rate: 4000 }), generate: async built => { calls.push(built); return { draft: MODEL_ANSWER }; } });
+  const quotation = db.state.quotations[0];
+  assert.equal(quotation.currency, 'USD');
+  assert.equal(Number(quotation.exchange_rate), 4000);
+  assert.equal(quotation.is_tax_exempt, true);
+  const marketing = quotation.items.find(item => /marketing/i.test(item.name));
+  if (marketing) assert.equal(marketing.price, Math.round(price(marketing.name) / 4000 * 100) / 100);
+  assert.match(calls[0].prompt, /El cliente habla en DÓLARES/);
+  assert.ok(quotation.items.filter(item => item.billingType === 'MONTHLY').reduce((sum, item) => sum + item.price * item.quantity, 0) <= 1000, 'el tope mensual en dólares se respeta');
+  assert.equal(result.budget.currency, 'USD');
+  const failed = createCrmMemoryDb({ leads: [lead], requests: [{ id: 'req-1', leadId: lead.id, ...usdRequest }], catalog: CATALOG });
+  await createQuotationDraftForLead(failed, lead.id, {}, { now: NOW, fetchRate: async () => { throw new Error('TRM caída'); }, generate: async () => ({ draft: MODEL_ANSWER }) });
+  assert.equal(failed.state.quotations[0].currency, 'COP');
+  assert.match(failed.state.activities.at(-1).note, /no se pudo consultar la TRM \(TRM caída\)/);
 });

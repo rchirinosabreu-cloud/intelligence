@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { jsPDF } from 'jspdf';
 import { parseContractTermsText } from './quotationContractTerms.js';
 import { calculateQuotationTotals, groupQuotationScenarios } from './quotationDomainService.js';
-import { proposalRichTextBlocks, plainTextToProposalHtml, formatExecution, paymentPlanForScenario, calculateProposalPayments, formatInstallmentDue } from './quotationProposalDetails.js';
+import { proposalRichTextBlocks, plainTextToProposalHtml, formatExecution, formatHoursLimit, paymentPlanForScenario, calculateProposalPayments, formatInstallmentDue } from './quotationProposalDetails.js';
 
 const PAGE = { width: 210, height: 297, left: 18, right: 18, top: 18, bottom: 20 };
 const CONTENT_WIDTH = PAGE.width - PAGE.left - PAGE.right;
@@ -144,8 +144,8 @@ const drawSectionHeading = (doc, y, eyebrow, title) => {
   return y + 17;
 };
 
-const drawService = (doc, item, index, y, formatMoney) => {
-  if (item.descriptionHtml !== undefined || item.execution || item.group) return drawRichService(doc, item, index, y, formatMoney);
+const drawService = (doc, item, index, y, formatMoney, { hidePrices = false } = {}) => {
+  if (hidePrices || item.descriptionHtml !== undefined || item.execution || item.group || item.hoursLimit > 0) return drawRichService(doc, item, index, y, formatMoney, { hidePrices });
   const { body: description, serviceTime } = splitServiceTime(item.description);
   const note = String(item.note || '').trim();
   setText(doc, { size: 11, style: 'bold' });
@@ -378,7 +378,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
         y += lines.length * 3.7;
       }
       y += 18;
-      y = drawServices(doc, scenario.items, y, formatMoney, quotation.duration_months || 1);
+      y = drawServices(doc, scenario.items, y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices) });
       const amounts = calculateQuotationTotals(scenario.items, quotation.is_tax_exempt || quotation.currency === 'USD', {
         durationMonths: quotation.duration_months || 1,
         discountType: scenario.discountType,
@@ -430,7 +430,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
       y += 7;
     });
   } else {
-    y = drawServices(doc, quotation.items || [], y, formatMoney, quotation.duration_months || 1);
+    y = drawServices(doc, quotation.items || [], y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices) });
   }
 
   const hasPendingScenarioSelection = scenarios.length > 0 && !selectedScenario;
@@ -564,7 +564,7 @@ const drawRichText = (doc, html, startY, { left = PAGE.left, width = CONTENT_WID
   }
   return y;
 };
-const drawRichService = (doc, item, index, y, money) => {
+const drawRichService = (doc, item, index, y, money, { hidePrices = false } = {}) => {
   y = ensureSpace(doc, y, 34);
   doc.setDrawColor(...COLORS.border); doc.setLineWidth(0.2); doc.line(PAGE.left, y, PDF_LAYOUT.rightEdge, y);
   y += 7;
@@ -572,24 +572,28 @@ const drawRichService = (doc, item, index, y, money) => {
   const title = doc.splitTextToSize(`${index + 1}. ${item.name}`, 122);
   const titleY = y;
   for (const line of title) { y = ensureSpace(doc, y, 6); doc.text(line, PAGE.left, y); y += 5; }
-  setText(doc, { size: 10, style: 'bold', color: COLORS.brand });
-  doc.text(money.format(Number(item.price) * Number(item.quantity)), PDF_LAYOUT.rightEdge, titleY, { align: 'right' });
-  setText(doc, { size: 7, color: COLORS.subtle });
-  doc.text(`${item.quantity} unidad(es) · ${item.billingType === 'ONE_TIME' ? 'Pago único' : 'Mensual'}`, PDF_LAYOUT.rightEdge, titleY + 5, { align: 'right' });
+  // Con «solo el valor total» (Francisco, 28 de noviembre de 2026) cada servicio dice qué incluye, sin su precio.
+  if (!hidePrices) {
+    setText(doc, { size: 10, style: 'bold', color: COLORS.brand });
+    doc.text(money.format(Number(item.price) * Number(item.quantity)), PDF_LAYOUT.rightEdge, titleY, { align: 'right' });
+    setText(doc, { size: 7, color: COLORS.subtle });
+    doc.text(`${item.quantity} unidad(es) · ${item.billingType === 'ONE_TIME' ? 'Pago único' : 'Mensual'}`, PDF_LAYOUT.rightEdge, titleY + 5, { align: 'right' });
+  }
   y = drawRichText(doc, item.descriptionHtml ?? plainTextToProposalHtml(item.description), y + 4);
   if (item.execution) y = drawRichText(doc, plainTextToProposalHtml(`Ejecución: ${formatExecution(item.execution)}`), y + 1, { size: 8 });
+  if (item.hoursLimit > 0) y = drawRichText(doc, plainTextToProposalHtml(formatHoursLimit(item.hoursLimit)), y + 1, { size: 8 });
   if (item.note) y = drawRichText(doc, plainTextToProposalHtml(`Nota: ${item.note}`), y + 1, { size: 8 });
   return y + 5;
 };
-const drawServices = (doc, items, y, money, durationMonths) => {
+const drawServices = (doc, items, y, money, durationMonths, { hidePrices = false } = {}) => {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (item.group && item.group !== items[i - 1]?.group) {
       y = ensureSpace(doc, y + (i ? 5 : 0), 45);
       y = drawRichText(doc, `<h2>${plainTextToProposalHtml(item.group).replace(/^<p>|<\/p>$/g, '')}</h2>`, y);
     }
-    y = drawService(doc, item, i, y, money);
-    if (item.group && !items.slice(i + 1).some(next => next.group === item.group)) {
+    y = drawService(doc, item, i, y, money, { hidePrices });
+    if (!hidePrices && item.group && !items.slice(i + 1).some(next => next.group === item.group)) {
       const subtotal = calculateQuotationTotals(items.filter(next => next.group === item.group), true, { durationMonths }).subtotal;
       y = drawRichText(doc, plainTextToProposalHtml(`Subtotal del desarrollo: ${money.format(subtotal)} (antes de descuentos e impuestos)`), y, { size: 8 });
     }

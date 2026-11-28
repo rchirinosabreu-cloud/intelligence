@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { calculateQuotationTotals, groupQuotationScenarios } from '@/services/quotationDomainService';
 import { parseContractTermsText } from '@/services/quotationContractTerms';
-import { formatExecution, paymentPlanForScenario } from '@/services/quotationProposalDetails';
+import { formatExecution, formatHoursLimit, paymentPlanForScenario } from '@/services/quotationProposalDetails';
 import { formatFileSize } from '@/lib/quotationAttachments';
 import { ProposalRichText, ProposalPayments, ProposalTimeline, ProposalClosing } from '@/components/modules/Quotations/ProposalContent';
 
@@ -92,6 +92,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
     // «Antes / ahora por mes» (Francisco, 28 de noviembre de 2026): sin esto el cliente veía la mensualidad completa y
     // solo el ahorro del año entero.
     const showMonthlyDiscount = displayedAmounts.monthlySubtotal > 0 && displayedAmounts.discountAmount > 0 && displayedAmounts.monthlyAfterDiscount < displayedAmounts.monthlySubtotal;
+    const hideItemPrices = Boolean(details?.hideItemPrices);
     const heroMonthly = scenarios.length === 0 && quotationAmounts.monthlySubtotal > 0 ? quotationAmounts : null;
 
     return (
@@ -179,7 +180,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                                 <h3 className="mt-2 text-xl font-bold">{scenario.name}</h3>
                                                 {scenario.description && <p className="mt-3 text-sm leading-6 text-zinc-500">{scenario.description}</p>}
                                                 <div className="mt-5 space-y-4 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-                                                    {scenario.items.map((item, index) => <div key={`${item.name}-${index}`}><div className="flex items-start justify-between gap-3"><p className="min-w-0 text-sm font-bold leading-5">{item.name}</p><span className="shrink-0 text-xs font-medium text-zinc-400">{item.billingType === 'ONE_TIME' ? 'Pago único' : 'Pago mensual'}</span></div>{item.group && <p className="my-2 text-xs font-semibold">{item.group}</p>}{item.descriptionHtml ? <ProposalRichText html={item.descriptionHtml} /> : item.description && <p className="mt-1 text-xs leading-5 text-zinc-500">{item.description}</p>}{item.execution && <p className="mt-2 text-xs text-primary">Ejecución: {formatExecution(item.execution)}</p>}{item.note && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{item.note}</p>}</div>)}
+                                                    {scenario.items.map((item, index) => <div key={`${item.name}-${index}`}><div className="flex items-start justify-between gap-3"><p className="min-w-0 text-sm font-bold leading-5">{item.name}</p><span className="shrink-0 text-xs font-medium text-zinc-400">{item.billingType === 'ONE_TIME' ? 'Pago único' : 'Pago mensual'}</span></div>{item.group && <p className="my-2 text-xs font-semibold">{item.group}</p>}{item.descriptionHtml ? <ProposalRichText html={item.descriptionHtml} /> : item.description && <p className="mt-1 text-xs leading-5 text-zinc-500">{item.description}</p>}{item.execution && <p className="mt-2 text-xs text-primary">Ejecución: {formatExecution(item.execution)}</p>}{item.hoursLimit > 0 && <p className="mt-1 text-xs text-primary">{formatHoursLimit(item.hoursLimit)}</p>}{item.note && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{item.note}</p>}</div>)}
                                                 </div>
                                                 <div className="mt-auto pt-6">
                                                     <div className="space-y-1.5 border-t border-zinc-200 pt-3 text-xs dark:border-zinc-800">
@@ -208,7 +209,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                     <div key={`${item.name}-${index}`} className="space-y-3">
                                         {item.group && quotation.items[index - 1]?.group !== item.group && <h3 className="pb-2 pt-5 text-lg font-semibold">{item.group}</h3>}
                                         <article className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-800 sm:p-6">
-                                            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-start">
+                                            <div className={hideItemPrices ? 'grid gap-4' : 'grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-start'} data-item-prices={hideItemPrices ? 'ocultos' : 'visibles'}>
                                                 <div>
                                                     <div className="flex items-start gap-3">
                                                         <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-xs font-bold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300">{index + 1}</span>
@@ -216,14 +217,15 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                                             <h3 className="text-base font-bold">{item.name}</h3>
                                                             {item.descriptionHtml ? <div className="mt-3"><ProposalRichText html={item.descriptionHtml} /></div> : item.description && <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">{item.description}</p>}
                                                             {item.execution && <p className="mt-3 text-xs font-medium text-primary">Ejecución: {formatExecution(item.execution)}</p>}
+                                                            {item.hoursLimit > 0 && <p className="mt-2 text-xs font-medium text-primary" data-hours-limit>{formatHoursLimit(item.hoursLimit)}</p>}
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div className="border-t border-zinc-100 pt-4 text-left sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 sm:text-right dark:border-zinc-800">
+                                                {!hideItemPrices && <div className="border-t border-zinc-100 pt-4 text-left sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 sm:text-right dark:border-zinc-800">
                                                     <p className="text-xs font-medium text-zinc-400">{Number(item.quantity)} {Number(item.quantity) === 1 ? 'unidad' : 'unidades'}</p>
                                                     <p className="mt-1 text-xl font-bold">{formatCurrency(Number(item.price) * Number(item.quantity))}</p>
                                                     <p className="mt-1 text-xs font-medium text-zinc-400">{item.billingType === 'ONE_TIME' ? 'Pago único' : 'Pago mensual'}</p>
-                                                </div>
+                                                </div>}
                                             </div>
                                         </article>
                                         {item.note && (
@@ -232,7 +234,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                                 <p className="mt-1 text-sm font-normal leading-6 text-zinc-600 dark:text-zinc-300">{item.note}</p>
                                             </div>
                                         )}
-                                        {item.group && !quotation.items.slice(index + 1).some(next => next.group === item.group) && <p className="pb-4 text-right text-sm font-medium">Subtotal del desarrollo: {formatCurrency(calculateQuotationTotals(quotation.items.filter(next => next.group === item.group), true, { durationMonths: quotation.duration_months || 1 }).subtotal)} <span className="text-xs font-normal text-zinc-500">antes de descuentos e impuestos</span></p>}
+                                        {!hideItemPrices && item.group && !quotation.items.slice(index + 1).some(next => next.group === item.group) && <p className="pb-4 text-right text-sm font-medium">Subtotal del desarrollo: {formatCurrency(calculateQuotationTotals(quotation.items.filter(next => next.group === item.group), true, { durationMonths: quotation.duration_months || 1 }).subtotal)} <span className="text-xs font-normal text-zinc-500">antes de descuentos e impuestos</span></p>}
                                     </div>
                                 ))}
                             </div>}

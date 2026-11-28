@@ -91,8 +91,18 @@ export const formatExecution = value => value ? `${value.min}${value.max !== val
 export const normalizeProposalItemFields = item => ({
   ...(item.descriptionHtml !== undefined ? { descriptionHtml: sanitizeProposalHtml(item.descriptionHtml), description: proposalPlainText(item.descriptionHtml) } : {}),
   ...(item.group !== undefined ? { group: text(item.group) } : {}),
-  ...(item.execution !== undefined ? { execution: normalizeExecution(item.execution) } : {})
+  ...(item.execution !== undefined ? { execution: normalizeExecution(item.execution) } : {}),
+  ...(item.hoursLimit !== undefined ? { hoursLimit: normalizeHoursLimit(item.hoursLimit) } : {})
 });
+// Un tope de horas al mes para un servicio abierto (Francisco, 28 de noviembre de 2026: «actualizar todas las
+// presentaciones, pero delimitado a 8 horas al mes», para que no se desborde). Vacío o 0 = sin tope.
+export function normalizeHoursLimit(value) {
+  if (value === null || value === '' || value === undefined) return null;
+  const hours = Number(value);
+  if (!Number.isFinite(hours) || hours < 0 || hours > 744) fail('Las horas al mes deben estar entre 0 y 744');
+  return hours ? Math.round(hours * 10) / 10 : null;
+}
+export const formatHoursLimit = hours => (hours ? `Hasta ${String(hours).replace('.', ',')} ${hours === 1 ? 'hora' : 'horas'} al mes` : '');
 const cents = value => {
   const number = Number(value);
   const result = Math.round(number * 100);
@@ -178,6 +188,9 @@ export const normalizeProposalDetails = (value, { issue = false, totalsByScenari
   return {
     version: 1, title: text(value.title), execution: normalizeExecution(value.execution), phases,
     ...Object.fromEntries(['introductionHtml', 'referencesHtml', 'bonusHtml', 'exclusionsHtml'].map(key => [key, sanitizeProposalHtml(value[key])])),
-    paymentPlans, paymentTermsConfirmed: value.paymentTermsConfirmed === true
+    paymentPlans, paymentTermsConfirmed: value.paymentTermsConfirmed === true,
+    // «Un valor global … no quiero desgloses» (Francisco, 28 de noviembre de 2026): el cliente ve qué incluye cada
+    // servicio y solo el total, para que no pida quitar ítems.
+    hideItemPrices: value.hideItemPrices === true
   };
 };

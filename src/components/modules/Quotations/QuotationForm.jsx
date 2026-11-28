@@ -21,7 +21,7 @@ import QuotationPreview from './QuotationPreview';
 import { QUOTATION_EMISORES } from '@/components/public/legalEntity';
 import ServiceCatalogModal from './ServiceCatalogModal';
 import ProposalDetailsEditor, { ExecutionEditor, ProposalRichField, proposalInput } from './ProposalDetailsEditor';
-import { normalizeProposalDetails, plainTextToProposalHtml } from '@/services/quotationProposalDetails';
+import { formatHoursLimit, normalizeProposalDetails, plainTextToProposalHtml } from '@/services/quotationProposalDetails';
 import { catalogServiceHtml } from '@/services/serviceCatalogDescription';
 import { QuotationValidationError, calculateQuotationEconomics, calculateQuotationTotals, clampQuotationDuration, normalizeQuotationItemTitle, quotationTaxExemptionReason, serializeQuotationForClient } from '@/services/quotationDomainService';
 import { matchesServiceSearch } from '@/utils/serviceCatalogSearch';
@@ -913,9 +913,10 @@ const QuotationForm = () => {
                                                     </button>
                                                 </div>
                                                 <ProposalRichField label={`Descripción del servicio ${idx + 1}`} value={item.descriptionHtml ?? plainTextToProposalHtml(item.description)} onChange={html => updateItem(idx, 'descriptionHtml', html)} />
-                                                <details className="py-2"><summary className="cursor-pointer text-xs font-medium text-zinc-500 dark:text-zinc-400">Grupo y duración de este servicio (opcional)</summary><div className="mt-4 space-y-4">
+                                                <details className="py-2"><summary className="cursor-pointer text-xs font-medium text-zinc-500 dark:text-zinc-400">Grupo, duración y horas al mes de este servicio (opcional){item.hoursLimit ? ` · ${formatHoursLimit(Number(item.hoursLimit))}` : ''}</summary><div className="mt-4 space-y-4">
                                                     <label className="block space-y-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300"><span className="block">Grupo</span><input aria-label={`Grupo del servicio ${idx + 1}`} className={proposalInput} placeholder="Ej. Desarrollo 1 · CRM" value={item.group || ''} onChange={e => updateItem(idx, 'group', e.target.value)} /></label>
                                                     <ExecutionEditor label={`Ejecución del servicio ${idx + 1}`} value={item.execution} onChange={execution => updateItem(idx, 'execution', execution)} />
+                                                    <label className="block space-y-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300"><span className="block">Tope de horas al mes</span><input aria-label={`Horas al mes del servicio ${idx + 1}`} className={proposalInput} type="number" min="0" step="0.5" inputMode="decimal" placeholder="Sin tope" value={item.hoursLimit ?? ''} onChange={e => updateItem(idx, 'hoursLimit', e.target.value === '' ? null : e.target.value)} /><span className="block font-normal text-zinc-500 dark:text-zinc-400">El cliente verá «Hasta N horas al mes» en este servicio.</span></label>
                                                 </div></details>
                                                 <div className="space-y-1">
                                                     <label className="block text-sm font-medium">Nota o aclaración sobre este servicio</label>
