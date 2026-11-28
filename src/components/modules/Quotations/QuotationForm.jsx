@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { quotationSaveTarget } from '@/lib/quotationSaveTarget';
 import { useQuery } from '@tanstack/react-query';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
-import { Search, Plus, Trash2, Copy, Check, DollarSign, FileText, Globe, Building2, User as UserIcon, ArrowLeft, Loader2, RefreshCw } from '@/components/ui/icons';
+import { Search, Plus, Trash2, Copy, Check, DollarSign, Eye, FileText, Globe, Building2, User as UserIcon, ArrowLeft, Loader2, RefreshCw } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/Card';
 import CurrencyToggle from '@/components/ui/CurrencyToggle';
@@ -17,11 +17,13 @@ import { useBackToOrigin, useOriginState } from '@/components/layout/BackToOrigi
 import SuccessModal from './SuccessModal';
 import QuotationTermsEditor from './QuotationTermsEditor';
 import QuotationAttachments from './QuotationAttachments';
+import QuotationPreview from './QuotationPreview';
+import { QUOTATION_EMISORES } from '@/components/public/legalEntity';
 import ServiceCatalogModal from './ServiceCatalogModal';
 import ProposalDetailsEditor, { ExecutionEditor, ProposalRichField, proposalInput } from './ProposalDetailsEditor';
 import { normalizeProposalDetails, plainTextToProposalHtml } from '@/services/quotationProposalDetails';
 import { catalogServiceHtml } from '@/services/serviceCatalogDescription';
-import { QuotationValidationError, calculateQuotationEconomics, calculateQuotationTotals, clampQuotationDuration, normalizeQuotationItemTitle, quotationTaxExemptionReason } from '@/services/quotationDomainService';
+import { QuotationValidationError, calculateQuotationEconomics, calculateQuotationTotals, clampQuotationDuration, normalizeQuotationItemTitle, quotationTaxExemptionReason, serializeQuotationForClient } from '@/services/quotationDomainService';
 import { matchesServiceSearch } from '@/utils/serviceCatalogSearch';
 
 const emptyQuotationForm = () => ({
@@ -96,6 +98,7 @@ const QuotationForm = () => {
     const uploadingAttachmentsRef = useRef(false);
     const [generatedLink, setGeneratedLink] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [previewQuotation, setPreviewQuotation] = useState(null);
     const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
     const [isLoadingData, setIsLoadingData] = useState(false);
     const [isLoadingRate, setIsLoadingRate] = useState(false);
@@ -418,6 +421,49 @@ const QuotationForm = () => {
             : Number(copValue)
     );
 
+    const payloadItems = () => selectedItems.map((item) => {
+        if (quotationMode !== 'SCENARIOS') return item;
+        const scenario = scenarios.find(({ id: scenarioId }) => scenarioId === item.scenarioId);
+        return {
+            ...item,
+            scenarioName: scenario?.name,
+            scenarioDescription: scenario?.description,
+            scenarioExternalBudget: scenario?.externalBudget,
+            scenarioExternalBudgetNote: scenario?.externalBudgetNote,
+            scenarioOrder: scenario?.order,
+            scenarioDiscountType: scenario?.discountType || null,
+            scenarioDiscountValue: Number(scenario?.discountValue) || 0,
+            scenarioDiscountLabel: scenario?.discountLabel || ''
+        };
+    });
+
+    // Vista previa con lo que hay en pantalla, sin guardar ni emitir (Francisco, 28 de noviembre de 2026: «quiero ver
+    // la propuesta antes de emitirla»). Usa la misma vista que el enlace del cliente, así se ve exactamente igual.
+    const openPreview = () => {
+        if (calculationIssue) { toast.error(`${calculationIssue}. Corrígelo para ver la propuesta.`); return; }
+        let details = null;
+        try { details = normalizeProposalDetails(proposalDetails, { totalsByScenario: proposalTotals }); } catch { details = null; }
+        const now = new Date();
+        const quotation = serializeQuotationForClient({
+            uuid_slug: 'vista-previa', emisor_type: emisorType, status: 'BORRADOR',
+            client_name: clientName, client_company: clientCompany, client_email: clientEmail, client_phone: clientPhone,
+            is_tax_exempt: effectiveTaxExempt, duration_months: Number(durationMonths) || 1,
+            discount_type: quotationMode === 'STANDARD' ? (discountType || null) : null,
+            discount_value: quotationMode === 'STANDARD' ? (Number(discountValue) || 0) : 0,
+            discount_label: quotationMode === 'STANDARD' ? discountLabel : '',
+            currency, terms_and_conditions: contractTermsText, proposal_details: details, items: payloadItems(),
+            created_at: now.toISOString(), issued_at: now.toISOString(),
+            expires_at: new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000).toISOString()
+        });
+        setPreviewQuotation({
+            ...quotation,
+            attachments: Array.isArray(draftForm.attachments) ? draftForm.attachments : [],
+            consecutive_formatted: 'Vista previa',
+            emisor_data: QUOTATION_EMISORES[emisorType] || {},
+            isExpired: false
+        });
+    };
+
     const handleSubmit = async (targetStatus = 'ACTIVA') => {
         if (localDraft.conflict) return;
         if (uploadingAttachmentsRef.current) { toast.error('Espera a que terminen de subir los adjuntos.'); return; }
@@ -472,21 +518,7 @@ const QuotationForm = () => {
                     client_email: clientEmail,
                     client_phone: clientPhone,
                     client_type: clientType,
-                    items: selectedItems.map((item) => {
-                        if (quotationMode !== 'SCENARIOS') return item;
-                        const scenario = scenarios.find(({ id: scenarioId }) => scenarioId === item.scenarioId);
-                        return {
-                            ...item,
-                            scenarioName: scenario?.name,
-                            scenarioDescription: scenario?.description,
-                            scenarioExternalBudget: scenario?.externalBudget,
-                            scenarioExternalBudgetNote: scenario?.externalBudgetNote,
-                            scenarioOrder: scenario?.order,
-                            scenarioDiscountType: scenario?.discountType || null,
-                            scenarioDiscountValue: Number(scenario?.discountValue) || 0,
-                            scenarioDiscountLabel: scenario?.discountLabel || ''
-                        };
-                    }),
+                    items: payloadItems(),
                     currency,
                     proposal_details: normalizedDetails,
                     duration_months: Number(durationMonths),
@@ -588,6 +620,7 @@ const QuotationForm = () => {
     return (
         <div className="space-y-8 pb-20" inert={isSaving ? '' : undefined} aria-busy={isSaving}>
             <DraftNotice draft={localDraft} disabled={isSaving} />
+            {previewQuotation && <QuotationPreview quotation={previewQuotation} onClose={() => setPreviewQuotation(null)} />}
             <SuccessModal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
@@ -1157,6 +1190,15 @@ const QuotationForm = () => {
                         )}
 
                         <div className="grid grid-cols-1 gap-3">
+                            <Button
+                                variant="outline"
+                                className="w-full h-12 rounded-xl border-zinc-200 dark:border-zinc-800"
+                                onClick={openPreview}
+                                disabled={selectedItems.length === 0}
+                                data-quotation-preview-open
+                            >
+                                <Eye className="mr-2 h-4 w-4" />Ver como el cliente
+                            </Button>
                             <Button
                                 className="w-full h-12 rounded-xl"
                                 onClick={() => handleSubmit('ACTIVA')}

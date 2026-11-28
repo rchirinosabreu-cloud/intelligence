@@ -277,9 +277,13 @@ export const calculateQuotationTotals = (items = [], isTaxExempt, options = {}) 
   const discountAmount = roundMoney(Math.min(grossSubtotal, rawDiscount));
   const subtotal = roundMoney(grossSubtotal - discountAmount);
   const taxAmount = isTaxExempt ? 0 : roundMoney(subtotal * 0.19);
+  // La mensualidad con el descuento repartido en proporción (Francisco, 28 de noviembre de 2026: en un contrato anual
+  // el cliente veía 3.000 al mes y solo el ahorro del año; debe ver «antes / ahora por mes»).
+  const monthlyAfterDiscount = grossSubtotal > 0 ? roundMoney(monthlySubtotal * (subtotal / grossSubtotal)) : monthlySubtotal;
   return {
     durationMonths,
     monthlySubtotal,
+    monthlyAfterDiscount,
     oneTimeSubtotal,
     grossSubtotal,
     discountAmount,
@@ -429,6 +433,16 @@ export const groupQuotationScenarios = (items = []) => {
 
 export const serializePublicQuotation = (quotation) => {
   if (!quotation || !['ACTIVA', 'APROBADA'].includes(quotation.status)) return null;
+  return serializeQuotationForClient(quotation);
+};
+
+/**
+ * Lo que ve el cliente en su enlace. La vista previa del borrador usa esto mismo con lo que hay en el formulario, así
+ * se ve exactamente igual antes de emitir (Francisco, 28 de noviembre de 2026: «quiero ver la propuesta antes de
+ * emitirla»).
+ */
+export const serializeQuotationForClient = (quotation) => {
+  if (!quotation) return null;
   const normalizedQuotation = normalizeQuotationTaxForCurrency(quotation);
 
   const publicFields = [

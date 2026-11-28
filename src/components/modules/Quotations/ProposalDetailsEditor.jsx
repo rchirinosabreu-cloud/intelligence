@@ -5,7 +5,7 @@ import React, { useId, useRef, useState } from 'react';
 import RichTextEditor from '@/components/ui/RichTextEditor';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { normalizeProposalDetails, plainTextToProposalHtml, safeProposalLink } from '@/services/quotationProposalDetails';
+import { equalInstallmentValues, normalizeProposalDetails, plainTextToProposalHtml, safeProposalLink } from '@/services/quotationProposalDetails';
 import { ProposalPayments } from './ProposalContent';
 
 export const proposalInput = 'w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-primary/30 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100';
@@ -48,17 +48,40 @@ export function ExecutionEditor({ value, onChange, label = 'Duración de ejecuci
 }
 
 
+const toCents = value => Math.round((Number(value) || 0) * 100);
+const equalInstallments = (count, { mode, total }) => equalInstallmentValues(mode === 'FIXED' ? total : 100, count).map((value, i) => ({
+  id: crypto.randomUUID(), label: i === 0 ? 'Anticipo' : `Cuota ${i + 1}`, value,
+  ...(i === 0 ? { dueType: 'MILESTONE', milestone: 'Al iniciar' } : { dueType: 'AFTER_START', days: 30 * i })
+}));
+// Cambiar de porcentajes a importes (o al revés) convierte los valores en vez de borrarlos.
+const convertInstallments = (installments, mode, total) => {
+  const values = installments.map(row => mode === 'FIXED' ? (Number(row.value) || 0) * total / 100 : total > 0 ? (Number(row.value) || 0) * 100 / total : 0);
+  const rounded = values.map(value => Math.round(value * 100) / 100);
+  const target = mode === 'FIXED' ? toCents(total) : 10000, diff = target - rounded.reduce((sum, value) => sum + toCents(value), 0);
+  if (rounded.length && Math.abs(diff) <= rounded.length) rounded[rounded.length - 1] = (toCents(rounded[rounded.length - 1]) + diff) / 100;
+  return installments.map((row, i) => ({ ...row, value: rounded[i] }));
+};
+
 export default function ProposalDetailsEditor({ value, onChange, totalsByScenario, currency }) {
   const details = value || { version: 1 }, [scope, setScope] = useState('');
   const change = patch => onChange({ ...details, ...patch });
   const phases = details.phases || [], plans = details.paymentPlans || [];
   const scopeId = scope || null, activePlan = plans.find(plan => plan.scenarioId === scopeId);
   const retiredScopes = plans.filter(plan => plan.scenarioId && !totalsByScenario.some(s => s.id === plan.scenarioId));
-  const updatePlan = plan => change({ paymentTermsConfirmed: false, paymentPlans: [...plans.filter(p => p.scenarioId !== scopeId), plan] });
+  const updatePlan = plan => change({ paymentPlans: [...plans.filter(p => p.scenarioId !== scopeId), plan] });
   const updateRow = (i, patch) => updatePlan({ ...activePlan, installments: activePlan.installments.map((row, n) => n === i ? { ...row, ...patch } : row) });
   let validation = '';
   try { normalizeProposalDetails(details, { issue: true, totalsByScenario }); } catch (error) { validation = error.message; }
   const sampleTotals = totalsByScenario.find(s => s.id === scopeId)?.totals || totalsByScenario[0]?.totals;
+  const planTotal = Number(sampleTotals?.totalAmount) || 0;
+  const planTarget = activePlan?.mode === 'FIXED' ? toCents(planTotal) : 10000;
+  const planGap = activePlan ? planTarget - activePlan.installments.reduce((sum, row) => sum + toCents(row.value), 0) : 0;
+  const money = cents => new Intl.NumberFormat('es-CO', { style: 'currency', currency: currency || 'COP', minimumFractionDigits: currency === 'USD' ? 2 : 0, maximumFractionDigits: currency === 'USD' ? 2 : 0 }).format(cents / 100);
+  const gapLabel = activePlan?.mode === 'FIXED' ? money(Math.abs(planGap)) : `${(Math.abs(planGap) / 100).toLocaleString('es-CO')}%`;
+  const squareLastInstallment = () => {
+    const rows = activePlan.installments, last = rows.length - 1;
+    updatePlan({ ...activePlan, installments: rows.map((row, i) => i === last ? { ...row, value: Math.max(0, toCents(row.value) + planGap) / 100 } : row) });
+  };
   const panelClass = 'rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900';
   return <section className="space-y-4" aria-label="Contenido de la propuesta">
     <div><h3 className="text-base font-semibold">Una propuesta a la medida</h3><p className="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Estos bloques son opcionales. Las etapas describen la ejecución; las cuotas organizan el pago.</p></div>
@@ -83,20 +106,21 @@ export default function ProposalDetailsEditor({ value, onChange, totalsByScenari
       <p className="text-sm leading-6 text-zinc-500 dark:text-zinc-400">Divide la inversión total, impuestos incluidos, por fechas o entregables. Esto no crea facturas ni registra cobros.</p>
       {(totalsByScenario.length > 1 || retiredScopes.length > 0) && <label className="block text-sm">Aplicar a<Select className={proposalInput} value={scope} onChange={e => setScope(e.target.value)}><option value="">Todos los escenarios</option>{totalsByScenario.filter(s => s.id).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}{retiredScopes.map(plan => <option key={plan.scenarioId} value={plan.scenarioId}>Opción retirada · quitar este plan</option>)}</Select></label>}
       {!activePlan ? <button className={action} type="button" onClick={() => updatePlan({ scenarioId: scopeId, mode: 'PERCENTAGE', installments: [{ id: crypto.randomUUID(), label: 'Anticipo', value: 50, dueType: 'MILESTONE', milestone: 'Al iniciar' }, { id: crypto.randomUUID(), label: 'Saldo', value: 50, dueType: 'MILESTONE', milestone: 'Al finalizar' }] })}>Añadir plan de pagos</button> : <>
-        <label className="block space-y-2 text-sm">Distribución<Select className={proposalInput} value={activePlan.mode} onChange={e => updatePlan({ ...activePlan, mode: e.target.value, installments: activePlan.installments.map(row => ({ ...row, value: 0 })) })}><option value="PERCENTAGE">Porcentajes del total</option><option value="FIXED">Importes exactos</option></Select></label>
+        <label className="block space-y-2 text-sm">Distribución<Select className={proposalInput} value={activePlan.mode} onChange={e => updatePlan({ ...activePlan, mode: e.target.value, installments: convertInstallments(activePlan.installments, e.target.value, planTotal) })}><option value="PERCENTAGE">Porcentajes del total</option><option value="FIXED">Importes exactos</option></Select></label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-equal-installments><span className="text-zinc-500 dark:text-zinc-400">Dividir en partes iguales:</span>{[2, 3, 4, 6].map(count => <button key={count} type="button" className={action} onClick={() => updatePlan({ ...activePlan, installments: equalInstallments(count, { mode: activePlan.mode, total: planTotal }) })}>{count} cuotas</button>)}</div>
         {activePlan.installments.map((row, i) => <div key={row.id} className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
           <div className="grid gap-3 sm:grid-cols-[1fr_130px]"><input aria-label={`Nombre de cuota ${i + 1}`} className={proposalInput} value={row.label} onChange={e => updateRow(i, { label: e.target.value })} placeholder={`Cuota ${i + 1}`} />{activePlan.mode === 'FIXED'
             ? <MoneyInput aria-label={`Valor de cuota ${i + 1}`} className={proposalInput} min="0" value={row.value} onChange={value => updateRow(i, { value })} />
             : <input aria-label={`Valor de cuota ${i + 1}`} className={proposalInput} type="number" min="0" step="0.01" value={row.value} onChange={e => updateRow(i, { value: e.target.value })} />}</div>
           <Select aria-label={`Vencimiento de cuota ${i + 1}`} className={proposalInput} value={row.dueType} onChange={e => updateRow(i, { dueType: e.target.value })}><option value="MILESTONE">Al cumplir un hito</option><option value="DATE">En una fecha</option><option value="AFTER_START">Días después del inicio</option></Select>
-          {row.dueType === 'MILESTONE' ? <input aria-label={`Hito de cuota ${i + 1}`} className={proposalInput} value={row.milestone || ''} onChange={e => updateRow(i, { milestone: e.target.value })} placeholder="Ej. Al aprobar el núcleo CRM" /> : row.dueType === 'DATE' ? <BrainDatePicker ariaLabel={`Fecha de cuota ${i + 1}`} className="py-2.5" value={row.date || ''} onChange={value => updateRow(i, { date: value })} /> : <input aria-label={`Días de cuota ${i + 1}`} className={proposalInput} type="number" min="0" value={row.days || 0} onChange={e => updateRow(i, { days: e.target.value })} />}
+          {row.dueType === 'MILESTONE' ? <input aria-label={`Hito de cuota ${i + 1}`} className={proposalInput} value={row.milestone || ''} onChange={e => updateRow(i, { milestone: e.target.value })} placeholder="Ej. Al aprobar el núcleo CRM (si lo dejas vacío dice «Por acordar»)" /> : row.dueType === 'DATE' ? <BrainDatePicker ariaLabel={`Fecha de cuota ${i + 1}`} className="py-2.5" value={row.date || ''} onChange={value => updateRow(i, { date: value })} /> : <input aria-label={`Días de cuota ${i + 1}`} className={proposalInput} type="number" min="0" value={row.days || 0} onChange={e => updateRow(i, { days: e.target.value })} />}
           <button type="button" className={destructive} onClick={() => updatePlan({ ...activePlan, installments: activePlan.installments.filter(p => p.id !== row.id) })}>Eliminar cuota {i + 1}</button>
         </div>)}
-        <div className="flex flex-wrap gap-5"><button type="button" className={action} onClick={() => updatePlan({ ...activePlan, installments: [...activePlan.installments, { id: crypto.randomUUID(), label: '', value: 0, dueType: 'MILESTONE', milestone: '' }] })}>Añadir cuota</button><button type="button" className={destructive} onClick={() => change({ paymentPlans: plans.filter(p => p.scenarioId !== scopeId), paymentTermsConfirmed: false })}>Quitar este plan</button></div>
-        <ProposalPayments plan={activePlan} totals={sampleTotals} currency={currency} />
+        {planGap !== 0 && activePlan.installments.length > 0 && <div role="status" data-installments-gap className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-2 text-sm text-zinc-800 dark:text-zinc-100"><span>{planGap > 0 ? `Faltan ${gapLabel} para completar el total.` : `Las cuotas pasan el total por ${gapLabel}.`}</span><button type="button" className={action} onClick={squareLastInstallment} disabled={planGap < 0 && toCents(activePlan.installments.at(-1)?.value) + planGap < 0}>Ajustar la última cuota</button></div>}
+        <div className="flex flex-wrap gap-5"><button type="button" className={action} onClick={() => updatePlan({ ...activePlan, installments: [...activePlan.installments, { id: crypto.randomUUID(), label: '', value: 0, dueType: 'AFTER_START', days: 30 * activePlan.installments.length }] })}>Añadir cuota</button><button type="button" className={destructive} onClick={() => change({ paymentPlans: plans.filter(p => p.scenarioId !== scopeId) })}>Quitar este plan</button></div>
+        {planGap === 0 && <ProposalPayments plan={activePlan} totals={sampleTotals} currency={currency} />}
       </>}
-      {plans.length > 0 && <label className="flex items-start gap-3 text-sm leading-6"><input className="mt-1.5" type="checkbox" checked={details.paymentTermsConfirmed || false} onChange={e => change({ paymentTermsConfirmed: e.target.checked })} />Confirmo que las condiciones de la propuesta son compatibles con este plan de pagos.</label>}
-      {validation && <p className="text-xs leading-5 text-destructive">Antes de emitir: {validation}</p>}
+      {validation && planGap === 0 && <p className="text-xs leading-5 text-destructive">Antes de emitir: {validation}</p>}
     </div></details>
     {[['bonusHtml', 'Beneficios incluidos'], ['exclusionsHtml', 'Exclusiones'], ['referencesHtml', 'Referencias y trabajos de Brainstudio']].map(([key, title]) => <details key={key} className={panelClass}><summary className="cursor-pointer text-sm font-semibold">{title}</summary><div className="mt-5"><ProposalRichField label={title} value={details[key]} onChange={html => change({ [key]: html })} /></div></details>)}
   </section>;

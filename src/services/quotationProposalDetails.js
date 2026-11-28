@@ -110,17 +110,25 @@ const allocate = (amount, weights) => {
   for (let i = 0; i < remaining; i++) values[order[i].index]++;
   return values;
 };
+// Cuotas iguales en centavos: la última se lleva el resto, así siempre suman exacto (640 entre 3 = 213,33 + 213,33 + 213,34).
+export const equalInstallmentValues = (total, count) => {
+  const totalCents = Math.round((Number(total) || 0) * 100), base = Math.floor(totalCents / count);
+  return Array.from({ length: count }, (_, i) => (i === count - 1 ? totalCents - base * (count - 1) : base) / 100);
+};
 export const calculateProposalPayments = (plan, totals) => {
   const amount = cents(totals.totalAmount), tax = cents(totals.taxAmount);
   if (tax > amount) fail('El impuesto supera el total');
-  const weights = plan.installments.map(row => cents(row.value));
-  if (!weights.length || weights.some(w => w <= 0)) fail('Cada cuota debe tener un importe o porcentaje positivo');
-  if (plan.mode === 'PERCENTAGE' && weights.reduce((a, b) => a + b, 0) !== 10000) fail('Los porcentajes deben sumar 100%');
-  if (plan.mode === 'FIXED' && weights.reduce((a, b) => a + b, 0) !== amount) fail('Las cuotas deben sumar el total de la propuesta, impuestos incluidos');
+  // Una cuota en cero no cuenta: al emitir se descarta (ver normalizeProposalDetails).
+  const installments = plan.installments.filter(row => cents(row.value) > 0);
+  const weights = installments.map(row => cents(row.value));
+  if (!weights.length) fail('Escribe el valor de al menos una cuota');
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (plan.mode === 'PERCENTAGE' && sum !== 10000) fail(`Los porcentajes suman ${(sum / 100).toLocaleString('es-CO')}% y deben sumar 100%`);
+  if (plan.mode === 'FIXED' && sum !== amount) fail(`Las cuotas suman ${(sum / 100).toLocaleString('es-CO')} y el total es ${(amount / 100).toLocaleString('es-CO')}`);
   if (!['FIXED', 'PERCENTAGE'].includes(plan.mode)) fail('Modalidad de cuotas inválida');
   const amounts = plan.mode === 'FIXED' ? weights : allocate(amount, weights);
   const taxes = allocate(tax, amounts);
-  return plan.installments.map((row, i) => ({ ...row, amount: amounts[i] / 100, taxAmount: taxes[i] / 100, baseAmount: (amounts[i] - taxes[i]) / 100 }));
+  return installments.map((row, i) => ({ ...row, amount: amounts[i] / 100, taxAmount: taxes[i] / 100, baseAmount: (amounts[i] - taxes[i]) / 100 }));
 };
 export const paymentPlanForScenario = (details, scenarioId = null) => details?.paymentPlans?.find(plan => plan.scenarioId === scenarioId) || details?.paymentPlans?.find(plan => plan.scenarioId === null) || null;
 export const formatInstallmentDue = row => row.dueType === 'DATE' ? row.date?.split('-').reverse().join('/') : row.dueType === 'AFTER_START' ? `${row.days} días después del inicio` : row.milestone;
@@ -138,21 +146,26 @@ export const normalizeProposalDetails = (value, { issue = false, totalsByScenari
   unique(phases);
   const paymentPlans = list(value.paymentPlans, 10).map(plan => {
     if (!['PERCENTAGE', 'FIXED'].includes(plan.mode)) fail('Modalidad de cuotas inválida');
-    const installments = list(plan.installments, 24).map(row => {
+    // Sin frenos (Francisco, 28 de noviembre de 2026: «eso es un complejo, voy a quitar eso»): al emitir, una cuota en
+    // cero se descarta, una sin nombre se llama «Cuota N» y un hito sin describir queda «Por acordar».
+    const rows = list(plan.installments, 24).map(row => {
       const parsed = { id: text(row.id, 100), label: text(row.label), value: Number(row.value || 0), dueType: row.dueType, date: text(row.date, 10), days: Number(row.days || 0), milestone: text(row.milestone, 5000) };
       if (!parsed.id || !Number.isFinite(parsed.value) || parsed.value < 0 || Math.abs(parsed.value * 100 - Math.round(parsed.value * 100)) > 0.001) fail('Cuota inválida; usa hasta dos decimales');
       if (!['DATE', 'MILESTONE', 'AFTER_START'].includes(parsed.dueType)) fail('Vencimiento de cuota inválido');
+      return parsed;
+    });
+    const installments = (issue ? rows.filter(row => row.value > 0) : rows).map((parsed, index) => {
       if (issue) {
-        if (!parsed.label) fail('Cada cuota necesita un nombre');
-        if (parsed.dueType === 'DATE' && (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) || Number.isNaN(Date.parse(parsed.date)) || new Date(parsed.date).toISOString().slice(0, 10) !== parsed.date)) fail('Fecha de cuota inválida');
-        if (parsed.dueType === 'MILESTONE' && !parsed.milestone) fail('Describe el hito de la cuota');
-        if (parsed.dueType === 'AFTER_START' && (!Number.isInteger(parsed.days) || parsed.days < 0 || parsed.days > 3650)) fail('Plazo de cuota inválido');
+        if (!parsed.label) parsed.label = `Cuota ${index + 1}`;
+        if (parsed.dueType === 'DATE' && (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.date) || Number.isNaN(Date.parse(parsed.date)) || new Date(parsed.date).toISOString().slice(0, 10) !== parsed.date)) fail(`Elige la fecha de la cuota ${index + 1}`);
+        if (parsed.dueType === 'MILESTONE' && !parsed.milestone) parsed.milestone = 'Por acordar';
+        if (parsed.dueType === 'AFTER_START' && (!Number.isInteger(parsed.days) || parsed.days < 0 || parsed.days > 3650)) fail(`Revisa los días de la cuota ${index + 1}`);
       }
       return parsed;
     });
     unique(installments);
     return { scenarioId: plan.scenarioId ? text(plan.scenarioId, 100) : null, mode: plan.mode, installments };
-  });
+  }).filter(plan => !issue || plan.installments.length);
   if (new Set(paymentPlans.map(plan => plan.scenarioId)).size !== paymentPlans.length) fail('Plan de pagos duplicado');
   if (totalsByScenario) {
     if (paymentPlans.some(plan => plan.scenarioId && !totalsByScenario.some(scenario => scenario.id === plan.scenarioId))) fail('El plan pertenece a un escenario inexistente');
@@ -162,7 +175,6 @@ export const normalizeProposalDetails = (value, { issue = false, totalsByScenari
       calculateProposalPayments(plan, scenario.totals);
     }
   }
-  if (issue && paymentPlans.length && value.paymentTermsConfirmed !== true) fail('Confirma que las condiciones son compatibles con el plan de pagos');
   return {
     version: 1, title: text(value.title), execution: normalizeExecution(value.execution), phases,
     ...Object.fromEntries(['introductionHtml', 'referencesHtml', 'bonusHtml', 'exclusionsHtml'].map(key => [key, sanitizeProposalHtml(value[key])])),

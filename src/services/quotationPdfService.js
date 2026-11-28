@@ -6,6 +6,17 @@ import { proposalRichTextBlocks, plainTextToProposalHtml, formatExecution, payme
 
 const PAGE = { width: 210, height: 297, left: 18, right: 18, top: 18, bottom: 20 };
 const CONTENT_WIDTH = PAGE.width - PAGE.left - PAGE.right;
+// «Antes / ahora por mes» (Francisco, 28 de noviembre de 2026): con descuento, la mensualidad sale tachada y debajo la
+// que paga el cliente; sin descuento, una sola línea como siempre.
+const monthlyInvestmentLines = (amounts) => {
+  if (!(amounts.monthlySubtotal > 0)) return [];
+  if (amounts.discountAmount > 0 && amounts.monthlyAfterDiscount < amounts.monthlySubtotal) return [
+    { label: 'Mensualidad antes del descuento', amount: amounts.monthlySubtotal, isOriginal: true },
+    { label: 'Mensualidad con descuento', amount: amounts.monthlyAfterDiscount }
+  ];
+  return [{ label: 'Inversión mensual', amount: amounts.monthlySubtotal }];
+};
+
 export const PDF_LAYOUT = {
   serviceDescriptionWidth: 112,
   serviceTitleWidth: 94,
@@ -374,7 +385,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
         discountValue: scenario.discountValue
       });
       const commercialLines = [
-        ...(amounts.monthlySubtotal > 0 ? [{ label: 'Inversión mensual', amount: amounts.monthlySubtotal }] : []),
+        ...monthlyInvestmentLines(amounts),
         ...(amounts.monthlySubtotal > 0 && amounts.durationMonths > 1 ? [{ label: `${amounts.durationMonths} meses × mensualidad`, amount: amounts.monthlySubtotal * amounts.durationMonths }] : []),
         ...(amounts.oneTimeSubtotal > 0 ? [{ label: 'Servicios de pago único', amount: amounts.oneTimeSubtotal }] : []),
         ...(amounts.discountAmount > 0 ? [{ label: 'Valor antes del descuento', amount: amounts.grossSubtotal, isOriginal: true }] : []),
@@ -432,7 +443,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
       discountValue: quotation.discount_value
     });
     const summaryLines = [
-      ...(amounts.monthlySubtotal > 0 ? [{ label: 'Inversión mensual', amount: amounts.monthlySubtotal }] : []),
+      ...monthlyInvestmentLines(amounts),
       ...(amounts.monthlySubtotal > 0 && amounts.durationMonths > 1 ? [{ label: `${amounts.durationMonths} meses × mensualidad`, amount: amounts.monthlySubtotal * amounts.durationMonths }] : []),
       ...(amounts.oneTimeSubtotal > 0 ? [{ label: 'Servicios de pago único', amount: amounts.oneTimeSubtotal }] : []),
       ...(amounts.discountAmount > 0 ? [{ label: 'Valor antes del descuento', amount: amounts.grossSubtotal, isOriginal: true }] : []),

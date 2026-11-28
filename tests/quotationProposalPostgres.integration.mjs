@@ -73,7 +73,7 @@ test('real edits preserve omitted details, clear explicit null, and reject inval
   assert.equal(updated.proposal_details.title, details.title);
   assert.equal(updated.client_name, 'Changed');
   const bad = response();
-  await updateQuotation({ params: { id: created.id }, body: { ...body, proposal_details: { ...details, paymentTermsConfirmed: false } } }, bad);
+  await updateQuotation({ params: { id: created.id }, body: { ...body, proposal_details: { ...details, paymentPlans: [{ ...details.paymentPlans[0], installments: [{ ...details.paymentPlans[0].installments[0], value: 60 }] }] } } }, bad);
   assert.equal(bad.code, 400);
   assert.equal((await db.quotation.findUnique({ where: { id: created.id } })).updated_at.getTime(), updated.updated_at.getTime());
   const cleared = response();

@@ -19,7 +19,7 @@ test('creation stores the validated optional snapshot and legacy creation stays 
 test('bad installments return 400 without creating data', async t => {
   let writes = 0;
   t.mock.method(prisma.quotation, 'create', async () => { writes++; return { consecutive: 1 }; });
-  const res = response(); await createQuotation({ body: { ...body, proposal_details: { ...details, paymentTermsConfirmed: false } } }, res);
+  const res = response(); await createQuotation({ body: { ...body, proposal_details: { ...details, paymentPlans: [{ ...details.paymentPlans[0], installments: [{ ...details.paymentPlans[0].installments[0], value: 60 }] }] } } }, res);
   assert.equal(res.code, 400); assert.equal(writes, 0);
 });
 test('editing retains omitted details and guards against acceptance racing the save', async t => {

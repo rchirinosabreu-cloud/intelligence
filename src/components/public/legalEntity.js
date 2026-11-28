@@ -11,3 +11,19 @@ export const LEGAL_ENTITY = {
   platform: 'Brainstudio Intelligence',
   platformUrl: 'https://labs.brainstudioagencia.com'
 };
+
+// Datos del emisor en la propuesta: los usan el servidor (enlace, PDF, correo) y la vista previa del borrador.
+export const QUOTATION_EMISORES = {
+    BRAIN_STUDIO: {
+        razonSocial: 'BRAIN STUDIO AGENCIA CREATIVA S.A.S',
+        nit: '901533409',
+        email: 'social.brainstudio@gmail.com',
+        whatsapp: '+57 300 4329276'
+    },
+    FRANCISCO_VILLA: {
+        nombre: 'Francisco Villa Zúñiga',
+        identificacion: 'CC 1.235.038.569',
+        email: 'fvilladigital@gmail.com',
+        whatsapp: '+57 300 4329276'
+    }
+};
