@@ -296,7 +296,10 @@ export const createServiceHealthProbes = ({
       }
       const number = body?.display_phone_number ? `+${String(body.display_phone_number).replace(/\D/g, '')}` : 'El número';
       if (String(body?.quality_rating || '').toUpperCase() === 'RED') return result('WARN', `Meta marca la calidad del número ${number} en rojo: revisar WhatsApp Manager.`, { latencyMs });
-      if (body?.code_verification_status && String(body.code_verification_status).toUpperCase() !== 'VERIFIED') return result('WARN', `${number} todavía no está verificado en Meta.`, { latencyMs });
+      // `code_verification_status` es el código por SMS o llamada con que se registró el número. Meta lo marca EXPIRED
+      // tiempo después aunque el número siga registrado y funcionando (28 de noviembre de 2026: el tablero mostraba
+      // amarillo con Bria contestando normal). Solo NOT_VERIFIED dice que falta verificarlo.
+      if (String(body?.code_verification_status || '').toUpperCase() === 'NOT_VERIFIED') return result('WARN', `${number} todavía no está verificado en Meta.`, { latencyMs });
       return slowOrOk(latencyMs, SLOW.http, `${number} responde.`);
     },
 

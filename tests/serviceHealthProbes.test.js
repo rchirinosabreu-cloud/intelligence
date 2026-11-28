@@ -313,3 +313,15 @@ test('las hojas de MIO no avisan en fin de semana ni antes de la primera lectura
   assert.equal(failed.status, 'WARN');
   assert.match(failed.message, /Verona/);
 });
+
+// Meta marca EXPIRED el código con que se registró el número tiempo después, aunque Bria siga contestando
+// (28 de noviembre de 2026). Solo NOT_VERIFIED es un aviso.
+test('WhatsApp only warns about verification when Meta says NOT_VERIFIED, not when the code expired', async () => {
+  const env = { ...baseEnv, META_WHATSAPP_TOKEN: 'token', META_WHATSAPP_PHONE_NUMBER_ID: '123' };
+  const status = async code_verification_status => (await build({ env, fetchImpl: () => jsonResponse(200, { display_phone_number: '57 304 378 6298', quality_rating: 'GREEN', code_verification_status }) }).probes.whatsapp());
+  assert.equal((await status('EXPIRED')).status, 'OK');
+  assert.equal((await status('VERIFIED')).status, 'OK');
+  const pending = await status('NOT_VERIFIED');
+  assert.equal(pending.status, 'WARN');
+  assert.match(pending.message, /\+573043786298 todavía no está verificado/);
+});
