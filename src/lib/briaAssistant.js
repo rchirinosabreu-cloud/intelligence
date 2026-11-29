@@ -29,7 +29,7 @@ import { liveDayMessage } from './briaLiveDay.js';
 import { decisionMemoryMessage } from './briaDecisionMemory.js';
 import { pmSessionMessage } from './briaPmSession.js';
 import { operationModelMessage } from './briaOperationModel.js';
-import { quickInstructions, quickMessages, quickTurn, quickDefers, QUICK_READS, QUICK_MAX_READ_ROUNDS, QUICK_MAX_TOKENS } from './briaQuick.js';
+import { quickInstructions, quickMessages, quickTurn, quickDefers, quickNeedsFull, QUICK_READS, QUICK_MAX_READ_ROUNDS, QUICK_MAX_TOKENS } from './briaQuick.js';
 export { humanDate } from './briaDate.js';
 
 export const MAX_TOOL_ROUNDS = 6;
@@ -442,7 +442,9 @@ export const runAssistant = async ({
   // consultas de solo lectura de la persona, por el mismo ejecutor y con sus mismos permisos. Si hace falta cambiar algo
   // o mirar más, si falla, se corta, promete responder después, da una cifra sin fuente o pide confirmar, lo que
   // alcanzó a escribirse se borra y el turno sigue por el camino completo, que no cambia. Nunca tumba la respuesta.
-  if (quickTurn({ channel, context })) {
+  const quickSkipped = quickTurn({ channel, context }) && quickNeedsFull({ question, history, recentAction: Boolean(context.recentAction) });
+  if (quickSkipped) timings.quick = 'pedido:0ms';
+  if (quickTurn({ channel, context }) && !quickSkipped) {
     const startedAt = Date.now(), quickCalls = [];
     const reads = offered.filter(tool => QUICK_READS.has(tool.name));
     const messages = quickMessages({ history, notes, question });
