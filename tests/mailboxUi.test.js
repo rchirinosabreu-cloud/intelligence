@@ -42,3 +42,11 @@ test('mail actions open Gmail in a new tab, the route is mounted under /api/bria
     assert.doesNotMatch(source, /vosotros|tenéis|podéis/);
   }
 });
+
+// 30 de noviembre de 2026: al mover los buzones sugeridos a la configuración de la instalación quedó un uso de la
+// constante vieja y el calendario operativo dejó de abrir («SUGGESTED is not defined»).
+test('the suggested mailboxes come from the installation config and no leftover constant is used', () => {
+  assert.match(card, /import \{ SHARED_MAILBOXES \} from '\.\.\/\.\.\/\.\.\/\.\.\/config\/installation\.js'/);
+  assert.match(card, /const missing = SHARED_MAILBOXES\.filter/);
+  assert.doesNotMatch(card, /\bSUGGESTED\b/);
+});
