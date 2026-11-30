@@ -1,6 +1,7 @@
 const buildVersion = new URL(self.location.href).searchParams.get('v') || 'development';
-const shellCache = `brainstudio-shell-${buildVersion}`;
-const shellFiles = [
+const agencyName = new URL(self.location.href).searchParams.get('agency');
+const shellCache = `brainstudio-shell-${buildVersion}${agencyName ? '-agency' : ''}`;
+const shellFiles = agencyName ? ['/agency-offline.html'] : [
   '/offline.html',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
@@ -33,7 +34,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request).catch(async () => {
         const cache = await caches.open(shellCache);
-        return cache.match('/offline.html');
+        return agencyName ? cache.match('/agency-offline.html') : cache.match('/offline.html');
       })
     );
   }
@@ -44,14 +45,14 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data?.json() || {};
   } catch {
-    payload = { body: event.data?.text() || 'Tienes una novedad en Brainstudio.' };
+    payload = { body: event.data?.text() };
   }
 
-  const title = payload.title || 'Brainstudio Intelligence';
+  const title = payload.title || agencyName || 'Brainstudio Intelligence';
   const options = {
-    body: payload.body || 'Tienes una novedad en Brainstudio.',
-    icon: payload.icon || '/icons/icon-192.png',
-    badge: payload.badge || '/icons/icon-192.png',
+    body: payload.body || (agencyName ? `Tienes una novedad en ${agencyName}.` : 'Tienes una novedad en Brainstudio.'),
+    icon: payload.icon || (agencyName ? undefined : '/icons/icon-192.png'),
+    badge: payload.badge || (agencyName ? undefined : '/icons/icon-192.png'),
     tag: payload.tag || 'brainstudio-notification',
     renotify: true,
     data: {

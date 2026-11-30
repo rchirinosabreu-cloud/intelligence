@@ -108,6 +108,7 @@ const SAMPLE_PAGES = [
   // Un nombre largo de verdad: el diálogo se salía por la derecha con uno así (24 de noviembre de 2026).
   ['Corporación Universitaria Empresarial de Salamanca y del Caribe Colombiano Sede Barranquilla', 'corporacion_universitaria_empresarial_de_salamanca_barranquilla']
 ].map(([pageName, username], index) => ({ pageId: `page-${index + 1}`, pageName, instagram: username ? { id: `ig-${index + 1}`, username } : null }));
+queryClient.setQueryData(['social-meta-status'], { data: { configured: false, assisted: true } });
 queryClient.setQueryData(['social-available-pages'], { configured: true, pages: SAMPLE_PAGES });
 
 function Caso({ title, item, accounts }) {

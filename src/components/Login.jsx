@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useAgency } from '@/context/AgencyContext';
+import { LEGAL_ENTITY } from '@/components/public/legalEntity';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Lock, Mail } from '@/components/ui/icons';
 import OtpCodeInput from '@/components/ui/OtpCodeInput';
@@ -14,6 +16,8 @@ import {
 const deviceStorage = () => (typeof window === 'undefined' ? null : window.localStorage);
 
 const Login = ({ onLogin }) => {
+  const agency = useAgency();
+  const legacyLanding = agency.originalBrand && !agency.partial;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
@@ -219,8 +223,8 @@ const Login = ({ onLogin }) => {
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white">
-      <div className="grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]">
-        <section className="relative hidden overflow-hidden bg-zinc-950 lg:block">
+      <div className={legacyLanding ? "grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]" : "min-h-screen"}>
+        {legacyLanding && <section className="relative hidden overflow-hidden bg-zinc-950 lg:block">
           <img
             src="/brainstudio-login-hero.png"
             alt=""
@@ -239,13 +243,13 @@ const Login = ({ onLogin }) => {
               La operación creativa de Brainstudio reunida en un solo lugar para convertir ideas en movimiento.
             </p>
           </div>
-        </section>
+        </section>}
 
         <main className="flex min-h-screen items-center justify-center px-6 py-10">
           <div className="w-full max-w-md">
             <div className="mb-10">
-              <img src="/brainstudio-logo.png" alt="Brainstudio" className="mb-7 h-16 w-auto object-contain" />
-              <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Brainstudio Intelligence</p>
+              {agency.originalBrand && <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-16 w-auto object-contain" />}
+              <p className="break-words text-sm font-semibold text-indigo-600 dark:text-indigo-300">{agency.originalBrand ? LEGAL_ENTITY.platform : agency.name}</p>
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-zinc-950 dark:text-white">
                 {authMode === 'login' ? 'Bienvenido de nuevo' : isMfa ? 'Verificación en dos pasos' : 'Recupera tu acceso'}
               </h1>
@@ -457,7 +461,7 @@ const Login = ({ onLogin }) => {
               )}
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
+            {agency.originalBrand && <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
               <Link
                 to="/ayuda"
                 className="text-xs font-medium text-zinc-400 transition-colors hover:text-brand-green-deep dark:hover:text-brand-green"
@@ -482,18 +486,18 @@ const Login = ({ onLogin }) => {
               >
                 Términos
               </Link>
-            </div>
+            </div>}
 
-            <a
+            {legacyLanding && <a
               href="#producto"
               className="mt-8 inline-flex min-h-11 items-center text-xs font-semibold text-brand-cyan-deep transition-colors hover:text-brand-cyan dark:text-brand-cyan"
             >
               ¿Qué es Brainstudio Intelligence?
-            </a>
+            </a>}
           </div>
         </main>
       </div>
-      <ProductOverview />
+      {legacyLanding && <ProductOverview />}
     </div>
   );
 };

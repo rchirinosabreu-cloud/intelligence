@@ -8,6 +8,8 @@
   // src/main.jsx) la aporta el plugin de Vite de knip y el servidor (server.js), el
   // script «start» de package.json.
   "entry": [
+    // Entradas de la compilación de la imagen comercial (deploy/agency/Dockerfile).
+    "deploy/agency/{installation.js,prepare-assets.mjs}!",
     "public/*.js!",
     "scripts/**/*.{js,mjs,cjs}!",
     "tests/**/*.{js,mjs,jsx}"

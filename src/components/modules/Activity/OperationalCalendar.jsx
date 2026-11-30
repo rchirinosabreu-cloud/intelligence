@@ -1,3 +1,4 @@
+import { COORDINATOR_EMAIL, SHARED_MAILBOXES } from '../../../../config/installation.js';
 import Select from '@/components/ui/Select';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -54,7 +55,7 @@ import {
   getCalendarPopoverPosition,
   getDayEventDisplay,
   getExternalAttendeeEmails,
-  getGoogleConnectionHealth,
+  getGoogleConnectionHealth, isGoogleAccountConnected,
   getInitialBogotaCalendarRange,
   moveBogotaCalendarStart,
   normalizeCalendarDescription,
@@ -63,7 +64,6 @@ import {
   summarizeGoogleSyncResults,
   toBogotaCalendarDate
 } from './calendarPresentation';
-
 const EVENT_TYPES = [
   { value: 'PRODUCTION', label: 'Producción' },
   { value: 'PROJECT', label: 'Proyecto' },
@@ -109,7 +109,7 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
     const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
     deepLinkRef.current = { eventId: params.get('evento') || '', date: /^\d{4}-\d{2}-\d{2}$/.test(params.get('fecha') || '') ? params.get('fecha') : '' };
   }
-  const [currentDate, setCurrentDate] = useState(() => toBogotaCalendarDate(deepLinkRef.current.date ? new Date(`${deepLinkRef.current.date}T12:00:00-05:00`) : new Date()));
+  const [currentDate, setCurrentDate] = useState(() => deepLinkRef.current.date ? new Date(`${deepLinkRef.current.date}T12:00:00`) : toBogotaCalendarDate(new Date()));
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEventId, setEditingEventId] = useState(null);
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);
@@ -247,7 +247,6 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
   const selectedGoogleConnection = googleConnections.find(connection => connection.id === formData.googleConnectionId);
   const hasValidGoogleSelection = !googleStatusLoadFailed && Boolean(selectedGoogleConnection && selectedGoogleConnection.isActive !== false && !selectedGoogleConnection.reconnectRequired);
   const hasInvalidCreationAccount = !editingEventId && !hasValidGoogleSelection;
-  const isGoogleAccountConnected = email => googleConnections.some(connection => !connection.reconnectRequired && connection.isActive !== false && connection.email.toLowerCase() === email.toLowerCase());
 
   const eventsByDay = useMemo(() => {
     const grouped = new Map();
@@ -603,7 +602,7 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
     if (!createRequest || embeddedOpenedRef.current) return;
     if (!googleCalendarStatus && !googleStatusLoadFailed) return;
     embeddedOpenedRef.current = true;
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(createRequest.date || '') ? toBogotaCalendarDate(new Date(`${createRequest.date}T12:00:00-05:00`)) : currentDate;
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(createRequest.date || '') ? new Date(`${createRequest.date}T12:00:00`) : currentDate;
     openCreateModal(day, 'PRODUCTION', {
       title: createRequest.clientName ? `Jornada de producción ${createRequest.clientName}` : 'Jornada de producción',
       productionClientId: createRequest.clientId || ''
@@ -881,21 +880,21 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
                       {googleCalendarStatus.reconciliation.pendingCount} pendientes de reconciliar
                     </button>
                   )}
-                  {!isGoogleAccountConnected('coordinadorbrainstudio@gmail.com') && (
-                    <button type="button" onClick={() => connectGoogleCalendar('coordinadorbrainstudio@gmail.com')} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar coordinador</button>
+                  {COORDINATOR_EMAIL && !isGoogleAccountConnected(googleConnections, COORDINATOR_EMAIL) && (
+                    <button type="button" onClick={() => connectGoogleCalendar(COORDINATOR_EMAIL)} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar coordinador</button>
                   )}
-                  {!isGoogleAccountConnected('social.brainstudio@gmail.com') && (
-                    <button type="button" onClick={() => connectGoogleCalendar('social.brainstudio@gmail.com')} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar social</button>
+                  {SHARED_MAILBOXES[0] && !isGoogleAccountConnected(googleConnections, SHARED_MAILBOXES[0]) && (
+                    <button type="button" onClick={() => connectGoogleCalendar(SHARED_MAILBOXES[0])} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar social</button>
                   )}
               </div>
             ) : (
               <button
                 type="button"
-                onClick={() => connectGoogleCalendar('coordinadorbrainstudio@gmail.com')}
+                onClick={() => connectGoogleCalendar(COORDINATOR_EMAIL)}
                 className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300"
               >
                 <CalendarIcon className="h-4 w-4" />
-                Conectar coordinador
+                {COORDINATOR_EMAIL ? 'Conectar coordinador' : 'Conectar Google Calendar'}
               </button>
             )
           )}

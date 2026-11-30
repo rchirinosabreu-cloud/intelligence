@@ -1,9 +1,11 @@
-export const registerBrainstudioServiceWorker = () => {
+export const registerAgencyServiceWorker = (agencyName = null) => {
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
 
-  window.addEventListener('load', async () => {
+  const register = async () => {
     try {
-      const registration = await navigator.serviceWorker.register(`/sw.js?v=${__BUILD_SHA__}`, {
+      const params = new URLSearchParams({ v: __BUILD_SHA__ });
+      if (agencyName) params.set('agency', agencyName);
+      const registration = await navigator.serviceWorker.register(`/sw.js?${params}`, {
         scope: '/',
         updateViaCache: 'none'
       });
@@ -19,5 +21,7 @@ export const registerBrainstudioServiceWorker = () => {
     } catch (error) {
       console.error('[PWA] Service worker registration failed:', error);
     }
-  }, { once: true });
+  };
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
 };

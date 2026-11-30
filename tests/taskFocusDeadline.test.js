@@ -180,7 +180,7 @@ test('the panel edits the hour with the shared calendar and only for managers; t
   assert.match(picker, /aria-label=\{clearLabel\}[\s\S]*?onClick=\{\(\) => onChange\(''\)\}/, 'the X clears the hour');
   assert.match(picker, /<Popover\.Content[\s\S]*?onFocusOutside=\{event => event\.preventDefault\(\)\}[\s\S]*?style=\{\{ pointerEvents: 'auto' \}\}/, 'inside the modal task dialog the list must keep pointer events and survive the dialog reclaiming focus (measured 21 September 2026: the body is pointer-events none)');
   assert.match(picker, /onMouseDown=\{event => event\.preventDefault\(\)\}/, 'hour buttons never move focus, so the dialog never dismisses the list mid-click');
-  assert.match(panel, /focusDeadlineAt: canSetFocusDeadline \? focusDeadlineIso\(formData\.dueDate, formData\.focusTime\) : undefined/, 'non-managers never send the field');
+  assert.match(panel, /focusDeadlineAt: canSetFocusDeadline \? focusDeadlineForSave\(formData\.dueDate, formData\.focusTime, taskData\?\.focusDeadlineAt\) : undefined/, 'non-managers never send the field');
   assert.match(panel, /focusTime: focusTimeFromIso\(taskData\.focusDeadlineAt\)/, 'editing shows the stored hour');
   assert.match(panel, /Compromiso hasta las/, 'the person sees the commitment on the task');
 

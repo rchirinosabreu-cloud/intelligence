@@ -1,7 +1,9 @@
 // Pure commercial rules for the CRM module. No I/O here: the service and the UI both import this file
 // so the traffic light, the follow-up buckets and the funnel mean exactly the same thing everywhere.
 
-export const CRM_TIMEZONE = 'America/Bogota';
+import { agencyTimeZone } from './agencyTime.js';
+import { DEFAULT_TIME_ZONE } from '../../config/installation.js';
+export const CRM_TIMEZONE = DEFAULT_TIME_ZONE;
 
 export const CRM_THRESHOLDS = Object.freeze({
   overdueDays: 7,          // a follow-up this many days late turns the lead red
@@ -104,7 +106,7 @@ export const formatLeadCode = consecutive => `CRM-${String(consecutive ?? 0).pad
 
 // ---- Bogotá calendar helpers -------------------------------------------------------------------
 
-const keyFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: CRM_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+const keyFormatters = new Map();
 const DATE_KEY = /^(\d{4})-(\d{2})-(\d{2})/;
 
 /** 'YYYY-MM-DD' for the Bogotá calendar day of any Date/ISO string. Plain date keys pass through. */
@@ -113,7 +115,9 @@ export const bogotaDateKey = value => {
   if (typeof value === 'string' && DATE_KEY.test(value) && value.length === 10) return value;
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return keyFormatter.format(date);
+  const zone = agencyTimeZone();
+  if (!keyFormatters.has(zone)) keyFormatters.set(zone, new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }));
+  return keyFormatters.get(zone).format(date);
 };
 
 const dayNumber = key => {

@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast';
 import { ExternalLink, Loader2 } from '@/components/ui/icons';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { cn } from '@/lib/utils';
-import { bogotaDate } from '@/lib/colombiaBusinessDays';
+import { agencyCalendarDay } from '@/lib/agencyCalendar';
 import { PRODUCTION_DAY_STATES, evidenceProblem } from '@/lib/productionDays';
 
 // El pendiente de una jornada de producción (Rodny, 11 de noviembre de 2026): se cierra con su entrega. Los archivos van
@@ -51,7 +51,7 @@ export default function TaskProductionEvidence({ taskId }) {
   const day = data?.productionDay;
   if (!day) return null;
   const state = PRODUCTION_DAY_STATES[day.state] || PRODUCTION_DAY_STATES.AGENDADA;
-  const notYet = day.date > bogotaDate(Date.now());
+  const notYet = day.date > agencyCalendarDay(Date.now());
   const submit = () => {
     const found = evidenceProblem({ url, note });
     if (found) { setProblem(found); return; }

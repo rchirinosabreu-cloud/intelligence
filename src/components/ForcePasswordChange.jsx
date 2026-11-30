@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { ArrowLeft, Lock, LockKeyhole } from '@/components/ui/icons';
 import { useNavigate } from 'react-router-dom';
 import { getApiBaseUrl } from '../lib/apiBaseUrl';
+import { useAgency } from '@/context/AgencyContext';
 import { useAuth } from '../context/AuthContext';
 
 const ForcePasswordChange = () => {
+    const agency = useAgency();
   const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -62,8 +64,8 @@ const ForcePasswordChange = () => {
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white">
-      <div className="grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]">
-        <section className="relative hidden overflow-hidden bg-indigo-50 lg:block">
+      <div className={agency.originalBrand ? "grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]" : "min-h-screen"}>
+        {agency.originalBrand && <section className="relative hidden overflow-hidden bg-indigo-50 lg:block">
           <img
             src="/brainstudio-login-hero.png"
             alt=""
@@ -82,13 +84,13 @@ const ForcePasswordChange = () => {
               La operación creativa de Brainstudio reunida en un solo lugar para convertir ideas en movimiento.
             </p>
           </div>
-        </section>
+        </section>}
 
         <main className="flex min-h-screen items-center justify-center px-6 py-10">
           <div className="w-full max-w-md">
             <div className="mb-10">
-              <img src="/brainstudio-logo.png" alt="Brainstudio" className="mb-7 h-16 w-auto object-contain" />
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">Hola, {currentUser?.name || 'equipo Brain'}.</p>
+              {agency.originalBrand && <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-16 w-auto object-contain" />}
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">Hola, {currentUser?.name || agency.name}.</p>
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-zinc-950 dark:text-white">
                 Actualiza tu contraseña
               </h1>

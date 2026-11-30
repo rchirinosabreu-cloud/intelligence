@@ -14,7 +14,7 @@ import {
   useAddObservation, useAuthorizeWork, useClientOperation, useConfirmMonthlyClose, useLiftSuspension, useRefreshExternalPlan, useReopenMonthlyClose, useDeleteObservation, useMarkPiecePublished, useSaveOperationProfile, useSetMonthlyReport, useSuspendClient,
   useUndoPiecePublished, useClientProjects, useSaveClientProject, useSetProjectDelivered,
 } from './clientOperationsApi';
-import { bogotaDate } from '@/lib/colombiaBusinessDays';
+import { agencyCalendarDay } from '@/lib/agencyCalendar';
 import { clientOperationPlanPath } from '@/lib/clientOperationAlerts';
 import { canSeeClientOperations } from '@/lib/clientOperations';
 import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin';
@@ -66,7 +66,7 @@ export default function ClientOperationRoute() {
   const clearConfirmClose = () => { const next = new URLSearchParams(searchParams); next.delete('action'); next.delete('ciclo'); setSearchParams(next, { replace: true }); };
   const [creatingTask, setCreatingTask] = useState(false);
   // El día se fija una vez por visita, nunca un `new Date()` en cada render (incidente del 18 de septiembre).
-  const [today] = useState(() => bogotaDate());
+  const [today] = useState(() => agencyCalendarDay());
   usePageLabel(client?.name ? `Operación · ${client.name}` : null);
 
   if (!canManage) return <Navigate to="/clientes" replace />;

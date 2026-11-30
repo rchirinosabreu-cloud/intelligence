@@ -1,7 +1,7 @@
 import Select from '@/components/ui/Select';
-import { useFormDraft } from '@/hooks/useFormDraft';
+import { createScenario, useQuotationFormDraft } from './useQuotationFormDraft';
 import DraftNotice from '@/components/ui/DraftNotice';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { quotationSaveTarget } from '@/lib/quotationSaveTarget';
 import { useQuery } from '@tanstack/react-query';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
@@ -18,44 +18,17 @@ import SuccessModal from './SuccessModal';
 import QuotationTermsEditor from './QuotationTermsEditor';
 import QuotationAttachments from './QuotationAttachments';
 import QuotationPreview from './QuotationPreview';
-import { QUOTATION_EMISORES } from '@/components/public/legalEntity';
+import { useAgency } from '@/context/AgencyContext';
+import { buildQuotationFormPreview } from './quotationFormPreview';
 import ServiceCatalogModal from './ServiceCatalogModal';
 import ProposalDetailsEditor, { ExecutionEditor, ProposalRichField, proposalInput } from './ProposalDetailsEditor';
 import { formatHoursLimit, normalizeProposalDetails, plainTextToProposalHtml } from '@/services/quotationProposalDetails';
 import { catalogServiceHtml } from '@/services/serviceCatalogDescription';
-import { QuotationValidationError, calculateQuotationEconomics, calculateQuotationTotals, clampQuotationDuration, normalizeQuotationItemTitle, quotationTaxExemptionReason, serializeQuotationForClient } from '@/services/quotationDomainService';
+import { QuotationValidationError, calculateQuotationEconomics, calculateQuotationTotals, clampQuotationDuration, normalizeQuotationItemTitle, quotationTaxExemptionReason } from '@/services/quotationDomainService';
 import { matchesServiceSearch } from '@/utils/serviceCatalogSearch';
 
-const emptyQuotationForm = () => ({
-    emisorType: 'BRAIN_STUDIO',
-    clientCompany: '',
-    clientName: '',
-    clientEmail: '',
-    clientPhone: '',
-    clientType: 'EMPRESA',
-    currency: 'COP',
-    isTaxExempt: false,
-    durationMonths: 3,
-    discountType: '',
-    discountValue: '',
-    discountLabel: '',
-    selectedItems: [],
-    proposalDetails: null,
-    savedQuotationId: null,
-    party: null,
-    wasExpired: false,
-    issuedAt: null,
-    exchangeRate: '',
-    exchangeRateSource: null,
-    exchangeRateDate: null,
-    contractTermsText: '',
-    quotationMode: 'STANDARD',
-    scenarios: [],
-    activeScenarioId: null,
-    attachments: [],
-});
-
 const QuotationForm = () => {
+    const agency = useAgency();
     const { id } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
@@ -64,7 +37,7 @@ const QuotationForm = () => {
     const backLabel = `Volver a ${origin?.label || 'Cotizaciones'}`;
     const isEditing = !!id;
 
-    const [draftForm, setDraftForm, localDraft] = useFormDraft({ scope: `quotation:${id || 'new'}`, initial: emptyQuotationForm(), defer: isEditing });
+    const { draftForm, setDraftForm, localDraft, isLoadingData } = useQuotationFormDraft(id, navigate);
     const { emisorType, clientCompany, clientName, clientEmail, clientPhone, clientType, currency, isTaxExempt, durationMonths: draftDurationMonths, discountType, discountValue, discountLabel, selectedItems, proposalDetails, savedQuotationId, party, wasExpired, issuedAt, exchangeRate, exchangeRateSource, exchangeRateDate, contractTermsText, quotationMode, scenarios, activeScenarioId } = draftForm;
     const durationMonths = clampQuotationDuration(draftDurationMonths, 3);
     const setEmisorType = value => setDraftForm(current => ({ ...current, emisorType: typeof value === 'function' ? value(current.emisorType) : value }));
@@ -100,86 +73,8 @@ const QuotationForm = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [previewQuotation, setPreviewQuotation] = useState(null);
     const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
-    const [isLoadingData, setIsLoadingData] = useState(false);
     const [isLoadingRate, setIsLoadingRate] = useState(false);
     const [exchangeRateError, setExchangeRateError] = useState('');
-
-    const createScenario = (position, name = `Opción ${position + 1}`) => ({
-        id: crypto.randomUUID(), name, description: '', externalBudget: '', externalBudgetNote: '', order: position,
-        discountType: '', discountValue: '', discountLabel: ''
-    });
-
-    const fetchQuotation = useCallback(async (signal) => {
-        setIsLoadingData(true);
-        try {
-            // Using admin endpoint for authenticated edit
-            const res = await fetch(`${getApiBaseUrl()}/api/quotations/${id}`, {
-                signal,
-                headers: {
-                    'Authorization': `Bearer ${localStorage.getItem('authToken')}`
-                }
-            });
-            if (!res.ok) throw new Error("Failed to load quotation");
-            const data = await res.json();
-            if (signal.aborted) return;
-            // Robust parsing for items to prevent crash
-            let parsedItems = [];
-            if (Array.isArray(data.items)) {
-                parsedItems = data.items;
-            } else if (typeof data.items === 'string') {
-                try {
-                    parsedItems = JSON.parse(data.items);
-                } catch (e) {
-                    console.error("Failed to parse items:", e);
-                    parsedItems = [];
-                }
-            }
-            if (!Array.isArray(parsedItems)) parsedItems = [];
-            const scenarioMap = new Map();
-            parsedItems.forEach((item) => {
-                if (item?.scenarioId && !scenarioMap.has(item.scenarioId)) scenarioMap.set(item.scenarioId, {
-                    id: item.scenarioId,
-                    name: item.scenarioName || 'Escenario',
-                    description: item.scenarioDescription || '',
-                    externalBudget: item.scenarioExternalBudget ?? '',
-                    externalBudgetNote: item.scenarioExternalBudgetNote || '',
-                    order: Number(item.scenarioOrder) || 0,
-                    discountType: item.scenarioDiscountType || '',
-                    discountValue: Number(item.scenarioDiscountValue) || '',
-                    discountLabel: item.scenarioDiscountLabel || ''
-                });
-            });
-            const loadedScenarios = [...scenarioMap.values()].sort((a, b) => a.order - b.order);
-            localDraft.initialize({
-                ...emptyQuotationForm(), emisorType: data.emisor_type, clientCompany: data.client_company || '',
-                clientName: data.client_name || '', clientEmail: data.client_email || '', clientPhone: data.client_phone || '',
-                clientType: data.client_type || (data.client_company ? 'EMPRESA' : 'PERSONA_NATURAL'), currency: data.currency,
-                isTaxExempt: data.is_tax_exempt, durationMonths: Number(data.duration_months) || 1,
-                discountType: data.discount_type || '', discountValue: data.discount_value ? Number(data.discount_value) : '',
-                discountLabel: data.discount_label || '', wasExpired: Boolean(data.isExpired), issuedAt: data.issued_at || data.created_at,
-                exchangeRate: data.exchange_rate ? Number(data.exchange_rate) : '', exchangeRateSource: data.exchange_rate_source || null,
-                exchangeRateDate: data.exchange_rate_date || null, contractTermsText: data.terms_and_conditions || '',
-                proposalDetails: data.proposal_details || null, party: data.party || null, selectedItems: parsedItems,
-                quotationMode: loadedScenarios.length ? 'SCENARIOS' : 'STANDARD', scenarios: loadedScenarios,
-                activeScenarioId: loadedScenarios[0]?.id || null,
-                attachments: Array.isArray(data.attachments) ? data.attachments : []
-            }, { fingerprint: JSON.stringify([data.updated_at, data.status, data.accepted_at, data.items, data.proposal_details, data.terms_and_conditions]) });
-        } catch (error) {
-            if (signal.aborted) return;
-            toast.error("No se pudo cargar la cotización");
-            navigate('/cotizaciones');
-        } finally {
-            if (!signal.aborted) setIsLoadingData(false);
-        }
-    }, [id, navigate, localDraft.initialize]);
-
-    // Fetch existing data if editing
-    useEffect(() => {
-        if (!isEditing) return;
-        const controller = new AbortController();
-        fetchQuotation(controller.signal);
-        return () => controller.abort();
-    }, [fetchQuotation, isEditing]);
 
     // Por qué el IVA no se puede tocar (dólares o Francisco Villa como emisor), o null si lo
     // decide quien cotiza. La misma regla que aplica el servidor al guardar.
@@ -439,29 +334,16 @@ const QuotationForm = () => {
 
     // Vista previa con lo que hay en pantalla, sin guardar ni emitir (Francisco, 28 de noviembre de 2026: «quiero ver
     // la propuesta antes de emitirla»). Usa la misma vista que el enlace del cliente, así se ve exactamente igual.
-    const openPreview = () => {
+    const openPreview = async () => {
         if (calculationIssue) { toast.error(`${calculationIssue}. Corrígelo para ver la propuesta.`); return; }
-        let details = null;
-        try { details = normalizeProposalDetails(proposalDetails, { totalsByScenario: proposalTotals }); } catch { details = null; }
-        const now = new Date();
-        const quotation = serializeQuotationForClient({
-            uuid_slug: 'vista-previa', emisor_type: emisorType, status: 'BORRADOR',
-            client_name: clientName, client_company: clientCompany, client_email: clientEmail, client_phone: clientPhone,
-            is_tax_exempt: effectiveTaxExempt, duration_months: Number(durationMonths) || 1,
-            discount_type: quotationMode === 'STANDARD' ? (discountType || null) : null,
-            discount_value: quotationMode === 'STANDARD' ? (Number(discountValue) || 0) : 0,
-            discount_label: quotationMode === 'STANDARD' ? discountLabel : '',
-            currency, terms_and_conditions: contractTermsText, proposal_details: details, items: payloadItems(),
-            created_at: now.toISOString(), issued_at: now.toISOString(),
-            expires_at: new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000).toISOString()
-        });
-        setPreviewQuotation({
-            ...quotation,
-            attachments: Array.isArray(draftForm.attachments) ? draftForm.attachments : [],
-            consecutive_formatted: 'Vista previa',
-            emisor_data: QUOTATION_EMISORES[emisorType] || {},
-            isExpired: false
-        });
+        try {
+            const preview = await buildQuotationFormPreview(draftForm, {
+                items: payloadItems(), durationMonths, effectiveTaxExempt, proposalTotals, agency
+            });
+            setPreviewQuotation(preview);
+        } catch (error) {
+            toast.error(error.message || 'No se pudo preparar la vista previa de esta propuesta.');
+        }
     };
 
     const handleSubmit = async (targetStatus = 'ACTIVA') => {
@@ -672,11 +554,11 @@ const QuotationForm = () => {
                                             <Building2 className="w-5 h-5 text-primary" />
                                         </div>
                                         <div>
-                                            <p className="font-bold text-sm">Brain Studio</p>
+                                            <p className="font-bold text-sm">{!agency.originalBrand ? agency.name : 'Brain Studio'}</p>
                                             <p className="text-xs text-zinc-500">Agencia Creativa</p>
                                         </div>
                                     </button>
-                                    <button
+                                    {agency.originalBrand && <button
                                         onClick={() => setEmisorType('FRANCISCO_VILLA')}
                                         className={cn(
                                             "flex items-center gap-3 p-4 rounded-xl border transition-all text-left",
@@ -692,7 +574,7 @@ const QuotationForm = () => {
                                             <p className="font-bold text-sm">Francisco Villa</p>
                                             <p className="text-xs text-zinc-500">Persona Natural</p>
                                         </div>
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 
@@ -1157,7 +1039,7 @@ const QuotationForm = () => {
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
                                         <p className="text-xs font-medium text-status-positive-fg">Margen estimado</p>
-                                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Solo visible dentro de Brainstudio</p>
+                                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{!agency.originalBrand ? 'Solo visible dentro de la agencia' : 'Solo visible dentro de Brainstudio'}</p>
                                     </div>
                                     {profitabilityAvailable && profitability.pricedItems > 0 && (
                                         <span className="text-xl font-semibold text-status-positive-fg">

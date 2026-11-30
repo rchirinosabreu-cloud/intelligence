@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { hasBriaAccess, hasModuleAccess } from '@/lib/platformModules';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
+import { useAgency } from '@/context/AgencyContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui/button';
 import { NavLink } from 'react-router-dom';
@@ -22,6 +23,7 @@ import { isManagerRole } from '@/lib/taskEditPermissions';
  */
 const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
   const { currentUser } = useAuth();
+  const agency = useAgency();
   const { theme, toggleTheme } = useTheme();
 
   const menuItems = [
@@ -72,12 +74,14 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
       {/* Header */}
       <div className={cn("flex shrink-0 items-center justify-between gap-1 px-4 py-3 sm:px-5 sm:py-4", collapsed && "lg:justify-center lg:px-0")}>
         <div className="flex min-w-0 items-center gap-2">
-          <img src="/brainstudio-logo.png" alt="Brainstudio" className="w-8 h-8 object-contain" />
+          {agency.originalBrand
+            ? <img src="/brainstudio-logo.png" alt={agency.name} className="w-8 h-8 object-contain" />
+            : <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-semibold">{agency.name.slice(0, 1)}</span>}
           <span className={cn(
-            "text-xl font-bold tracking-tighter text-zinc-900 dark:text-zinc-100 drop-shadow-sm transition-colors",
+            "truncate text-xl font-bold tracking-tighter text-zinc-900 dark:text-zinc-100 drop-shadow-sm transition-colors",
             collapsed && "lg:hidden"
           )}>
-            Brainstudio
+            {agency.name}
           </span>
         </div>
         <div className={cn("flex shrink-0 items-center", collapsed && "lg:hidden")}>

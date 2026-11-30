@@ -1,4 +1,4 @@
-import { bogotaDate } from './colombiaBusinessDays.js';
+import { agencyCalendarDay } from './agencyCalendar.js';
 
 export const TASK_DEADLINE_POLICY = 'task-calendar-v1';
 
@@ -16,7 +16,7 @@ export const isTaskOverdue = (task, now = new Date()) => {
   if (!['PENDIENTE', 'EN_CURSO'].includes(task.status)) return false;
   const day = taskDueDay(task.dueDate);
   const commitment = task.focusDeadlineAt ? new Date(task.focusDeadlineAt) : null;
-  return Boolean((day && day < bogotaDate(now)) || (commitment && commitment < new Date(now)));
+  return Boolean((day && day < agencyCalendarDay(now)) || (commitment && commitment < new Date(now)));
 };
 
 // Old snapshots contain only aggregates calculated with a different date rule.
@@ -25,7 +25,7 @@ export const snapshotOverdueCount = (metrics, day) => {
   const proof = metrics?.deadlineEvidence;
   if (proof?.policy !== TASK_DEADLINE_POLICY || proof.complete !== true || !Array.isArray(proof.tasks)) return null;
   const capturedAt = new Date(proof.capturedAt);
-  if (!Number.isFinite(capturedAt.getTime()) || bogotaDate(capturedAt) !== day) return null;
+  if (!Number.isFinite(capturedAt.getTime()) || agencyCalendarDay(capturedAt) !== day) return null;
   if (proof.tasks.some(t => !t.id || typeof t.overdue !== 'boolean') || new Set(proof.tasks.map(t => t.id)).size !== proof.tasks.length) return null;
   const count = proof.tasks.filter(t => t.overdue).length;
   return metrics.overdue === count ? count : null;

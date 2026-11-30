@@ -4,16 +4,14 @@ import Select from '@/components/ui/Select';
 import { BrainDatePicker, BrainDateTimePicker } from '@/components/ui/BrainDatePicker';
 import { Button } from '@/components/ui/button';
 import { Loader2, Send } from '@/components/ui/icons';
+import { wallTimeToIso } from '@/lib/agencyTime';
+import { agencyOffsetDateTime } from '@/lib/agencyCalendar';
 import { cn } from '@/lib/utils';
 import { useAddActivity } from './crmApi';
 import { CRM_ACTIVITY_TYPES, inputClass, labelClass } from './crmPresentation';
 import CrmActivityNote from './CrmActivityNote';
 
-const bogotaNowLocal = () => {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-    .formatToParts(new Date()).reduce((acc, part) => ({ ...acc, [part.type]: part.value }), {});
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour === '24' ? '00' : parts.hour}:${parts.minute}`;
-};
+const agencyNowLocal = () => agencyOffsetDateTime(new Date()).slice(0, 16);
 
 const newRequestId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
@@ -33,7 +31,7 @@ const SUGGESTIONS = {
  * Compact mode is used inside the follow-ups dialog.
  */
 const CrmActivityForm = ({ leadId, defaultNextAction = '', compact = false, onSaved }) => {
-  const [form, setForm] = useState(() => ({ type: 'LLAMADA', occurredAt: bogotaNowLocal(), note: '', result: '', nextAction: defaultNextAction, nextFollowUpAt: '' }));
+  const [form, setForm] = useState(() => ({ type: 'LLAMADA', occurredAt: agencyNowLocal(), note: '', result: '', nextAction: defaultNextAction, nextFollowUpAt: '' }));
   const [requestId, setRequestId] = useState(newRequestId);
   const add = useAddActivity();
   const types = useMemo(() => CRM_ACTIVITY_TYPES.filter(type => type.value !== 'CAMBIO_ETAPA'), []);
@@ -46,10 +44,11 @@ const CrmActivityForm = ({ leadId, defaultNextAction = '', compact = false, onSa
       return;
     }
     try {
-      const occurredAt = form.occurredAt ? new Date(`${form.occurredAt}:00-05:00`).toISOString() : undefined;
+      const occurredAt = form.occurredAt ? wallTimeToIso(...form.occurredAt.split('T')) : undefined;
+      if (form.occurredAt && !occurredAt) throw new Error('Esa hora no existe en la zona horaria de la agencia. Elige otra.');
       const saved = await add.mutateAsync({ id: leadId, ...form, occurredAt, requestId });
       toast.success('Gestión registrada');
-      setForm({ type: form.type, occurredAt: bogotaNowLocal(), note: '', result: '', nextAction: '', nextFollowUpAt: '' });
+      setForm({ type: form.type, occurredAt: agencyNowLocal(), note: '', result: '', nextAction: '', nextFollowUpAt: '' });
       setRequestId(newRequestId());
       onSaved?.(saved);
     } catch (error) {

@@ -1,7 +1,7 @@
 import { cycleForDate, previousCycle } from './clientOperations.js';
 import { selectedContract, orderedContracts } from './clientContractSelection.js';
 import { dayLabel } from './contractCycleAlerts.js';
-import { bogotaDate } from './colombiaBusinessDays.js';
+import { agencyCalendarDay } from './agencyCalendar.js';
 import { CLOSE_OPENS_DAYS_BEFORE } from './monthlyClose.js';
 
 const days = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
@@ -47,7 +47,7 @@ export function clientOperationalNotices(client, today, { isPm = false, projects
             ? `La suspensión aplica a las parrillas desde ${suspension.fromCycle}. El mes actual se termina; no prepares los períodos suspendidos.`
             : `Las parrillas desde ${suspension.fromCycle} están suspendidas. Revisa la planificación vigente antes de continuar.`, true, { acknowledge: true });
     } else {
-        const liftedDays = suspension?.liftedAt ? days(bogotaDate(new Date(suspension.liftedAt)), today) : null;
+        const liftedDays = suspension?.liftedAt ? days(agencyCalendarDay(new Date(suspension.liftedAt)), today) : null;
         if (liftedDays !== null && liftedDays >= 0 && liftedDays <= 7) {
             add('REACTIVACION', suspension.id, 'Operación reactivada', 'La suspensión se levantó. Revisa la planificación vigente antes de retomar el trabajo.', false, { acknowledge: true });
         }

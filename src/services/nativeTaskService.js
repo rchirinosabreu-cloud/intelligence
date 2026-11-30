@@ -42,7 +42,7 @@ import {
     taskCollaboratorsSelect,
     taskOpenSessionsSelect
 } from './taskCollaboratorService.js';
-
+import { configuredAgencyModules } from '../config/agencyModules.js';
 const taskContentPlanSelect = {
     id: true,
     clientId: true,
@@ -126,7 +126,7 @@ export const initSystemStreakCron = () => {
 };
 
 // Auto start on module load if not in test env
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && (configuredAgencyModules()?.includes('gestion') ?? true)) {
     try {
         initSystemStreakCron();
     } catch (err) {

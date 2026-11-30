@@ -1,5 +1,8 @@
+import { configuredAgencyModules } from './agencyModules.js';
+import { installationHasModule } from '../lib/agencyModules.js';
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
+import { isAgencyInstallation } from './agencyProfile.js';
 import path from 'node:path';
 import { hasModuleAccess } from '../lib/platformModules.js';
 import { isManagerRole, canUpdateTask } from '../lib/taskEditPermissions.js';
@@ -50,6 +53,7 @@ export const isAllowedOrigin = (origin, env = process.env) => {
     .split(',')
     .map(normalizeOrigin)
     .filter(Boolean);
+  if (isAgencyInstallation(env)) return configuredOrigins.includes(normalizedOrigin);
   const allowedOrigins = new Set([...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins]);
 
   return allowedOrigins.has(normalizedOrigin)
@@ -77,7 +81,8 @@ export const getJwtSecret = (env = process.env) => {
 };
 
 // La misma regla que la pantalla, desde la lista única de módulos (`platformModules.js`).
-export const hasModulePermission = (user, moduleName) => hasModuleAccess(user, moduleName);
+export const hasModulePermission = (user, moduleName) =>
+  installationHasModule(configuredAgencyModules(), moduleName) && hasModuleAccess(user, moduleName);
 
 const getUserId = (user) => user?.userId || user?.id || null;
 

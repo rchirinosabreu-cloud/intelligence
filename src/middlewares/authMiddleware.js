@@ -1,3 +1,5 @@
+import { configuredAgencyModules, agencyModuleDenied } from '../config/agencyModules.js';
+import { installationHasModule } from '../lib/agencyModules.js';
 import jwt from 'jsonwebtoken';
 import prisma from '../lib/prisma.js';
 import { isActiveTeamUser } from '../services/teamRosterService.js';
@@ -159,6 +161,7 @@ export const requireFinancialPermission = (permission = 'read') => {
       return res.status(401).json({ error: "Unauthorized", message: "Usuario no autenticado" });
     }
 
+    if (!installationHasModule(configuredAgencyModules(), 'financiero')) return agencyModuleDenied(res, 'financiero');
     try {
       const userId = req.user.userId || req.user.id;
       const dbUser = await prisma.user.findUnique({
@@ -197,6 +200,7 @@ export const requireModulePermission = (moduleName) => {
     if (!req.user) {
       return res.status(401).json({ error: "Unauthorized", message: "Usuario no autenticado" });
     }
+    if (!installationHasModule(configuredAgencyModules(), moduleName)) return agencyModuleDenied(res, moduleName);
     if (!hasModulePermission(req.user, moduleName)) {
       console.warn(`[Auth] Access denied for user ${req.user.userId || req.user.id}: Module ${moduleName} is not permitted.`);
       return res.status(403).json({

@@ -1,3 +1,5 @@
+import { ORIGINAL_ISSUER } from '../../config/installation.js';
+
 // Lo que la cuenta de cobro necesita tanto en el servidor como en la pantalla. Vive
 // aquí y no en el servicio para que el formulario no arrastre código de servidor.
 
@@ -18,17 +20,17 @@ export const RECEIVABLE_SERVICE_PERIOD_MAX = 120;
  * que las hace cuenta de cobro y no factura — por eso nunca llevan IVA.
  * Se puede cambiar por entorno sin tocar el código.
  */
-export const RECEIVABLE_ISSUER_DEFAULT_NAME = 'FRANCISCO VILLA ZÚÑIGA';
+export const RECEIVABLE_ISSUER_DEFAULT_NAME = ORIGINAL_ISSUER.name;
 
 export const receivableIssuer = (env = {}) => ({
-    city: env.RECEIVABLE_ISSUER_CITY || 'Cartagena de Indias D.T y C.',
+    city: env.RECEIVABLE_ISSUER_CITY || ORIGINAL_ISSUER.city,
     name: env.RECEIVABLE_ISSUER_NAME || RECEIVABLE_ISSUER_DEFAULT_NAME,
-    documentLabel: env.RECEIVABLE_ISSUER_DOCUMENT || "CC. 1'235.038.569",
-    role: env.RECEIVABLE_ISSUER_ROLE || 'Representante Brain Studio',
-    signatureLine: env.RECEIVABLE_ISSUER_SIGNATURE_LINE || 'C.C. 1235038569 - Celular: 3015201362',
-    email: env.RECEIVABLE_ISSUER_EMAIL || 'fvilladigita@gmail.com',
+    documentLabel: env.RECEIVABLE_ISSUER_DOCUMENT || ORIGINAL_ISSUER.documentLabel,
+    role: env.RECEIVABLE_ISSUER_ROLE || ORIGINAL_ISSUER.role,
+    signatureLine: env.RECEIVABLE_ISSUER_SIGNATURE_LINE || ORIGINAL_ISSUER.signatureLine,
+    email: env.RECEIVABLE_ISSUER_EMAIL || ORIGINAL_ISSUER.email,
     bankLine: env.RECEIVABLE_ISSUER_BANK_LINE
-        || "Por favor, consignar a la Cuenta de Ahorros Bancolombia 08579170345 a nombre de Francisco Villa Zúñiga, CC 1'235,038,569 de Cartagena.",
+        || ORIGINAL_ISSUER.bankLine,
     // Cómo pagar una cuenta en dólares, si es distinto de consignar en pesos. Sin
     // configurar, el documento usa la instrucción de siempre.
     bankLineUsd: env.RECEIVABLE_ISSUER_BANK_LINE_USD || null

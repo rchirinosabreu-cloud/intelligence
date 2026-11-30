@@ -25,6 +25,7 @@ import { useClientOperations, useSetTeamHighlight } from './Clients/operations/c
 import { emptyClientProfile, normalizeClientProfile } from '@/lib/clientProfile';
 import { OPERATION_LEVELS, canSeeClientOperations } from '@/lib/clientOperations';
 import { isManagerRole } from '@/lib/taskEditPermissions';
+import { useAgency } from '@/context/AgencyContext';
 import { useAuth } from '@/context/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -218,7 +219,8 @@ const Clients = () => {
   const confirm = useConfirmDialog();
   const { currentUser } = useAuth();
   // La operación completa: dirección y project managers por su cargo, y quien tenga su casilla marcada.
-  const canManage = canSeeClientOperations(currentUser);
+  const { partial } = useAgency();
+  const canManage = !partial && canSeeClientOperations(currentUser);
   // Crear, editar y desactivar un cliente sigue siendo del cargo: es lo que exige el servidor
   // (`requireManagerRole` en /api/clients). La pantalla esconde lo que esa persona no puede usar,
   // para que nadie llene un formulario y se encuentre un 403 al final.

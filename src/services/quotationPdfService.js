@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { agencyTimeZone } from '../lib/agencyTime.js';
 import { jsPDF } from 'jspdf';
 import { parseContractTermsText } from './quotationContractTerms.js';
 import { calculateQuotationTotals, groupQuotationScenarios } from './quotationDomainService.js';
@@ -75,7 +76,7 @@ const moneyFormatter = (currency) => new Intl.NumberFormat('es-CO', {
 });
 
 const formatDate = (value) => value
-  ? new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(new Date(value))
+  ? new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'long', year: 'numeric', timeZone: agencyTimeZone() }).format(new Date(value))
   : 'No definida';
 
 const addPage = (doc) => {
@@ -296,7 +297,7 @@ const drawFooters = (doc, issuer) => {
     doc.setDrawColor(...COLORS.border);
     doc.line(PAGE.left, PAGE.height - 13, PAGE.width - PAGE.right, PAGE.height - 13);
     setText(doc, { size: 7.5, color: COLORS.subtle });
-    doc.text(`${issuer.email || ''}  ·  ${issuer.whatsapp || ''}`, PAGE.left, PAGE.height - 7);
+    doc.text([issuer.email, issuer.whatsapp].filter(Boolean).join('  ·  '), PAGE.left, PAGE.height - 7);
     doc.text(`${page} / ${pages}`, PAGE.width - PAGE.right, PAGE.height - 7, { align: 'right' });
   }
 };
@@ -306,11 +307,11 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
   registerFonts(doc);
   const formatMoney = moneyFormatter(quotation.currency || 'COP');
   const consecutive = `COT-${String(quotation.consecutive).padStart(4, '0')}`;
-  const isBrain = quotation.emisor_type === 'BRAIN_STUDIO';
+  const isBrain = quotation.emisor_type === 'BRAIN_STUDIO' && !issuer.agencyIssuer;
 
   doc.setProperties({
     title: `Propuesta comercial ${consecutive}`,
-    author: isBrain ? 'Brainstudio' : issuer.nombre,
+    author: isBrain ? 'Brainstudio' : issuer.razonSocial || issuer.nombre,
     subject: `Cotización para ${quotation.client_company || quotation.client_name}`
   });
   doc.setFillColor(...COLORS.brand);
@@ -321,11 +322,11 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
     doc.addImage(getBrainstudioWordmark(), 'PNG', PAGE.left, 5.5, 66, 19.8, undefined, 'FAST');
   } else {
     setText(doc, { size: 15, style: 'bold', color: COLORS.white });
-    doc.text(issuer.nombre, PAGE.left, y);
+    doc.text(issuer.razonSocial || issuer.nombre, PAGE.left, y, { maxWidth: 130 });
   }
   setText(doc, { size: 8, color: [213, 241, 245] });
-  const identity = isBrain ? `${issuer.razonSocial} · NIT ${issuer.nit}` : issuer.identificacion;
-  doc.text(identity || '', PAGE.left, isBrain ? 31 : y + 5);
+  const identity = issuer.agencyIssuer ? `NIT ${issuer.nit}` : isBrain ? `${issuer.razonSocial} · NIT ${issuer.nit}` : issuer.identificacion;
+  doc.text(identity || '', PAGE.left, isBrain || issuer.agencyIssuer ? 31 : y + 5);
   setText(doc, { size: 8, style: 'bold', color: [213, 241, 245] });
   doc.text('PROPUESTA', PAGE.width - PAGE.right, y - 1, { align: 'right' });
   setText(doc, { size: 11, style: 'bold', color: COLORS.white });
@@ -515,7 +516,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
       y += 5;
     }
   }
-  for (const [key, title] of [['bonusHtml', 'Beneficios incluidos'], ['exclusionsHtml', 'Exclusiones'], ['referencesHtml', 'Referencias y trabajos de Brainstudio']]) {
+  for (const [key, title] of [['bonusHtml', 'Beneficios incluidos'], ['exclusionsHtml', 'Exclusiones'], ['referencesHtml', issuer.agencyIssuer ? 'Referencias y trabajos' : 'Referencias y trabajos de Brainstudio']]) {
     if (!details?.[key]) continue;
     y = drawSectionHeading(doc, ensureSpace(doc, y + 5, 40), 'Información adicional', title);
     y = drawRichText(doc, details[key], y);
