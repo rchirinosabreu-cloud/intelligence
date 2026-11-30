@@ -1,3 +1,4 @@
+import { agencyTimeZone } from '@/lib/agencyTime';
 import { useAgency } from '@/context/AgencyContext';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,11 +27,12 @@ import { ProposalRichText, ProposalPayments, ProposalTimeline, ProposalClosing }
 
 const WHATSAPP_NUMBER = '573004329276';
 
-const agencyContactNumber = (agency, quotation) => agency.originalBrand ? WHATSAPP_NUMBER
+const agencyContactNumber = (agency, quotation) => agency.originalBrand && !quotation?.emisor_data?.agencyIssuer ? WHATSAPP_NUMBER
     : String(quotation?.emisor_data?.whatsapp || '').replace(/[^0-9]/g, '');
 
 const formatDate = (value) => new Date(value).toLocaleDateString('es-CO', {
     day: 'numeric',
+    timeZone: agencyTimeZone(),
     month: 'long',
     year: 'numeric'
 });
@@ -42,6 +44,7 @@ const formatDate = (value) => new Date(value).toLocaleDateString('es-CO', {
 export const QuotationClientView = ({ quotation, preview = false, onAccept = () => {}, accepting = false, acceptanceError = '', onAcceptanceError = () => {} }) => {
     const agency = useAgency();
     const contactNumber = agencyContactNumber(agency, quotation);
+    const contactEmail = quotation?.emisor_data?.agencyIssuer ? quotation.emisor_data.email : null;
     const confirm = useConfirmDialog();
     const [selectedScenarioId, setSelectedScenarioId] = useState('');
     const formatCurrency = (value) => new Intl.NumberFormat('es-CO', {
@@ -51,8 +54,12 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
         maximumFractionDigits: quotation?.currency === 'USD' ? 2 : 0
     }).format(Number(value) || 0);
 
-    const openWhatsApp = (message) => {
+    const contactIssuer = (message) => {
         if (preview) return;
+        if (contactEmail) {
+            window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(message)}`;
+            return;
+        }
         window.open(`https://wa.me/${contactNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
     };
 
@@ -109,19 +116,19 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
             <header className="border-b border-zinc-200 bg-white px-5 py-5 dark:border-zinc-800 dark:bg-zinc-900 sm:px-8">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-5">
                     <div className="flex min-w-0 items-center gap-3">
-                        {isBrain && agency.originalBrand ? (
+                        {isBrain && agency.originalBrand && !quotation.emisor_data?.agencyIssuer ? (
                             <img src="/brainstudio-logo.png" alt="Brainstudio" className="h-10 w-10 shrink-0 object-contain" />
                         ) : (
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-sm font-bold text-white dark:bg-white dark:text-zinc-950">FV</div>
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-sm font-bold text-white dark:bg-white dark:text-zinc-950">{agency.originalBrand && !quotation.emisor_data?.agencyIssuer ? 'FV' : agency.name.slice(0, 1)}</div>
                         )}
                         <div className="min-w-0">
                             <p className="truncate text-base font-bold">{isBrain ? agency.name : quotation.emisor_data?.nombre}</p>
-                            <p className="truncate text-xs text-zinc-500">
+                            <p className={quotation.emisor_data?.agencyIssuer ? "break-words text-xs text-zinc-500" : "truncate text-xs text-zinc-500"}>
                                 {isBrain ? `${quotation.emisor_data?.razonSocial} · NIT ${quotation.emisor_data?.nit}` : quotation.emisor_data?.identificacion}
                             </p>
                         </div>
                     </div>
-                    <div className="text-right">
+                    <div className="shrink-0 text-right">
                         <p className="text-xs font-medium text-zinc-400">Propuesta</p>
                         <p className="mt-0.5 text-sm font-bold text-violet-700 dark:text-violet-300">{quotation.consecutive_formatted}</p>
                     </div>
@@ -299,14 +306,14 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                 </Button>
                             )}
 
-                            {contactNumber && <Button
+                            {(contactEmail || contactNumber) && <Button
                                 variant="outline"
                                 disabled={preview}
                                 className="mt-3 h-12 w-full rounded-md border-white/30 bg-transparent text-white hover:bg-white/10 dark:border-white/30 dark:text-white dark:hover:bg-white/10"
-                                onClick={() => openWhatsApp(`Hola, quiero conversar sobre la propuesta ${quotation.consecutive_formatted} para ${quotation.client_name}.`)}
+                                onClick={() => contactIssuer(`Hola, quiero conversar sobre la propuesta ${quotation.consecutive_formatted} para ${quotation.client_name}.`)}
                             >
                                 <MessageCircle className="mr-2 h-5 w-5" />
-                                Contactar por WhatsApp
+                                {contactEmail ? 'Contactar por correo' : 'Contactar por WhatsApp'}
                             </Button>}
 
                             {acceptanceError && <p className="mt-3 text-sm font-medium leading-6 text-destructive">{acceptanceError}</p>}
@@ -334,7 +341,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                         </div>
                     </section>
                 )}
-                <ProposalClosing details={details} />
+                <ProposalClosing details={details} agency={!agency.originalBrand || quotation.emisor_data?.agencyIssuer} />
                 <section className="border-t border-zinc-200 bg-white px-5 py-12 dark:border-zinc-800 dark:bg-zinc-900 sm:px-8 sm:py-16">
                     <div className="mx-auto max-w-4xl">
                         <div className="flex items-start gap-3">
@@ -358,7 +365,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
 
             <footer className="border-t border-zinc-200 bg-[#f7f7fa] px-5 py-8 text-center dark:border-zinc-800 dark:bg-zinc-950 sm:px-8">
                 <p className="text-sm font-semibold">{agency.name}</p>
-                <p className="mt-1 text-xs text-zinc-500">{quotation.emisor_data?.email} · {quotation.emisor_data?.whatsapp}</p>
+                <p className="mt-1 text-xs text-zinc-500">{[quotation.emisor_data?.email, quotation.emisor_data?.whatsapp].filter(Boolean).join(' · ')}</p>
             </footer>
         </div>
     );
@@ -381,6 +388,7 @@ const PublicQuotation = () => {
     });
 
     const contactNumber = agencyContactNumber(agency, quotation);
+    const contactEmail = quotation?.emisor_data?.agencyIssuer ? quotation.emisor_data.email : null;
     const acceptMutation = useMutation({
         mutationFn: async (scenarioId) => {
             const res = await fetch(`${getApiBaseUrl()}/api/quotations/public/${slug}/accept`, {
@@ -402,7 +410,11 @@ const PublicQuotation = () => {
         }
     });
 
-    const openWhatsApp = (message) => {
+    const contactIssuer = (message) => {
+        if (contactEmail) {
+            window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(message)}`;
+            return;
+        }
         window.open(`https://wa.me/${contactNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
     };
 
@@ -446,12 +458,12 @@ const PublicQuotation = () => {
                     <p className="mx-auto mt-3 max-w-md text-base leading-7 text-zinc-600 dark:text-zinc-300">
                         La propuesta superó sus 15 días de vigencia. Escríbenos para confirmar valores y disponibilidad.
                     </p>
-                    {contactNumber && <Button
+                    {(contactEmail || contactNumber) && <Button
                         className="mt-7 h-12 rounded-md px-6"
-                        onClick={() => openWhatsApp('Hola, mi propuesta comercial expiró y me gustaría actualizarla.')}
+                        onClick={() => contactIssuer('Hola, mi propuesta comercial expiró y me gustaría actualizarla.')}
                     >
                         <MessageCircle className="mr-2 h-5 w-5" />
-                        Contactar por WhatsApp
+                        {contactEmail ? 'Contactar por correo' : 'Contactar por WhatsApp'}
                     </Button>}
                 </div>
             </div>

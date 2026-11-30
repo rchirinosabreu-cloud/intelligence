@@ -25,6 +25,7 @@ import {
     Send
 } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
+import { useAgency } from '@/context/AgencyContext';
 import { proposalWhatsAppText, whatsAppLink } from '@/lib/quotationDelivery';
 import { useNavigate } from 'react-router-dom';
 import { useNavigateFrom } from '@/components/layout/BackToOrigin';
@@ -104,6 +105,7 @@ function RegisterApprovalDialog({ quotation, onClose }) {
 }
 
 const QuotationList = () => {
+    const agency = useAgency();
     const navigate = useNavigate();
     const navigateFrom = useNavigateFrom();
     const [navigation, updateNavigation] = useNavigationSelection();
@@ -212,7 +214,7 @@ const QuotationList = () => {
     };
     const whatsAppQuotation = async (quotation) => {
         const link = `${window.location.origin}/cotizaciones/ver/${quotation.uuid_slug}`;
-        const url = whatsAppLink(quotation.client_phone, proposalWhatsAppText({ consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company, link }));
+        const url = whatsAppLink(quotation.client_phone, proposalWhatsAppText({ consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company, link, issuerName: !agency.originalBrand ? agency.name : undefined }));
         if (!url) { toast.error('La cotización no tiene un celular del cliente'); return; }
         window.open(url, '_blank', 'noopener');
         try {
@@ -320,7 +322,7 @@ const QuotationList = () => {
                                                     ? "bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-400 dark:border-indigo-800"
                                                     : "bg-zinc-100 text-zinc-600 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
                                             )}>
-                                                {q.emisor_type === 'BRAIN_STUDIO' ? 'Brain Studio' : 'Francisco Villa'}
+                                                {q.emisor_type === 'BRAIN_STUDIO' ? (!agency.originalBrand ? agency.name : 'Brain Studio') : (!agency.originalBrand ? 'Persona natural' : 'Francisco Villa')}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap font-bold">

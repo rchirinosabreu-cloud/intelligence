@@ -18,6 +18,7 @@ import SuccessModal from './SuccessModal';
 import QuotationTermsEditor from './QuotationTermsEditor';
 import QuotationAttachments from './QuotationAttachments';
 import QuotationPreview from './QuotationPreview';
+import { useAgency } from '@/context/AgencyContext';
 import { QUOTATION_EMISORES } from '@/components/public/legalEntity';
 import ServiceCatalogModal from './ServiceCatalogModal';
 import ProposalDetailsEditor, { ExecutionEditor, ProposalRichField, proposalInput } from './ProposalDetailsEditor';
@@ -56,6 +57,7 @@ const emptyQuotationForm = () => ({
 });
 
 const QuotationForm = () => {
+    const agency = useAgency();
     const { id } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
@@ -439,7 +441,7 @@ const QuotationForm = () => {
 
     // Vista previa con lo que hay en pantalla, sin guardar ni emitir (Francisco, 28 de noviembre de 2026: «quiero ver
     // la propuesta antes de emitirla»). Usa la misma vista que el enlace del cliente, así se ve exactamente igual.
-    const openPreview = () => {
+    const openPreview = async () => {
         if (calculationIssue) { toast.error(`${calculationIssue}. Corrígelo para ver la propuesta.`); return; }
         let details = null;
         try { details = normalizeProposalDetails(proposalDetails, { totalsByScenario: proposalTotals }); } catch { details = null; }
@@ -455,11 +457,25 @@ const QuotationForm = () => {
             created_at: now.toISOString(), issued_at: now.toISOString(),
             expires_at: new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000).toISOString()
         });
+        let issuer = QUOTATION_EMISORES[emisorType] || {};
+        if (!agency.originalBrand) {
+            try {
+                if (emisorType !== 'BRAIN_STUDIO') throw new Error('Selecciona el emisor jurídico de la agencia.');
+                const res = await fetch(`${getApiBaseUrl()}/api/quotations/issuer`, {
+                    headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` }
+                });
+                issuer = await res.json();
+                if (!res.ok) throw new Error(issuer.error);
+            } catch (error) {
+                toast.error(error.message || 'No se pudo consultar el emisor de esta propuesta.');
+                return;
+            }
+        }
         setPreviewQuotation({
             ...quotation,
             attachments: Array.isArray(draftForm.attachments) ? draftForm.attachments : [],
             consecutive_formatted: 'Vista previa',
-            emisor_data: QUOTATION_EMISORES[emisorType] || {},
+            emisor_data: issuer,
             isExpired: false
         });
     };
@@ -672,11 +688,11 @@ const QuotationForm = () => {
                                             <Building2 className="w-5 h-5 text-primary" />
                                         </div>
                                         <div>
-                                            <p className="font-bold text-sm">Brain Studio</p>
+                                            <p className="font-bold text-sm">{!agency.originalBrand ? agency.name : 'Brain Studio'}</p>
                                             <p className="text-xs text-zinc-500">Agencia Creativa</p>
                                         </div>
                                     </button>
-                                    <button
+                                    {agency.originalBrand && <button
                                         onClick={() => setEmisorType('FRANCISCO_VILLA')}
                                         className={cn(
                                             "flex items-center gap-3 p-4 rounded-xl border transition-all text-left",
@@ -692,7 +708,7 @@ const QuotationForm = () => {
                                             <p className="font-bold text-sm">Francisco Villa</p>
                                             <p className="text-xs text-zinc-500">Persona Natural</p>
                                         </div>
-                                    </button>
+                                    </button>}
                                 </div>
                             </div>
 
@@ -1157,7 +1173,7 @@ const QuotationForm = () => {
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
                                         <p className="text-xs font-medium text-status-positive-fg">Margen estimado</p>
-                                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Solo visible dentro de Brainstudio</p>
+                                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{!agency.originalBrand ? 'Solo visible dentro de la agencia' : 'Solo visible dentro de Brainstudio'}</p>
                                     </div>
                                     {profitabilityAvailable && profitability.pricedItems > 0 && (
                                         <span className="text-xl font-semibold text-status-positive-fg">

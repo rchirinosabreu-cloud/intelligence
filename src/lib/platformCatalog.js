@@ -77,6 +77,7 @@ export const isExcludedOperation = (key) => PLATFORM_EXCLUDED.find((rule) => rul
 // method path → { que, campos?, archivo? }. Las rutas con parámetro llevan `:nombre` como en el servidor.
 export const PLATFORM_OPERATIONS = {
   // Cotizaciones y catálogo
+  'GET /quotations/issuer': { que: 'La identidad pública del emisor jurídico de las propuestas de esta instalación.' },
   'GET /quotations/catalog': { que: 'El catálogo de servicios con sus precios, para armar cotizaciones.' },
   'GET /quotations/exchange-rate': { que: 'La TRM oficial del día (Superfinanciera).' },
   'POST /quotations': { que: 'Crea una cotización en borrador.', campos: 'clientName, items[{serviceId, quantity, billingType}], durationMonths, notes' },
