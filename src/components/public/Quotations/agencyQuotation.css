@@ -1,0 +1,11 @@
+@media (forced-colors: none) {
+  .agency-quotation[data-agency-accent] .quotation-stripe {
+    background-color: var(--agency-accent);
+  }
+
+  /* This panel also carries small white figures and status labels. Keeping its
+     background dark lets an agency choose a pale accent without obscuring them. */
+  .agency-quotation[data-agency-accent] .quotation-investment {
+    background-color: color-mix(in srgb, var(--agency-accent) 30%, #18181b);
+  }
+}

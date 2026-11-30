@@ -1,5 +1,6 @@
 import { LEGAL_ENTITY } from '../components/public/legalEntity.js';
-import { isAgencyInstallation } from '../config/agencyProfile.js';
+import { getAgencyLogo } from '../config/agencyLogo.js';
+import { isAgencyInstallation, publicAgencyConfig } from '../config/agencyProfile.js';
 
 // Esta instalación usa una base por agencia. El valor histórico del enum conserva la fiscalidad de persona jurídica.
 const legacyIdentity = /brain[\s._-]*studio|francisco\s+villa|fvilladigital|901[.\s]?533[.\s]?409|085[\s.-]?7917[\s.-]?0345/i;
@@ -30,6 +31,13 @@ export function quotationIssuer(quotation, legacy, env = process.env) {
         throw new AgencyQuotationError('issuer-review-required', 'Revisa las cláusulas, servicios y datos de pago de la propuesta antes de compartirla.');
     }
     return { agencyIssuer: true, razonSocial: name, nit, email };
+}
+
+export function quotationDocumentBranding(issuer, env = process.env) {
+    if (!issuer?.agencyIssuer) return undefined;
+    const { branding } = publicAgencyConfig(env);
+    if (!branding) return undefined;
+    return { ...branding, logo: branding.logoUrl ? getAgencyLogo() : null };
 }
 
 export function quotationMailOrigin(env) {

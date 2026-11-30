@@ -3,7 +3,7 @@
 // quedan como gestión «Propuesta enviada» en la oportunidad del CRM, que es lo que reinicia la cuenta de días sin
 // respuesta. Un envío que falla nunca deshace la emisión: se dice y se puede reenviar.
 import prisma from '../lib/prisma.js';
-import { AgencyQuotationError, isQuotationMailbox, quotationIssuer, quotationMailOrigin } from './quotationAgencyIssuer.js';
+import { AgencyQuotationError, isQuotationMailbox, quotationIssuer, quotationDocumentBranding, quotationMailOrigin } from './quotationAgencyIssuer.js';
 import { sendEmail } from './transactionalEmailService.js';
 import { generateQuotationPdfBuffer } from './quotationPdfService.js';
 import { addActivity } from './crmService.js';
@@ -58,7 +58,8 @@ export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, 
     const link = quotationPublicUrl(quotation.uuid_slug, baseUrl);
     let linkedNames = [];
     try {
-        const buffer = await pdf(quotation, issuer);
+        const branding = quotationDocumentBranding(issuer, env);
+        const buffer = await pdf(quotation, issuer, branding);
         // Los adjuntos de la propuesta: los que caben en el correo van adjuntos; el resto, como enlace de descarga.
         const rows = await files(db, quotation.id);
         const { attached, linked } = splitEmailAttachments(rows, { pdfBytes: buffer.length });
@@ -69,7 +70,7 @@ export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, 
         const email = proposalEmail({
             consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company,
             link, issuerName: issuerName(quotation, issuer), expiresAt: quotation.expires_at,
-            attachedNames: attached.map(row => row.name), downloads, agencyEmail: issuer?.agencyIssuer ? issuer.email : null
+            attachedNames: attached.map(row => row.name), downloads, branding, agencyEmail: issuer?.agencyIssuer ? issuer.email : null
         });
         const result = await send({ to, ...sender, subject: email.subject, text: email.text, html: email.html, attachments: [{ filename: email.attachmentName, content: buffer, contentType: 'application/pdf' }, ...extra] });
         if (!result?.sent) {

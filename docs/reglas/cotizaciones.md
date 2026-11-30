@@ -48,3 +48,5 @@ Comercial puede abrir **Ver como el cliente**, comprobar el emisor, emitir y ree
 El modelo actual guarda un tipo de emisor, sin copia histórica de su identidad legal. Mantén el mismo emisor en la instalación para conservar el significado de los enlaces y las descargas históricas. Para otra persona jurídica crea una instalación separada. Puedes probar el envío a un buzón de prueba de tu agencia antes de usar clientes reales.
 
 Vista pública de la propuesta de prueba en [móvil](../piloto-agencia/cotizacion-movil.png) y [escritorio](../piloto-agencia/cotizacion-escritorio.png).
+
+En instalaciones con identidad visual propia, la vista previa y el enlace público muestran el logo y el acento del perfil de la agencia. El PDF incorpora el PNG validado al arrancar. El correo enlaza a esa imagen en el dominio HTTPS de la instalación y conserva el nombre del emisor cuando el cliente de correo oculta las imágenes. El color de la agencia se aplica al botón con texto de alto contraste. La razón social y el NIT que identifican al emisor se configuran aparte de su marca comercial.
