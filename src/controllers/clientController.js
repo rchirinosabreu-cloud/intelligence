@@ -1,3 +1,4 @@
+import { publicOperatorClient } from '../config/clientOperator.js';
 import prisma from '../lib/prisma.js';
 import { getClients, createClient, getClientLinks, addClientLink, removeClientLink } from '../services/clientService.js';
 import { createUpdateClientHandler } from './clientUpdateHandler.js';
@@ -47,7 +48,7 @@ export const archiveClientHandler = async (req, res) => {
             where: { id },
             data: { isArchived: !!targetStatus }
         });
-        res.json(client);
+        res.json(publicOperatorClient(client));
     } catch (error) {
         res.status(500).json({ error: "Failed to archive client" });
     }

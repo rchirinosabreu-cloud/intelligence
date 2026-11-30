@@ -1,3 +1,4 @@
+import { isSheetCycle } from './externalPlan.js';
 // Arqueo de cortes (Rodny, 23 de noviembre de 2026: «validar cliente por cliente que los cortes, cantidades de
 // contenidos y periodos estén siendo interpretados correctamente»). No cambia ninguna cifra: compara lo que Operación
 // muestra de cada corte —que cuenta las piezas por la parrilla en que están— con lo que sale al contarlas por su fecha
@@ -27,7 +28,7 @@ export function auditCuts({ cycles = [], plans = [], contracts = [] }) {
       parrillas: plans.filter((plan) => plan.year === cycle.year && plan.month === cycle.month).length,
       avisos: [],
     };
-    if (cycle.source?.kind === 'HOJA_MIO') { row.hoja = true; return row; }
+    if (isSheetCycle(cycle)) { row.hoja = true; return row; }
     if (outside.length) row.avisos.push(`${outside.length} en la parrilla con fecha fuera del corte (${outside.filter(isPublished).length} publicadas)`);
     if (elsewhere.length) row.avisos.push(`${elsewhere.length} con fecha del corte en otra parrilla (${elsewhere.filter(isPublished).length} publicadas)`);
     const stories = inPlan.filter(isStory).length;

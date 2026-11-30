@@ -1,3 +1,4 @@
+import { isSheetCycle } from './externalPlan.js';
 import { MONTH_NAMES, OPERATION_LEVELS } from './clientOperations.js';
 
 const PRIORITY = [
@@ -33,7 +34,7 @@ export function clientOperationPlanPath(client, cycle = client?.cycles?.current)
   const { year, month } = cycle || {};
   if (!Number.isInteger(year) || year < 1 || !Number.isInteger(month) || month < 1 || month > 12) return '/parrillas';
   const pieces = Array.isArray(cycle.pieces) ? cycle.pieces : [];
-  const fromSheet = cycle.source?.kind === 'HOJA_MIO' || Boolean(client?.externalPlanUrl) || pieces.some((piece) => piece.external);
+  const fromSheet = isSheetCycle(cycle) || Boolean(client?.externalPlanUrl) || pieces.some((piece) => piece.external);
   if (!fromSheet && pieces.length && pieces.every((piece) => typeof piece.planId === 'string' && piece.planId.trim())) {
     const planIds = new Set(pieces.map((piece) => piece.planId));
     if (planIds.size === 1) return `/parrillas/${encodeURIComponent(pieces[0].planId)}`;

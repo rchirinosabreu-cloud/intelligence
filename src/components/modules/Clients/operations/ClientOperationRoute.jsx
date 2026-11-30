@@ -1,3 +1,4 @@
+import { useAgency } from '@/context/AgencyContext';
 import React, { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -16,7 +17,7 @@ import {
 } from './clientOperationsApi';
 import { agencyCalendarDay } from '@/lib/agencyCalendar';
 import { clientOperationPlanPath } from '@/lib/clientOperationAlerts';
-import { canSeeClientOperations } from '@/lib/clientOperations';
+import { clientSheetOwner, canSeeClientOperations } from '@/lib/clientOperations';
 import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin';
 
 // `/clientes/operacion/:slug`: la página completa de un cliente (Rodny, 2 de octubre de 2026: «necesito
@@ -24,6 +25,7 @@ import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin'
 // casilla de la operación de clientes en Equipo (12 de noviembre de 2026).
 
 export default function ClientOperationRoute() {
+  const sheetOwner = clientSheetOwner(useAgency());
   const { slug } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -148,7 +150,7 @@ export default function ClientOperationRoute() {
           try {
             await refreshExternalPlan.mutateAsync({ clientId: client.id });
             await refetch();
-            toast.success('Hoja de MIO leída.');
+            toast.success(`Hoja de ${sheetOwner || 'Google'} leída.`);
           } catch (failure) {
             toast.error(failure.message);
           }
