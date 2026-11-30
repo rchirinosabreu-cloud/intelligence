@@ -20,7 +20,7 @@ RUN mkdir -p /runtime/src/components/public && cp src/components/public/legalEnt
     cp -r config dist node_modules prisma public scripts package.json server.js /runtime/
 
 FROM base AS app
-ENV NODE_ENV=production
+ENV NODE_ENV=production AGENCY_DISTRIBUTION=true
 COPY --from=build --chown=node:node /runtime/ ./
 USER node
 EXPOSE 3000
