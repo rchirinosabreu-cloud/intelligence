@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
+import { defaultAgency } from '../src/lib/publicAgency.js';
 import { recognitionDemoCompletedTasks, recognitionDemoDashboard, recognitionDemoMember, recognitionDemoTasks, recognitionDemoUser } from '../tests/fixtures/recognitionData.js';
 
 // No dotenv, production server, database, storage, scheduler or proxy in this local laboratory.
@@ -28,6 +29,10 @@ export async function createRecognitionPreview({ port = 3000, role = null } = {}
         if (pathname.startsWith('/api/')) {
           res.setHeader('Content-Type', 'application/json');
           res.setHeader('Cache-Control', 'no-store');
+          if (req.method === 'GET' && pathname === '/api/agency-config') {
+            res.end(JSON.stringify(defaultAgency));
+            return;
+          }
           if (req.method !== 'GET') {
             res.statusCode = 403;
             res.end(JSON.stringify({ error: 'Laboratorio de solo lectura: no se guardan cambios ni se contacta producción.' }));
