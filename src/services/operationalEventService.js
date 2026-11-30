@@ -466,12 +466,12 @@ export async function syncOperationalEventToGoogle(event, {
   db = prisma,
   authorize = getAuthorizedGoogleOAuthClient,
   createCalendar = oauth2Client => google.calendar({ version: 'v3', auth: oauth2Client }),
-  lock = withCalendarSyncLock
+  lock = withCalendarSyncLock, governance
 } = {}) {
-  return lock(() => syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar }));
+  return lock(() => syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar, governance }));
 }
 
-async function syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar }) {
+async function syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar, governance }) {
   if (event.googleCancelled || ['DELETED', 'MERGED'].includes(event.googleSyncStatus)) throw createOperationalEventError('EVENT_NOT_FOUND', 'El evento ya no está activo.');
   const targetLink = event.googleLinks?.find(link => link.isOrganizer) || event.googleLinks?.[0];
   const auth = await authorize(targetLink?.connectionId || event.googleConnectionId || null);
@@ -491,13 +491,13 @@ async function syncOperationalEventToGoogleUnlocked(event, { db, authorize, crea
           conferenceDataVersion: 1,
           sendUpdates: 'all',
           requestBody: payload
-        }, getGooglePatchOptions(targetLink, event))
+        }, getGooglePatchOptions(targetLink, event), { governance })
       : await insertGoogleEventReliably(calendar, {
           calendarId,
           conferenceDataVersion: 1,
           sendUpdates: 'all',
           requestBody: { ...payload, id: googleEventIdFor(event.id) }
-        });
+        }, { governance });
 
     const googleEvent = response.data;
     googleWriteCompleted = true;

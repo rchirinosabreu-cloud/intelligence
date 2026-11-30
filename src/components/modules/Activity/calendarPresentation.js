@@ -13,6 +13,9 @@ export const summarizeGoogleSyncResults = (results = []) => results.reduce((summ
   failed: summary.failed + Math.max(Number(result.failed) || 0, result.connected === false || result.error ? 1 : 0)
 }), { imported: 0, updated: 0, skipped: 0, failed: 0 });
 
+export const isGoogleAccountConnected = (connections, email) => Boolean(email) && connections.some(connection =>
+  !connection.reconnectRequired && connection.isActive !== false && connection.email?.toLowerCase() === email.toLowerCase());
+
 export const getGoogleConnectionHealth = (connection, now = new Date()) => {
   if (connection.reconnectRequired || connection.isActive === false) return { status: 'reconnect', label: 'Reconectar cuenta' };
   if ((connection.errorCount || 0) > 0) return { status: 'error', label: 'Con errores' };
