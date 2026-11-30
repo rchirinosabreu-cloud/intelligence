@@ -15,6 +15,8 @@ El 30 de noviembre de 2026 se ensayó la instalación desde la plantilla de `f71
 
 ## Vigilancia de un entorno permanente
 
+La ruta pública de salud acredita que el proceso HTTP responde. La disponibilidad de la base de datos y de los proveedores se consulta por separado en **Salud operativa**.
+
 1. Publica la instancia en un host con un dominio HTTPS propio, con base, volumen y secretos exclusivos. Abre `https://DOMINIO/api/health` desde una red externa. Debe devolver HTTP 200 y un objeto JSON cuyo campo superior `status` sea `"ok"`. El dominio de staging debe resolver a staging. Usa datos ficticios y conexiones de prueba.
 2. En el repositorio que vigilará ese entorno, habilita Issues y GitHub Actions. En **Settings → Secrets and variables → Actions → Variables**, guarda el enlace de salud en `UPTIME_URL` y el usuario de guardia en `UPTIME_NOTIFY`. También se admite `organizacion/equipo` si el equipo puede recibir menciones en ese repositorio. La organización debe permitir escritura de issues al workflow. El responsable necesita acceso al repositorio y notificaciones de menciones en GitHub o por correo.
 3. El workflow **Vigilante externo** se ejecuta desde GitHub cada diez minutos en la rama predeterminada. GitHub puede retrasar las corridas. Tras tres fallos abre un único issue **La plataforma no responde** y menciona al responsable. Cuando recupera la salud, comenta la recuperación, vuelve a mencionarlo y cierra el issue. Los errores al consultar o actualizar GitHub también dejan la corrida fallida.
