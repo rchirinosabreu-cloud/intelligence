@@ -153,7 +153,7 @@ test('the public route, the page route and the schema are wired', async () => {
   const publicBlock = routes.slice(routes.indexOf('// --- Public Routes'), routes.indexOf('// --- Protected Routes'));
   assert.match(publicBlock, /router\.post\('\/public\/commercial-request'/);
   const app = await read('src/App.jsx');
-  assert.match(app, /path="\/solicitud" element=\{<CommercialRequestPage \/>\}/);
+  assert.match(app, /path="\/solicitud" element=\{<PublicModule module="crm"><CommercialRequestPage \/><\/PublicModule>\}/);
   const schema = await read('prisma/schema.prisma');
   assert.match(schema, /model CrmRequest \{/);
   assert.match(schema, /lead_id\s+String\?/);

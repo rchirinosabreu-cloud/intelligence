@@ -1,3 +1,4 @@
+import { useAgency } from '@/context/AgencyContext';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -25,6 +26,9 @@ import { ProposalRichText, ProposalPayments, ProposalTimeline, ProposalClosing }
 
 const WHATSAPP_NUMBER = '573004329276';
 
+const agencyContactNumber = (agency, quotation) => agency.originalBrand ? WHATSAPP_NUMBER
+    : String(quotation?.emisor_data?.whatsapp || '').replace(/[^0-9]/g, '');
+
 const formatDate = (value) => new Date(value).toLocaleDateString('es-CO', {
     day: 'numeric',
     month: 'long',
@@ -36,6 +40,8 @@ const formatDate = (value) => new Date(value).toLocaleDateString('es-CO', {
  * noviembre de 2026: «quiero ver la propuesta antes de emitirla»). En la vista previa nada se puede aceptar ni enviar.
  */
 export const QuotationClientView = ({ quotation, preview = false, onAccept = () => {}, accepting = false, acceptanceError = '', onAcceptanceError = () => {} }) => {
+    const agency = useAgency();
+    const contactNumber = agencyContactNumber(agency, quotation);
     const confirm = useConfirmDialog();
     const [selectedScenarioId, setSelectedScenarioId] = useState('');
     const formatCurrency = (value) => new Intl.NumberFormat('es-CO', {
@@ -47,7 +53,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
 
     const openWhatsApp = (message) => {
         if (preview) return;
-        window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+        window.open(`https://wa.me/${contactNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
     };
 
     const handleAccept = async () => {
@@ -58,7 +64,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
         const chosenScenario = scenarios.find(({ id }) => id === selectedScenarioId);
         const accepted = await confirm({
             title: 'Aceptar cotización',
-            description: `Confirmas la aprobación de la propuesta ${quotation.consecutive_formatted}${chosenScenario ? ` con la opción “${chosenScenario.name}”` : ''}. Brainstudio recibirá una notificación para continuar contigo.`,
+            description: `Confirmas la aprobación de la propuesta ${quotation.consecutive_formatted}${chosenScenario ? ` con la opción “${chosenScenario.name}”` : ''}. ${agency.name} recibirá una notificación para continuar contigo.`,
             confirmLabel: 'Confirmar aceptación',
             cancelLabel: 'Volver',
             tone: 'primary'
@@ -103,13 +109,13 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
             <header className="border-b border-zinc-200 bg-white px-5 py-5 dark:border-zinc-800 dark:bg-zinc-900 sm:px-8">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-5">
                     <div className="flex min-w-0 items-center gap-3">
-                        {isBrain ? (
+                        {isBrain && agency.originalBrand ? (
                             <img src="/brainstudio-logo.png" alt="Brainstudio" className="h-10 w-10 shrink-0 object-contain" />
                         ) : (
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-sm font-bold text-white dark:bg-white dark:text-zinc-950">FV</div>
                         )}
                         <div className="min-w-0">
-                            <p className="truncate text-base font-bold">{isBrain ? 'Brainstudio' : quotation.emisor_data?.nombre}</p>
+                            <p className="truncate text-base font-bold">{isBrain ? agency.name : quotation.emisor_data?.nombre}</p>
                             <p className="truncate text-xs text-zinc-500">
                                 {isBrain ? `${quotation.emisor_data?.razonSocial} · NIT ${quotation.emisor_data?.nit}` : quotation.emisor_data?.identificacion}
                             </p>
@@ -293,7 +299,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                 </Button>
                             )}
 
-                            <Button
+                            {contactNumber && <Button
                                 variant="outline"
                                 disabled={preview}
                                 className="mt-3 h-12 w-full rounded-md border-white/30 bg-transparent text-white hover:bg-white/10 dark:border-white/30 dark:text-white dark:hover:bg-white/10"
@@ -301,7 +307,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                             >
                                 <MessageCircle className="mr-2 h-5 w-5" />
                                 Contactar por WhatsApp
-                            </Button>
+                            </Button>}
 
                             {acceptanceError && <p className="mt-3 text-sm font-medium leading-6 text-destructive">{acceptanceError}</p>}
                             {preview && <p className="mt-3 text-xs leading-5 text-violet-100">En la vista previa los botones no funcionan. Cuando la emitas, el cliente podrá aceptarla aquí.</p>}
@@ -351,7 +357,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
             </main>
 
             <footer className="border-t border-zinc-200 bg-[#f7f7fa] px-5 py-8 text-center dark:border-zinc-800 dark:bg-zinc-950 sm:px-8">
-                <p className="text-sm font-semibold">Brainstudio</p>
+                <p className="text-sm font-semibold">{agency.name}</p>
                 <p className="mt-1 text-xs text-zinc-500">{quotation.emisor_data?.email} · {quotation.emisor_data?.whatsapp}</p>
             </footer>
         </div>
@@ -359,6 +365,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
 };
 
 const PublicQuotation = () => {
+    const agency = useAgency();
     const { slug } = useParams();
     const queryClient = useQueryClient();
     const [acceptanceError, setAcceptanceError] = useState('');
@@ -373,6 +380,7 @@ const PublicQuotation = () => {
         }
     });
 
+    const contactNumber = agencyContactNumber(agency, quotation);
     const acceptMutation = useMutation({
         mutationFn: async (scenarioId) => {
             const res = await fetch(`${getApiBaseUrl()}/api/quotations/public/${slug}/accept`, {
@@ -395,7 +403,7 @@ const PublicQuotation = () => {
     });
 
     const openWhatsApp = (message) => {
-        window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+        window.open(`https://wa.me/${contactNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
     };
 
     if (isLoading) {
@@ -418,8 +426,8 @@ const PublicQuotation = () => {
                     </div>
                     <h1 className="mt-5 text-xl font-bold text-zinc-950 dark:text-white">Propuesta no disponible</h1>
                     <p className="mt-2 text-sm leading-6 text-zinc-500">El enlace no existe o la propuesta todavía no ha sido emitida.</p>
-                    <Button variant="outline" className="mt-6 w-full rounded-md" onClick={() => { window.location.href = 'https://brainstudioagencia.com'; }}>
-                        Ir a Brainstudio
+                    <Button variant="outline" className="mt-6 w-full rounded-md" onClick={() => { window.location.href = agency.originalBrand ? 'https://brainstudioagencia.com' : '/'; }}>
+                        Ir a {agency.name}
                     </Button>
                 </div>
             </div>
@@ -438,13 +446,13 @@ const PublicQuotation = () => {
                     <p className="mx-auto mt-3 max-w-md text-base leading-7 text-zinc-600 dark:text-zinc-300">
                         La propuesta superó sus 15 días de vigencia. Escríbenos para confirmar valores y disponibilidad.
                     </p>
-                    <Button
+                    {contactNumber && <Button
                         className="mt-7 h-12 rounded-md px-6"
                         onClick={() => openWhatsApp('Hola, mi propuesta comercial expiró y me gustaría actualizarla.')}
                     >
                         <MessageCircle className="mr-2 h-5 w-5" />
                         Contactar por WhatsApp
-                    </Button>
+                    </Button>}
                 </div>
             </div>
         );

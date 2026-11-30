@@ -1,4 +1,5 @@
 import Select from '@/components/ui/Select';
+import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -60,12 +61,12 @@ const topDashboardPanelClass = cn(dashboardPanelClass, 'h-[470px] max-h-[470px]'
 // One grid for the whole body: every row stretches its widgets to the same height, so bottoms always align.
 const dashboardColumnsClass = 'grid grid-cols-1 gap-5 items-stretch xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(300px,0.85fr)]';
 
-const BOGOTA = 'America/Bogota';
+
 // Only the latest achievements of the day: the widget must not stretch its row (Rodny, 18 September 2026). The rest lives in the history modal.
 const RECENT_ACHIEVEMENTS_LIMIT = 5;
 
 const formatTodayLabel = (now = new Date()) => {
-  const label = new Intl.DateTimeFormat('es-CO', { timeZone: BOGOTA, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  const label = new Intl.DateTimeFormat('es-CO', { timeZone: agencyTimeZone(), weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
@@ -171,7 +172,7 @@ const Dashboard = () => {
 
   const completedFeed = useMemo(() => {
     const bogotaFormatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone: BOGOTA,
+      timeZone: agencyTimeZone(),
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'

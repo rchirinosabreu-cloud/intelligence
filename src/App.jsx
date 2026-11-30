@@ -8,6 +8,9 @@ import AppLayout from './components/layout/AppLayout';
 import Login from './components/Login';
 import ForcePasswordChange from './components/ForcePasswordChange';
 import ForceMfaEnrollment from './components/ForceMfaEnrollment';
+import { AgencyProvider, useAgency } from './context/AgencyContext';
+import { AgencyHome, AgencyWorkspace } from './components/layout/AgencyWorkspace';
+import { installationHasModule } from './lib/agencyModules';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { hasModuleAccess } from './lib/platformModules';
@@ -71,24 +74,42 @@ const queryClient = new QueryClient({
 
 function ModuleGuard({ module, children }) {
   const { currentUser } = useAuth();
+  const agency = useAgency();
 
   if (!currentUser) return <Navigate to="/login" replace />;
 
   // La misma regla que el menú y el servidor (src/lib/platformModules.js); ADMIN entra a todo.
-  if (!hasModuleAccess(currentUser, module)) {
+  if (!installationHasModule(agency.modules, module) || !hasModuleAccess(currentUser, module)) {
     return <Navigate to="/" replace />;
   }
 
   return children;
 }
 
+function PublicModule({ module, children }) {
+  const agency = useAgency();
+  return installationHasModule(agency.modules, module) ? children : <UnavailablePage />;
+}
+
+function UnavailablePage() {
+  const { name } = useAgency();
+  return <main className="mx-auto max-w-lg px-6 py-16">
+    <h1 className="text-xl font-semibold">Página no disponible</h1>
+    <p className="my-4">Contacta al administrador de {name} para más información.</p>
+    <a className="underline" href="/">Ir al inicio</a>
+  </main>;
+}
+
 function AdminGuard({ children }) {
+  const agency = useAgency();
   const { currentUser } = useAuth();
-  return currentUser?.role === 'ADMIN' ? children : <Navigate to="/" replace />;
+  return !agency.partial && currentUser?.role === 'ADMIN' ? children : <Navigate to="/" replace />;
 }
 
 function AppContent() {
   const { login, logout, currentUser, isAuthenticated, isLoading } = useAuth();
+  const agency = useAgency();
+  const Workspace = agency.partial ? AgencyWorkspace : AppLayout;
 
   // Escuchar errores de permisos (403 Forbidden)
   React.useEffect(() => {
@@ -154,13 +175,13 @@ function AppContent() {
         <Suspense fallback={<AppLoader />}>
         <Routes>
           {/* Public Legal Routes */}
-          <Route path="/privacidad" element={<PrivacyPolicy />} />
-          <Route path="/terminos" element={<TermsOfService />} />
-          <Route path="/seguridad" element={<AiGovernancePolicy />} />
-          <Route path="/ayuda" element={<HelpCenter />} />
-          <Route path="/compartir/:token" element={<SharedContentPlan />} />
-          <Route path="/cotizaciones/ver/:slug" element={<PublicQuotation />} />
-          <Route path="/solicitud" element={<CommercialRequestPage />} />
+          <Route path="/privacidad" element={agency.originalBrand ? <PrivacyPolicy /> : <UnavailablePage />} />
+          <Route path="/terminos" element={agency.originalBrand ? <TermsOfService /> : <UnavailablePage />} />
+          <Route path="/seguridad" element={agency.originalBrand ? <AiGovernancePolicy /> : <UnavailablePage />} />
+          <Route path="/ayuda" element={agency.originalBrand ? <HelpCenter /> : <UnavailablePage />} />
+          <Route path="/compartir/:token" element={<PublicModule module="parrillas"><SharedContentPlan /></PublicModule>} />
+          <Route path="/cotizaciones/ver/:slug" element={<PublicModule module="cotizaciones"><PublicQuotation /></PublicModule>} />
+          <Route path="/solicitud" element={<PublicModule module="crm"><CommercialRequestPage /></PublicModule>} />
 
           {/* Protected App Routes */}
           {!isAuthenticated ? (
@@ -169,10 +190,10 @@ function AppContent() {
             <Route
               path="*"
               element={
-                <AppLayout onLogout={logout}>
+                <Workspace onLogout={logout}>
                   <Routes>
                     {/* Rutas Principales */}
-                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/" element={agency.partial ? <AgencyHome /> : <Dashboard />} />
                     <Route path="/inicio" element={<Navigate to="/" replace />} />
                     <Route path="/dashboard" element={<Navigate to="/" replace />} />
                     <Route path="/gobierno-ia" element={<AdminGuard><GovernanceCenter /></AdminGuard>} />
@@ -350,7 +371,7 @@ function AppContent() {
                       path="/clientes/operacion/:slug"
                       element={
                         <ModuleGuard module="clientes">
-                          <ClientOperationRoute />
+                          {agency.partial ? <Navigate to="/clientes" replace /> : <ClientOperationRoute />}
                         </ModuleGuard>
                       }
                     />
@@ -404,12 +425,12 @@ function AppContent() {
                       }
                     />
                     <Route path="/perfil" element={<Profile />} />
-                    <Route path="/perfil/:userId" element={<Profile />} />
+                    <Route path="/perfil/:userId" element={installationHasModule(agency.modules, 'equipo') ? <Profile /> : <Navigate to="/perfil" replace />} />
 
                     {/* Fallback para rutas no encontradas - redirigir a inicio */}
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
-                </AppLayout>
+                </Workspace>
               }
             />
           )}
@@ -424,9 +445,9 @@ function AppContent() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
+      <AgencyProvider>
+        <AuthProvider><AppContent /></AuthProvider>
+      </AgencyProvider>
     </QueryClientProvider>
   );
 }
