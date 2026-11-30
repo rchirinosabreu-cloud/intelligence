@@ -52,7 +52,7 @@ export default function MailboxConnections({ isAdmin = false, className }) {
     finally { setBusy(false); }
   };
   const status = (account) => !account.isActive ? { tone: 'bg-destructive', text: 'Pide reconectar' } : account.lastError ? { tone: 'bg-brand-yellow', text: 'Con error' } : account.lastReadAt ? { tone: 'bg-status-positive', text: `Leído ${clock(account.lastReadAt)}` } : { tone: 'bg-brand-cyan', text: 'Conectado' };
-  const missing = SUGGESTED.filter((address) => !accounts.some((account) => account.email === address));
+  const missing = SHARED_MAILBOXES.filter((address) => !accounts.some((account) => account.email === address));
 
   return (
     <section className={cn('rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/10 dark:bg-zinc-900', className)} aria-labelledby="mailbox-connections-title" data-mailbox-connections>
