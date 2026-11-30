@@ -7,19 +7,18 @@ y la política que lo verifica está en `scripts/license-policy.json` (AGENTS.md
 Incluye los binarios opcionales que npm instala según el sistema operativo (marcados «opcional»):
 en producción (Linux) solo se instala el que corresponde.
 
-**825 paquetes.**
+**804 paquetes.**
 
 ## Resumen por licencia
 
 | Licencia | Paquetes |
 | --- | ---: |
-| MIT | 652 |
-| Apache-2.0 | 66 |
-| ISC | 45 |
+| MIT | 641 |
+| Apache-2.0 | 68 |
+| ISC | 36 |
 | BSD-2-Clause | 19 |
 | BSD-3-Clause | 11 |
 | LGPL-3.0-or-later | 10 |
-| BlueOak-1.0.0 | 5 |
 | Apache-2.0 AND LGPL-3.0-or-later | 3 |
 | MIT-0 | 3 |
 | (MIT AND Zlib) | 2 |
@@ -28,9 +27,11 @@ en producción (Linux) solo se instala el que corresponde.
 | (MPL-2.0 OR Apache-2.0) | 1 |
 | 0BSD | 1 |
 | Apache-2.0 AND LGPL-3.0-or-later AND MIT | 1 |
+| BlueOak-1.0.0 | 1 |
 | CC0-1.0 | 1 |
 | MIT AND ISC | 1 |
 | MPL-2.0 | 1 |
+| Unlicense | 1 |
 
 ## Fuera de la lista permitida
 
@@ -59,6 +60,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | Paquete | Versión | Licencia | Notas |
 | --- | --- | --- | --- |
 | @alloc/quick-lru | 5.2.0 | MIT |  |
+| @anthropic-ai/sdk | 1.12.0 | Apache-2.0 |  |
 | @asamuzakjp/css-color | 5.1.11 | MIT |  |
 | @asamuzakjp/dom-selector | 7.1.1 | MIT |  |
 | @asamuzakjp/generational-cache | 1.0.1 | MIT |  |
@@ -131,7 +133,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | @img/sharp-win32-arm64 | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | opcional, pendiente de decisión |
 | @img/sharp-win32-ia32 | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | opcional, pendiente de decisión |
 | @img/sharp-win32-x64 | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | opcional, pendiente de decisión |
-| @isaacs/cliui | 8.0.2 | ISC |  |
 | @jridgewell/gen-mapping | 0.3.13 | MIT |  |
 | @jridgewell/resolve-uri | 3.1.2 | MIT |  |
 | @jridgewell/sourcemap-codec | 1.5.5 | MIT |  |
@@ -163,8 +164,8 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | @nodelib/fs.scandir | 2.1.5 | MIT |  |
 | @nodelib/fs.stat | 2.0.5 | MIT |  |
 | @nodelib/fs.walk | 1.2.8 | MIT |  |
+| @opentelemetry/api | 1.10.0 | Apache-2.0 |  |
 | @pinojs/redact | 0.4.0 | MIT |  |
-| @pkgjs/parseargs | 0.11.0 | MIT | opcional |
 | @prisma/client | 6.19.3 | Apache-2.0 |  |
 | @radix-ui/number | 1.1.3 | MIT |  |
 | @radix-ui/primitive | 1.2.0 | MIT |  |
@@ -206,6 +207,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | @smithy/node-http-handler | 4.12.1 | Apache-2.0 |  |
 | @smithy/signature-v4 | 5.7.4 | Apache-2.0 |  |
 | @smithy/types | 4.19.0 | Apache-2.0 |  |
+| @stablelib/base64 | 1.0.1 | MIT |  |
 | @tailwindcss/typography | 0.5.20 | MIT |  |
 | @tanstack/query-core | 5.104.4 | MIT |  |
 | @tanstack/react-query | 5.104.4 | MIT |  |
@@ -278,9 +280,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | agent-base | 6.0.2 | MIT |  |
 | agent-base | 7.1.4 | MIT |  |
 | ansi-regex | 5.0.1 | MIT |  |
-| ansi-regex | 6.2.2 | MIT |  |
 | ansi-styles | 4.3.0 | MIT |  |
-| ansi-styles | 6.2.3 | MIT |  |
 | any-promise | 1.3.0 | MIT |  |
 | anymatch | 3.1.3 | ISC |  |
 | anynum | 1.0.1 | MIT |  |
@@ -297,7 +297,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | attr-accept | 2.2.5 | MIT |  |
 | axios | 1.20.0 | MIT |  |
 | bail | 2.0.2 | MIT |  |
-| balanced-match | 1.0.2 | MIT |  |
 | base64-arraybuffer | 1.0.2 | MIT | opcional |
 | base64-js | 1.5.1 | MIT |  |
 | bcryptjs | 3.0.3 | BSD-3-Clause |  |
@@ -309,7 +308,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | boolbase | 1.0.0 | ISC |  |
 | boring-avatars | 2.0.4 | MIT |  |
 | bowser | 2.14.1 | MIT |  |
-| brace-expansion | 2.1.7 | MIT |  |
 | braces | 3.0.3 | MIT |  |
 | buffer-equal-constant-time | 1.0.1 | BSD-3-Clause |  |
 | buffer-from | 1.1.2 | MIT |  |
@@ -346,7 +344,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | core-js | 3.48.0 | MIT | opcional |
 | core-util-is | 1.0.3 | MIT |  |
 | cors | 2.8.6 | MIT |  |
-| cross-spawn | 7.0.6 | MIT |  |
 | css-box-model | 1.2.1 | MIT |  |
 | css-line-break | 2.1.0 | MIT | opcional |
 | css-select | 5.2.2 | BSD-2-Clause |  |
@@ -396,11 +393,9 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | duck | 0.1.12 | BSD-2-Clause | declara «BSD» |
 | dunder-proto | 1.0.1 | MIT |  |
 | duplexify | 4.1.3 | MIT |  |
-| eastasianwidth | 0.2.0 | MIT |  |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 |  |
 | ee-first | 1.1.1 | MIT |  |
 | emoji-regex | 8.0.0 | MIT |  |
-| emoji-regex | 9.2.2 | MIT |  |
 | encodeurl | 2.0.0 | MIT |  |
 | encoding-japanese | 2.4.0 | MIT |  |
 | encoding-sniffer | 0.2.1 | MIT |  |
@@ -424,6 +419,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | fast-equals | 5.4.0 | MIT |  |
 | fast-glob | 3.3.3 | MIT |  |
 | fast-png | 6.4.0 | MIT |  |
+| fast-sha256 | 1.3.0 | Unlicense |  |
 | fast-xml-builder | 1.3.1 | MIT |  |
 | fast-xml-parser | 5.12.0 | MIT |  |
 | fastq | 1.20.1 | ISC |  |
@@ -435,7 +431,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | finalhandler | 1.3.2 | MIT |  |
 | find-up | 4.1.0 | MIT |  |
 | follow-redirects | 1.16.2 | MIT |  |
-| foreground-child | 3.3.1 | ISC |  |
 | form-data | 2.5.6 | MIT |  |
 | form-data | 4.0.6 | MIT |  |
 | formdata-polyfill | 4.0.10 | MIT |  |
@@ -445,14 +440,13 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | fsevents | 2.3.3 | MIT | opcional |
 | function-bind | 1.1.2 | MIT |  |
 | gaxios | 6.7.1 | Apache-2.0 |  |
-| gaxios | 7.1.3 | Apache-2.0 |  |
+| gaxios | 7.3.1 | Apache-2.0 |  |
 | gcp-metadata | 6.1.1 | Apache-2.0 |  |
 | gcp-metadata | 8.1.2 | Apache-2.0 |  |
 | get-caller-file | 2.0.5 | ISC |  |
 | get-intrinsic | 1.3.0 | MIT |  |
 | get-nonce | 1.0.1 | MIT |  |
 | get-proto | 1.0.1 | MIT |  |
-| glob | 10.5.0 | ISC |  |
 | glob-parent | 5.1.2 | ISC |  |
 | glob-parent | 6.0.2 | ISC |  |
 | goober | 2.1.18 | MIT |  |
@@ -508,13 +502,12 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | is-stream | 2.0.1 | MIT |  |
 | is-unsafe | 2.0.3 | MIT |  |
 | isarray | 1.0.0 | MIT |  |
-| isexe | 2.0.0 | ISC |  |
 | isomorphic-dompurify | 3.19.0 | MIT |  |
-| jackspeak | 3.4.3 | BlueOak-1.0.0 |  |
 | jiti | 1.21.7 | MIT |  |
 | js-tokens | 4.0.0 | MIT |  |
 | jsdom | 29.1.1 | MIT |  |
 | json-bigint | 1.0.0 | MIT |  |
+| json-schema-to-ts | 3.1.1 | MIT |  |
 | jsonwebtoken | 9.0.3 | MIT |  |
 | jspdf | 4.2.1 | MIT |  |
 | jszip | 3.10.1 | (MIT OR GPL-3.0-or-later) |  |
@@ -544,7 +537,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | longest-streak | 3.1.0 | MIT |  |
 | loose-envify | 1.4.0 | MIT |  |
 | lop | 0.4.2 | BSD-2-Clause |  |
-| lru-cache | 10.4.3 | ISC |  |
 | lru-cache | 11.5.2 | BlueOak-1.0.0 |  |
 | mailparser | 3.14.1 | MIT |  |
 | mammoth | 1.13.0 | BSD-2-Clause |  |
@@ -604,9 +596,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | mime-db | 1.52.0 | MIT |  |
 | mime-types | 2.1.35 | MIT |  |
 | minimalistic-assert | 1.0.1 | ISC |  |
-| minimatch | 9.0.9 | ISC |  |
 | minimist | 1.2.8 | MIT |  |
-| minipass | 7.1.3 | BlueOak-1.0.0 |  |
 | mkdirp | 0.5.6 | MIT |  |
 | motion-dom | 11.18.1 | MIT |  |
 | motion-utils | 11.18.1 | MIT |  |
@@ -634,7 +624,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | p-limit | 3.1.0 | MIT |  |
 | p-locate | 4.1.0 | MIT |  |
 | p-try | 2.2.0 | MIT |  |
-| package-json-from-dist | 1.0.1 | BlueOak-1.0.0 |  |
 | pako | 1.0.11 | (MIT AND Zlib) |  |
 | pako | 2.1.0 | (MIT AND Zlib) |  |
 | parse-entities | 4.0.2 | MIT |  |
@@ -646,9 +635,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | parseurl | 1.3.3 | MIT |  |
 | path-exists | 4.0.0 | MIT |  |
 | path-expression-matcher | 1.6.2 | MIT |  |
-| path-key | 3.1.1 | MIT |  |
 | path-parse | 1.0.7 | MIT |  |
-| path-scurry | 1.11.1 | BlueOak-1.0.0 |  |
 | path-to-regexp | 0.1.13 | MIT |  |
 | pdf-parse | 2.4.5 | Apache-2.0 |  |
 | pdfjs-dist | 5.4.296 | Apache-2.0 |  |
@@ -752,7 +739,6 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | retry-request | 7.0.2 | MIT |  |
 | reusify | 1.1.0 | MIT |  |
 | rgbcolor | 1.0.1 | MIT | opcional, declara «MIT OR SEE LICENSE IN FEEL-FREE.md» |
-| rimraf | 5.0.10 | ISC |  |
 | rope-sequence | 1.3.4 | MIT |  |
 | rrule | 2.8.1 | BSD-3-Clause |  |
 | run-parallel | 1.2.0 | MIT |  |
@@ -772,13 +758,10 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | setimmediate | 1.0.5 | MIT |  |
 | setprototypeof | 1.2.0 | ISC |  |
 | sharp | 0.35.5 | Apache-2.0 |  |
-| shebang-command | 2.0.0 | MIT |  |
-| shebang-regex | 3.0.0 | MIT |  |
 | side-channel | 1.1.1 | MIT |  |
 | side-channel-list | 1.0.1 | MIT |  |
 | side-channel-map | 1.0.1 | MIT |  |
 | side-channel-weakmap | 1.0.2 | MIT |  |
-| signal-exit | 4.1.0 | ISC |  |
 | smart-buffer | 4.2.0 | MIT |  |
 | socks | 2.8.10 | MIT |  |
 | sonic-boom | 4.2.1 | MIT |  |
@@ -787,6 +770,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | split2 | 4.2.0 | ISC |  |
 | sprintf-js | 1.0.3 | BSD-3-Clause |  |
 | stackblur-canvas | 2.7.0 | MIT | opcional |
+| standardwebhooks | 1.3.0 | MIT |  |
 | statuses | 2.0.2 | MIT |  |
 | stream-events | 1.0.5 | MIT |  |
 | stream-shift | 1.0.3 | MIT |  |
@@ -794,10 +778,8 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | string_decoder | 1.1.1 | MIT |  |
 | string_decoder | 1.3.0 | MIT |  |
 | string-width | 4.2.3 | MIT |  |
-| string-width | 5.1.2 | MIT |  |
 | stringify-entities | 4.0.4 | MIT |  |
 | strip-ansi | 6.0.1 | MIT |  |
-| strip-ansi | 7.1.2 | MIT |  |
 | strnum | 2.5.1 | MIT |  |
 | stubs | 3.0.0 | MIT |  |
 | style-to-js | 1.1.21 | MIT |  |
@@ -827,6 +809,7 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | tr46 | 6.0.0 | MIT |  |
 | trim-lines | 3.0.1 | MIT |  |
 | trough | 2.2.0 | MIT |  |
+| ts-algebra | 2.0.0 | MIT |  |
 | ts-interface-checker | 0.1.13 | Apache-2.0 |  |
 | tslib | 2.8.1 | 0BSD |  |
 | type-is | 1.6.18 | MIT |  |
@@ -866,11 +849,8 @@ Estas licencias no son permisivas y **esperan una decisión**; no se dan por apr
 | whatwg-mimetype | 5.0.0 | MIT |  |
 | whatwg-url | 16.0.1 | MIT |  |
 | whatwg-url | 5.0.0 | MIT |  |
-| which | 2.0.2 | ISC |  |
 | which-module | 2.0.1 | ISC |  |
 | wrap-ansi | 6.2.0 | MIT |  |
-| wrap-ansi | 7.0.0 | MIT |  |
-| wrap-ansi | 8.1.0 | MIT |  |
 | wrappy | 1.0.2 | ISC |  |
 | xlsx | 0.20.3 | Apache-2.0 |  |
 | xml-name-validator | 5.0.0 | Apache-2.0 |  |
