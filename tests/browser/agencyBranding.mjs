@@ -16,7 +16,7 @@ let browser;
 try {
   await server.listen();
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium' });
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (process.env.CI ? undefined : '/usr/bin/chromium') });
   await mkdir(out, { recursive: true });
   for (const agency of agencies) for (const width of [390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });

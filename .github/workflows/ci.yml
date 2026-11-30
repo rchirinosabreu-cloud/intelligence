@@ -18,6 +18,11 @@ jobs:
         run: npx --no-install playwright-core install --with-deps --only-shell chromium
       - name: Verify login, mobile navigation and module restrictions
         run: node tests/browser/agencyWorkspace.mjs
+      - name: Verify agency identity, client directory and public proposals
+        run: |
+          node tests/browser/agencyBranding.mjs
+          node tests/browser/agencyClientOperator.mjs
+          node tests/browser/agencyQuotationBrand.mjs
 
   validate:
     # Keep the existing full database and build suite on the release branches.

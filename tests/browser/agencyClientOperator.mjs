@@ -10,7 +10,7 @@ let browser;
 try {
   await server.listen();
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium' });
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (process.env.CI ? undefined : '/usr/bin/chromium') });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(20_000);
   await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
