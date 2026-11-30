@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { hasBriaAccess, hasModuleAccess } from '@/lib/platformModules';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
+import { AgencyLogo, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
 import { useAgency } from '@/context/AgencyContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui/button';
@@ -62,7 +63,7 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
   });
 
   return (
-    <aside data-sidebar-collapsed={collapsed ? 'true' : undefined} className={cn(
+    <aside {...agencyBrandAttributes(agency)} data-sidebar-collapsed={collapsed ? 'true' : undefined} className={cn(
       "fixed left-0 top-0 z-[60] flex h-[100dvh] w-[min(86vw,20rem)] flex-col overflow-hidden transition-[transform,width] duration-300",
       isOpen ? "translate-x-0" : "-translate-x-full",
       // Desktop: the sidebar never slides away; collapsed it becomes a rail of icons.
@@ -74,12 +75,12 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
       {/* Header */}
       <div className={cn("flex shrink-0 items-center justify-between gap-1 px-4 py-3 sm:px-5 sm:py-4", collapsed && "lg:justify-center lg:px-0")}>
         <div className="flex min-w-0 items-center gap-2">
-          {agency.originalBrand
+          <AgencyLogo agency={agency} className="h-8 w-8 shrink-0 object-contain" fallback={agency.originalBrand
             ? <img src="/brainstudio-logo.png" alt={agency.name} className="w-8 h-8 object-contain" />
-            : <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-semibold">{agency.name.slice(0, 1)}</span>}
+            : <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-semibold">{agency.name.slice(0, 1)}</span>} />
           <span className={cn(
             "truncate text-xl font-bold tracking-tighter text-zinc-900 dark:text-zinc-100 drop-shadow-sm transition-colors",
-            collapsed && "lg:hidden"
+            collapsed && (agency.branding ? "lg:sr-only" : "lg:hidden")
           )}>
             {agency.name}
           </span>
@@ -121,13 +122,13 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
                 "w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 group relative overflow-hidden border",
                 collapsed && "lg:justify-center lg:gap-0 lg:px-0",
                 isActive
-                  ? "bg-primary/10 text-primary border-primary/20 shadow-sm dark:text-white dark:bg-white/10 dark:border-white/10 dark:shadow-sm backdrop-blur-md"
+                  ? "agency-brand-action bg-primary/10 text-primary border-primary/20 shadow-sm dark:text-white dark:bg-white/10 dark:border-white/10 dark:shadow-sm backdrop-blur-md"
                   : "text-zinc-500 hover:text-zinc-900 hover:bg-white/40 border-transparent dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-white/5 dark:hover:border-white/5"
               )}
             >
               {({ isActive }) => (
                 <>
-                  {isActive && (
+                  {isActive && !agency.branding?.accentColor && (
                     <motion.div
                       layoutId="activeTab"
                       className="absolute inset-0 bg-gradient-to-r from-primary/5 to-primary/10 dark:from-primary/10 dark:to-primary/5 rounded-xl opacity-100"

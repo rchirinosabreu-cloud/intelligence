@@ -1,12 +1,13 @@
 import React from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { AgencyLogo, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
 import { useAgency } from '@/context/AgencyContext';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { availableAgencyModules } from '@/lib/publicAgency';
 import { RouteErrorBoundary } from '@/components/errors/ApplicationErrorBoundary';
 
-const navClass = ({ isActive }) => `inline-flex min-h-11 items-center rounded-lg px-3 text-sm ${isActive ? 'bg-primary/10 font-semibold text-brand-cyan-deep dark:text-brand-cyan' : 'hover:bg-muted'}`;
+const navClass = ({ isActive }) => `inline-flex min-h-11 items-center rounded-lg px-3 text-sm ${isActive ? 'agency-brand-action bg-primary/10 font-semibold text-brand-cyan-deep dark:text-brand-cyan' : 'hover:bg-muted'}`;
 
 export function AgencyHome() {
   const agency = useAgency();
@@ -29,10 +30,13 @@ export function AgencyWorkspace({ children }) {
   const agency = useAgency();
   const { theme, toggleTheme } = useTheme();
   const { pathname } = useLocation();
-  return <div className="min-h-screen bg-background text-foreground">
+  return <div {...agencyBrandAttributes(agency)} className="min-h-screen bg-background text-foreground">
     <header className="border-b">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
-        <Link to="/" className="min-w-0 break-words py-2 text-lg font-semibold [overflow-wrap:anywhere]">{agency.name}</Link>
+        <Link to="/" className="flex min-w-0 max-w-full items-center gap-2 py-2 text-lg font-semibold">
+          <AgencyLogo agency={agency} className="h-8 w-auto max-w-20 shrink-0 object-contain" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{agency.name}</span>
+        </Link>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Link to="/perfil" className="inline-flex min-h-11 items-center">Mi perfil</Link>
           <button type="button" onClick={toggleTheme} className="min-h-11">{theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}</button>
