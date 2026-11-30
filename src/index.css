@@ -221,42 +221,17 @@
     z-index: -1;
     pointer-events: none;
     background-image:
-      radial-gradient(60rem 42rem at 8% 4%, rgb(var(--brand-cyan) / 0.34), transparent 60%),
-      radial-gradient(48rem 36rem at 98% 14%, rgb(var(--brand-magenta) / 0.22), transparent 60%),
-      radial-gradient(50rem 34rem at 62% 104%, rgb(var(--brand-yellow) / 0.26), transparent 60%),
-      radial-gradient(46rem 34rem at 14% 98%, rgb(var(--brand-green) / 0.28), transparent 60%),
-      radial-gradient(36rem 28rem at 52% 46%, rgb(var(--brand-coral) / 0.12), transparent 62%);
+      radial-gradient(64rem 44rem at 12% 8%, rgb(var(--brand-cyan) / 0.15), transparent 62%),
+      radial-gradient(52rem 38rem at 96% 18%, rgb(var(--brand-magenta) / 0.09), transparent 62%),
+      radial-gradient(56rem 36rem at 60% 100%, rgb(var(--brand-yellow) / 0.09), transparent 62%),
+      radial-gradient(48rem 34rem at 18% 96%, rgb(var(--brand-green) / 0.11), transparent 62%);
   }
   .dark .brain-ambient::before {
     background-image:
-      radial-gradient(60rem 42rem at 8% 4%, rgb(var(--brand-cyan) / 0.3), transparent 60%),
-      radial-gradient(48rem 36rem at 98% 14%, rgb(var(--brand-magenta) / 0.24), transparent 60%),
-      radial-gradient(50rem 34rem at 62% 104%, rgb(var(--brand-coral) / 0.16), transparent 60%),
-      radial-gradient(46rem 34rem at 14% 98%, rgb(var(--brand-green) / 0.22), transparent 60%);
-  }
-  /* Brand shapes behind the panels (30 Nov 2026): glass only reads when there is something with an edge to blur.
-     Fixed like the ambient and painted once, so scrolling does not repaint them. */
-  .brain-ambient::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image:
-      radial-gradient(circle at 30% 44%, rgb(var(--brand-cyan) / 0.55) 0 9rem, transparent 9.1rem),
-      radial-gradient(circle at 74% 38%, rgb(var(--brand-magenta) / 0.4) 0 7rem, transparent 7.1rem),
-      radial-gradient(circle at 56% 78%, rgb(var(--brand-yellow) / 0.55) 0 8rem, transparent 8.1rem),
-      radial-gradient(circle at 92% 82%, rgb(var(--brand-green) / 0.45) 0 6rem, transparent 6.1rem);
-    filter: blur(2px);
-  }
-  /* On a phone the greeting fills the top third: the shapes start below it so the date never sits on colour. */
-  @media (max-width: 767px) {
-    .brain-ambient::after {
-      background-image:
-        radial-gradient(circle at 12% 56%, rgb(var(--brand-cyan) / 0.5) 0 7rem, transparent 7.1rem),
-        radial-gradient(circle at 92% 50%, rgb(var(--brand-magenta) / 0.36) 0 6rem, transparent 6.1rem),
-        radial-gradient(circle at 60% 88%, rgb(var(--brand-yellow) / 0.5) 0 7rem, transparent 7.1rem);
-    }
+      radial-gradient(64rem 44rem at 12% 8%, rgb(var(--brand-cyan) / 0.13), transparent 62%),
+      radial-gradient(52rem 38rem at 96% 18%, rgb(var(--brand-magenta) / 0.11), transparent 62%),
+      radial-gradient(56rem 36rem at 60% 100%, rgb(var(--brand-coral) / 0.07), transparent 62%),
+      radial-gradient(48rem 34rem at 18% 96%, rgb(var(--brand-green) / 0.09), transparent 62%);
   }
   /* Avisos importantes: la cúpula (Rodny, 13 de noviembre de 2026; Elisa: «me gustaba más el difuminado de antes, este
      cuadro blanco pierde la esencia de Brain»). Sustituye a la tarjeta blanca con halo del 6 de noviembre. Un degradado
