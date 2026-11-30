@@ -294,14 +294,32 @@ const FIXED_AFTER = [BUDGET, SOURCE];
 export const selectedServices = answers => (Array.isArray(answers.services) ? answers.services.filter(value => SERVICE_BLOCKS[value]) : []);
 
 /** Ordered steps for the current answers: fixed steps plus one block per selected service. */
-export const visibleSteps = (answers = {}) => {
+export const visibleSteps = (answers = {}, policy = null) => {
   const services = selectedServices(answers);
   const unsureOnly = services.includes('NO_ESTOY_SEGURO');
   const dynamic = (unsureOnly ? ['NO_ESTOY_SEGURO'] : services).map(value => ({
     id: `servicio:${value}`, service: value, title: SERVICE_BLOCKS[value].title, eyebrow: 'Sobre este servicio', questions: SERVICE_BLOCKS[value].questions
   }));
   // "No estoy seguro" skips the service detail of everything else but still asks budget, stage and source.
-  return [...FIXED_BEFORE, ...dynamic, ...FIXED_AFTER];
+  const steps = [...FIXED_BEFORE, ...dynamic, ...FIXED_AFTER];
+  if (!policy) return steps;
+  return steps.map(step => ({
+    ...step,
+    title: step.id === 'origen' ? '¿Cómo conociste a la agencia?' : step.title,
+    questions: step.questions.map(question => {
+      switch (question.id) {
+        case 'dataAuthorization': return { ...question, label: policy.consentText, policyHref: policy.url, policyVersion: policy.version };
+        case 'contactName': case 'company': case 'phone': case 'location': return { ...question, placeholder: '' };
+        case 'need': return { ...question, label: '¿Qué proyecto, necesidad o idea quieres desarrollar?' };
+        case 'workedBefore': return { ...question, label: '¿Has trabajado anteriormente con esta agencia?' };
+        case 'ads.budget': return { ...question, help: 'Indica únicamente el presupuesto destinado a medios.' };
+        case 'merch.designs': return { ...question, options: question.options.map(option =>
+          option.value === 'DISENAR' ? { ...option, label: 'Necesito que la agencia los diseñe' } : option) };
+        case 'source': return { ...question, options: question.options.filter(option => option.value !== 'FRANCISCO') };
+        default: return question;
+      }
+    })
+  }));
 };
 
 export const visibleQuestions = (step, answers = {}) => step.questions.filter(question => !question.showIf || question.showIf(answers));
@@ -420,7 +438,7 @@ const nextBusinessDay = (from = new Date()) => {
 };
 
 /** The CRM lead the API creates from a submission, plus the request record kept with it. */
-export const buildLeadDraft = (answers = {}, { receivedAt = new Date() } = {}) => {
+export const buildLeadDraft = (answers = {}, { receivedAt = new Date(), policy = null } = {}) => {
   const services = selectedServices(answers);
   const serviceLabels = services.map(value => labelOf(SERVICE_CATEGORIES, value));
   const budget = answers['budget.has'] === 'SI' ? money(answers['budget.amount']) : null;
@@ -468,7 +486,8 @@ export const buildLeadDraft = (answers = {}, { receivedAt = new Date() } = {}) =
       workedBefore: answers.workedBefore === 'SI',
       // Prueba de la autorización (Ley 1581 de 2012, art. 9; Decreto 1377 de 2013, art. 8).
       dataAuthorization: answers.dataAuthorization === true
-        ? { granted: true, grantedAt: receivedAt.toISOString(), policyVersion: PRIVACY_POLICY_VERSION }
+        ? { granted: true, grantedAt: receivedAt.toISOString(), policyVersion: policy?.version ?? PRIVACY_POLICY_VERSION,
+          ...(policy && { controller: policy.controller, policyUrl: policy.url, consentText: policy.consentText }) }
         : { granted: false }
     }
   };
