@@ -335,7 +335,7 @@ const AppLayout = ({ children }) => {
       />
 
       {/* Header - z-50 */}
-      <header className={cn("h-16 fixed top-0 left-0 right-0 z-50 bg-white/50 dark:bg-zinc-950/50 backdrop-blur-md border-b border-zinc-200 dark:border-white/5 transition-all", isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64')}>
+      <header className={cn("h-16 fixed top-0 left-0 right-0 z-50 bg-white/35 dark:bg-zinc-950/35 backdrop-blur-md border-b border-zinc-200/60 dark:border-white/5 transition-all", isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64')}>
         <div className="h-full px-4 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Button
