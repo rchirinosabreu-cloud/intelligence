@@ -65,4 +65,26 @@ SELECT c.name, p.month, p.year, count(*) AS parrillas,
 FROM "ContentPlan" p JOIN "Client" c ON c.id = p."clientId"
 WHERE p."deletedAt" IS NULL GROUP BY c.name, p.month, p.year HAVING count(*) > 1 ORDER BY p.year, p.month;
 SQL
+say "== Diagnóstico de estructura real (sin datos) =="
+psql "$LOCAL" -At -F ' | ' <<'SQL'
+SELECT 'COL', c.relname || '.' || a.attname, format_type(a.atttypid, a.atttypmod), CASE WHEN a.attnotnull THEN 'NOT NULL' ELSE 'NULL' END,
+       coalesce(pg_get_expr(d.adbin, d.adrelid), '(sin default)')
+FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
+WHERE c.relnamespace = 'public'::regnamespace AND (c.relname, a.attname) IN (
+ ('ClientCriterionDiscovery','seenKeys'),('ContentItem','mediaUrl'),('ContentItem','assetsLinks'),('ContentItem','socialPageIds'),
+ ('ContentPlanReviewFinding','evidenceIds'),('CrmSetting','followUpReminderDays'),('OperationalEvent','googleRecurrence'),
+ ('RecognitionDebtState','taskIds'),('RecognitionPlanState','approvedIds'),('TeamMember','areas'),('ThirdParty','roles'),('User','modulePermissions'))
+ORDER BY 2;
+SELECT 'FK', c.relname, k.conname, pg_get_constraintdef(k.oid), CASE WHEN k.convalidated THEN 'validada' ELSE 'NO VALIDADA' END
+FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
+WHERE c.relnamespace = 'public'::regnamespace AND k.contype = 'f' AND c.relname IN (
+ 'Client','ImportantNotice','GeneralChatMessage','TeamChatChannel','TeamChatMember','TeamChatUpload','TeamChatAttachment','TeamChatReaction',
+ 'TeamChatEvent','TeamChatRequest','TeamChatPushDelivery','ClientContract','ClientMonthlyReport','ClientWorkAuthorization','ProductionDay',
+ 'ClientSuspension','ExternalPlanSnapshot','ClientMonthlyClose','ClientObservation','ContentItemDeliveryUpload','ClientSocialAccount',
+ 'ClientAdAccount','SocialPublication','TaskDeliverable','TaskCollaborator','TaskViewer','AnnouncementDelivery','AnnouncementEvent',
+ 'FinancialRecordAllocation','FinancialRecordDocument','ThirdParty','FinancialCollaborator','AccountsReceivable','ReceivableItem','CrmLead',
+ 'Quotation','CrmFollowUpAlert','CrmActivity','CrmWhatsAppContact','CrmWhatsAppMessage','CrmRequest')
+ORDER BY 2, 3;
+SELECT 'IDX', indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'AccountsReceivable' ORDER BY 2;
+SQL
 finish "$rc"
