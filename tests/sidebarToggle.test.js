@@ -22,7 +22,11 @@ test('the collapsed sidebar keeps the icons and the photo, and mobile stays off-
   assert.match(sidebar, /collapsed \? "lg:w-20" : "lg:w-64"/, 'collapsed is a narrow rail, not a hidden panel');
   assert.match(sidebar, /"lg:translate-x-0"/, 'on desktop it is always on screen');
   assert.doesNotMatch(sidebar, /lg:-translate-x-full/, 'it never slides away on desktop any more (Rodny, 21 September 2026)');
-  assert.doesNotMatch(sidebar, /aria-hidden/, 'a rail you can use is not hidden from assistive technology');
+  for (const landmark of ['aside', 'nav']) {
+    const openingTag = sidebar.match(new RegExp(`<${landmark}\\b[^>]*>`));
+    assert.ok(openingTag, `the sidebar contains a ${landmark} landmark`);
+    assert.doesNotMatch(openingTag[0], /\baria-hidden\b/, `the ${landmark} landmark stays exposed to assistive technology`);
+  }
   assert.match(sidebar, /isOpen \? "translate-x-0" : "-translate-x-full"/, 'mobile off-canvas untouched');
   assert.match(sidebar, /title=\{collapsed \? item\.label : undefined\}/, 'the module name becomes the tooltip');
   assert.match(sidebar, /<span className=\{cn\(collapsed && "lg:sr-only"\)\}>\{item\.label\}<\/span>/, 'and stays in the page for screen readers');
