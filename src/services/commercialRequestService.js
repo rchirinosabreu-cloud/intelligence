@@ -1,12 +1,13 @@
+import { commercialRequestConfig } from '../config/commercialRequestPrivacy.js';
 import { visibleSteps, validateStep, buildLeadDraft, selectedServices, SERVICE_CATEGORIES } from '../lib/commercialRequestForm.js';
 import { formatLeadCode } from '../lib/crmRules.js';
 import { normalizeCompanyKey } from './crmService.js';
 
 export class CommercialRequestError extends Error {
-  constructor(message, details = null) {
+  constructor(message, details = null, statusCode = 400) {
     super(message);
     this.name = 'CommercialRequestError';
-    this.statusCode = 400;
+    this.statusCode = statusCode;
     this.details = details;
   }
 }
@@ -34,18 +35,19 @@ export const sanitizeAnswers = (raw = {}) => {
 };
 
 /** Validates every visible step the way the browser does; the API never trusts the client. */
-export const validateAnswers = answers => {
+export const validateAnswers = (answers, policy = null) => {
   const errors = {};
-  for (const step of visibleSteps(answers)) Object.assign(errors, validateStep(step, answers));
+  for (const step of visibleSteps(answers, policy)) Object.assign(errors, validateStep(step, answers));
+  if (policy && answers.source === 'FRANCISCO') errors.source = 'Selecciona un origen de la lista.';
   if (selectedServices(answers).length === 0 && !(Array.isArray(answers.services) && answers.services.length)) errors.services = 'Elige al menos una opción.';
   return errors;
 };
 
 /** Finds the roster member the intake assigns to (exact or first-name match, active only). */
 export const resolveIntakeOwner = async (db, ownerName = DEFAULT_INTAKE_OWNER) => {
-  const members = await db.teamMember.findMany({ where: { isActive: true } });
   const wanted = fold(ownerName);
   if (!wanted) return null;
+  const members = await db.teamMember.findMany({ where: { isActive: true } });
   return members.find(member => fold(member.name) === wanted) || members.find(member => fold(member.name).split(' ').includes(wanted)) || null;
 };
 
@@ -58,16 +60,23 @@ const requestSummary = (answers, draft) => {
  * Creates the opportunity from a public submission: lead + request + first log entry, in one transaction.
  * Returns { reference, leadId, ownerId }. Notifications and emails are the caller's job (never inside the tx).
  */
-export const receiveCommercialRequest = async (db, payload = {}, { now = new Date(), ownerName = process.env.CRM_INTAKE_OWNER || DEFAULT_INTAKE_OWNER } = {}) => {
+export const receiveCommercialRequest = async (db, payload = {}, {
+  now = new Date(), env = process.env, config = commercialRequestConfig(env),
+  ownerName = env.CRM_INTAKE_OWNER || (config.policy ? '' : DEFAULT_INTAKE_OWNER)
+} = {}) => {
+  if (!config.available) throw new CommercialRequestError('La agencia aún no recibe solicitudes por este formulario.', null, 503);
   if (payload.website_confirm) {
     // Honeypot filled by a bot: pretend success without writing anything.
     return { reference: null, leadId: null, ownerId: null, ignored: true };
   }
+  if (config.policy && payload.policyVersion !== config.policy.version) {
+    throw new CommercialRequestError('El aviso de privacidad ha cambiado. Actualiza el formulario y revisa el consentimiento.', null, 409);
+  }
   const answers = sanitizeAnswers(payload.answers);
-  const errors = validateAnswers(answers);
+  const errors = validateAnswers(answers, config.policy);
   if (Object.keys(errors).length > 0) throw new CommercialRequestError('Faltan datos o hay campos con formato inválido.', errors);
 
-  const draft = buildLeadDraft(answers, { receivedAt: now });
+  const draft = buildLeadDraft(answers, { receivedAt: now, policy: config.policy });
   const owner = await resolveIntakeOwner(db, ownerName);
   const meta = {
     ...(payload.meta && typeof payload.meta === 'object' ? {
