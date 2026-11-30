@@ -12,7 +12,7 @@ export function readPublicAgency(value) {
   new Intl.DateTimeFormat('es', { timeZone });
   return {
     name: name.trim(), timeZone, modules,
-    originalBrand: name.trim() === LEGAL_ENTITY.shortName,
+    originalBrand: !LEGAL_ENTITY.agencyInstallation && name.trim() === LEGAL_ENTITY.shortName,
     partial: !hasFullAgencyCatalog(modules)
   };
 }
