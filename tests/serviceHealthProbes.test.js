@@ -249,7 +249,7 @@ test('el vigilante externo se lee de su última corrida en GitHub: al día, dete
   assert.equal(ok.status, 'OK');
   assert.match(ok.message, /hace 6 minutos/);
   const request = fresh.requests.find((item) => item.url?.includes('api.github.com'));
-  assert.match(request.url, /repos\/agencia\/plataforma\/actions\/workflows\/uptime\.yml\/runs\?per_page=1&status=completed/);
+  assert.match(request.url, /repos\/agencia\/plataforma\/actions\/workflows\/uptime\.yml\/runs\?per_page=1&status=completed&event=schedule/);
   assert.equal(request.options.headers.Authorization, undefined, 'un repositorio público se lee sin llave');
 
   const stale = await build({ env, fetchImpl: runs({ conclusion: 'success', updated_at: '2026-10-04T13:30:00.000Z' }) }).probes.watcher();
