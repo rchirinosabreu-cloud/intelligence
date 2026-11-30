@@ -26,3 +26,6 @@ La ruta pública de salud acredita que el proceso HTTP responde. La disponibilid
 Si quieres ver el estado del vigilante en **Salud operativa**, configura `UPTIME_WATCHER_REPO` con `organizacion/repositorio` donde se vigila esa instalación. Para un repositorio privado, suministra además `UPTIME_WATCHER_TOKEN` con lectura de Actions en ese único repositorio. El semáforo usa la última corrida programada completada. Una ejecución manual puede verificarse en Actions.
 
 El ensayo local acredita el ciclo de la aplicación y la lógica del aviso. El staging persistente, su DNS y certificado, y la recepción efectiva de las dos notificaciones requieren infraestructura y confirmación del responsable.
+
+
+En el ensayo manual del 15 de noviembre de 2026, GitHub abrió la incidencia #1350 tras tres respuestas 401 y la cerró automáticamente cuando el objetivo volvió a responder. La incidencia menciona al responsable del repositorio. Para probar la entrega al destinatario de una nueva agencia, registra por qué canal recibió el aviso y cuándo. [Incidencia y recuperación del ensayo](https://github.com/rchirinosabreu-cloud/intelligence/issues/1350)

@@ -42,6 +42,8 @@ Cada agencia usa la misma versión del producto, una instancia de aplicación, u
 
 5. Entra, cambia la contraseña, configura la verificación en dos pasos y comprueba el plan con la cuenta administradora. Configura los proveedores contratados con cuentas de la agencia y prueba su conexión. Para habilitar adjuntos o correo hacen falta el almacenamiento y el servicio SMTP de esa instalación. Consulta las variables `PLATFORM_STORAGE_*`, `AWS_*`, `BRIA_STORAGE_*` y `SMTP_*` del repositorio según el módulo utilizado. Programa una copia y un ensayo de restauración antes de recibir datos de clientes.
 
+Entrega a la persona administradora la [guía del primer día](PRIMER_DIA_AGENCIA.md). Incluye los recorridos del piloto y una hoja para anotar tiempos y ayuda. El operador puede ensayar una interrupción y la recuperación siguiendo la [guía de disponibilidad](STAGING_Y_DISPONIBILIDAD.md).
+
 ## Cambios y conservación de datos
 
 El instalador necesita un directorio nuevo y protege los archivos de secretos contra lectura de otros usuarios del host. Conserva `.env`, `agency.env`, `release.env`, `db.env` y el directorio `branding/` en un respaldo privado. El nombre de proyecto Compose en `.env` identifica el volumen de esa instalación. Restaurar tokens y MFA de un respaldo requiere conservar también `ENCRYPTION_KEY`. Los equipos que administren varias agencias deben usar un directorio, un puerto y claves de proveedor propios para cada una.

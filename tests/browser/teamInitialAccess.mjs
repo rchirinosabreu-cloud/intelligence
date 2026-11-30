@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import { createWelcomePreview } from '../../scripts/preview-welcome.js';
 let preview, browser;
-test.before(async () => { preview = await createWelcomePreview({ port: 0 }); browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true }); await mkdir('output/welcome', { recursive: true }); });
+test.before(async () => { preview = await createWelcomePreview({ port: 0 }); browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined), headless: true }); await mkdir('output/welcome', { recursive: true }); });
 test.after(async () => { await browser?.close(); await preview?.close(); });
 async function create(page) {
   await page.getByRole('button', { name: 'Añadir miembro', exact: true }).click();
