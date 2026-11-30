@@ -16,11 +16,14 @@ const asset = (relative) => new URL(historicalAssets.get(relative) ?? relative, 
 const read = (relative) => readFile(asset(relative), 'utf8');
 
 // Hash each input independently. Normalizing CRLF allows the same release on Windows and Linux.
-async function checksum(files) {
+async function checksum(files, archivedDigests = {}) {
   const hash = createHash('sha256');
   for (const file of files) {
     hash.update(file).update('\0');
-    hash.update(createHash('sha256').update((await read(file)).replace(/\r\n/g, '\n')).digest());
+    const digest = archivedDigests[file]
+      ? Buffer.from(archivedDigests[file], 'hex')
+      : createHash('sha256').update((await read(file)).replace(/\r\n/g, '\n')).digest();
+    hash.update(digest);
   }
   return hash.digest('hex');
 }
@@ -48,7 +51,15 @@ async function runLegacy(file, { url, signal }) {
 }
 
 async function releases() {
-  const steps = [{ id: '0001-baseline', files: baselineFiles, apply: prepareBaseline }];
+  // Version 45a77504 used the same SQL and stricter catalog comparisons for these two
+  // checkpoints. Keep hashing the SQL on disk, even when checking its older receipts.
+  const baseline = {
+    files: baselineFiles,
+    previousChecksums: [await checksum(baselineFiles, {
+      'scripts/db-release-baseline.mjs': '83a64f98a9ce801bb2c7602a3676df88a34ce7f325c286d1a2413fd6e5d9f183'
+    })]
+  };
+  const steps = [{ id: '0001-baseline', ...baseline, apply: prepareBaseline }];
   const scripts = JSON.parse(await read('scripts/db-releases/0001-legacy.json'));
   for (const [index, script] of scripts.entries()) {
     const number = String(index + 1).padStart(3, '0');
@@ -67,7 +78,7 @@ async function releases() {
     if (script === 'ensure-audit-immutability.js') files.push('src/lib/auditImmutabilityV1.js');
     steps.push({ id, files, apply: (context) => runLegacy(file, context) });
   }
-  steps.push({ id: '0003-verify-baseline', files: baselineFiles, apply: verifyBaseline });
+  steps.push({ id: '0003-verify-baseline', ...baseline, apply: verifyBaseline });
 
   // Append a new transactional SQL file for each future release. Published steps are immutable.
   for (const name of (await readdir(asset('prisma/releases/'))).sort()) {
@@ -84,7 +95,9 @@ async function releases() {
 
 function validateHistory(steps, applied) {
   for (const [index, receipt] of applied.entries()) {
-    if (receipt.id !== steps[index]?.id || receipt.checksum !== steps[index].checksum) {
+    const step = steps[index];
+    if (!step || receipt.id !== step.id ||
+        (receipt.checksum !== step.checksum && !step.previousChecksums?.includes(receipt.checksum))) {
       throw new Error(`Historial de releases incompatible en ${receipt.id}. Comprueba la versión desplegada y el contenido de la migración.`);
     }
   }
@@ -163,7 +176,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     if (args[0] === '--receipts') {
       const steps = await releases();
-      console.log(JSON.stringify(steps.map(({ id, checksum }) => ({ id, checksum }))));
+      console.log(JSON.stringify(steps.map(({ id, checksum, previousChecksums }) => ({ id, checksum, previousChecksums }))));
     } else {
       await release({ url: process.env.DATABASE_URL, check: args[0] === '--check' });
     }

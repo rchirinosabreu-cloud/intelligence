@@ -1,5 +1,5 @@
 // La base de CI ya contiene el modelo vigente, creado por Prisma db push. Se consulta su catálogo.
-// El ensayo de despliegue crea y retira dos bases propias.
+// Cada escenario crea y retira sus propias bases.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -14,10 +14,12 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 
 function controlUrl() {
   const url = new URL(process.env.TEST_DATABASE_URL);
-  if (!['postgresql:', 'postgres:'].includes(url.protocol)
-      || url.hostname !== '127.0.0.1' || url.port !== '55448'
-      || url.username !== 'recognition_test' || !/^\/(recognition_test|intelligence_model_test_[a-f0-9]+)$/.test(url.pathname)) {
-    throw new Error('Se requiere la base local de referencia del CI (127.0.0.1:55448, usuario recognition_test).');
+  const pg15 = url.port === '55448' && url.username === 'recognition_test'
+    && /^\/(recognition_test|intelligence_model_test_[a-f0-9]+)$/.test(url.pathname);
+  const pg17 = url.port === '55449' && url.username === 'governance_test' && url.pathname === '/intelligence_model_test_17';
+  if (!['postgresql:', 'postgres:'].includes(url.protocol) || url.hostname !== '127.0.0.1'
+      || url.search || url.hash || !(pg15 || pg17)) {
+    throw new Error('Se requiere una base local de referencia del CI (PostgreSQL 15 o 17).');
   }
   return url;
 }
@@ -153,6 +155,22 @@ test('instala, adopta una agencia con datos y reanuda una entrega interrumpida',
       await release(url, '--check');
       const installed = await schema(db);
       verifyCurrentModel(reference, installed);
+      // A prior installation signed the original catalog verifier. Rechecking it keeps
+      // both receipts and dates intact, and never accepts that hash for a different step.
+      const v1 = 'cac93b3a852306f0ed596101617d0ea8bb182b5a1e6c4b391d9b59f00aafc2ff';
+      const checkpoints = ['0001-baseline', '0003-verify-baseline'];
+      const current = await receipts(db);
+      assert.equal(current.filter(r => checkpoints.includes(r.id) && r.checksum !== v1).length, 2);
+      await db.query('UPDATE public."_IntelligenceRelease" SET checksum=$1 WHERE id=ANY($2)', [v1, checkpoints]);
+      const prior = await receipts(db);
+      await release(url, '--check');
+      assert.match((await release(url)).stdout, /0 aplicados/);
+      assert.deepEqual(await receipts(db), prior);
+      for (const [id, invalid] of [['0001-baseline', '0'.repeat(64)], [current[1].id, v1]]) {
+        await db.query('UPDATE public."_IntelligenceRelease" SET checksum=$1 WHERE id=$2', [invalid, id]);
+        await assert.rejects(release(url, '--check'), error => error.stderr.includes('Historial de releases incompatible en ' + id));
+        await db.query('UPDATE public."_IntelligenceRelease" SET checksum=$1 WHERE id=$2', [prior.find(r => r.id === id).checksum, id]);
+      }
       assert.ok(installed.some(row => row.ns === 'vault' && row.parent === 'credentials'));
       assert.ok(installed.some(row => row.ns === 'bria_memory' && row.parent === 'decision_events'));
       assert.ok(installed.some(row => row.parent === 'AiGovernanceEvent' && row.kind === 'trigger'));
@@ -190,6 +208,165 @@ test('instala, adopta una agencia con datos y reanuda una entrega interrumpida',
       assert.equal(delivered.deliveredByName, 'Persona piloto');
       assert.equal((await db.query('SELECT reason FROM "AiGovernanceEvent" WHERE id=$1', ['history'])).rows[0].reason, 'historial ficticio');
       await assert.rejects(db.query('UPDATE "AiGovernanceEvent" SET reason=$1 WHERE id=$2', ['edición','history']), /no se puede modificar/);
+    });
+  } finally {
+    await admin.end();
+  }
+});
+
+const historicalColumns = [
+  ['AgencyContext', 'vector(768)', ['vectorEmbeddings']],
+  ['AiGovernanceAuthorization', 'timestamptz', ['createdAt', 'updatedAt']],
+  ['AiGovernanceClientPolicy', 'timestamptz', ['updatedAt']],
+  ['AiGovernanceEvent', 'timestamptz', ['createdAt']],
+  ['AiGovernanceIncident', 'timestamptz', ['notificationDueAt', 'createdAt', 'updatedAt']],
+  ['AiGovernanceRisk', 'timestamptz', ['createdAt', 'updatedAt']],
+  ['AiGovernanceSystem', 'timestamptz', ['createdAt', 'updatedAt']],
+  ['DriveFolderUnlock', 'timestamptz', ['expiresAt']],
+  ['BriaObserverDetectorState', 'timestamptz', ['activatedAt', 'baselineArchivedAt', 'lastScannedAt', 'createdAt', 'updatedAt']],
+  ['BriaObserverSignal', 'timestamptz', ['archivedAt']],
+  ['ServiceCatalog', 'numeric', ['precio_comercial_sugerido']],
+  ['SocialPublication', 'timestamptz(3)', ['scheduledAt', 'nextAttemptAt', 'leaseAt', 'publishRequestedAt']],
+  ['TaskAttachment', 'timestamptz', ['purgedAt']]
+];
+
+const historicalGenerators = [
+  ['CrmLead', 'consecutive', 'BY DEFAULT', 73],
+  ['TeamChatEvent', 'seq', 'ALWAYS', 4000000001]
+];
+
+async function createHistoricalColumns(db) {
+  // These tables are empty here. The release under test only sees the resulting populated installation.
+  await db.query("SET TIME ZONE 'UTC'");
+  for (const [table, type, columns] of historicalColumns) {
+    for (const column of columns) {
+      await db.query(`ALTER TABLE "${table}" ALTER COLUMN "${column}" TYPE ${type}`);
+    }
+  }
+  for (const [table, column, mode, start] of historicalGenerators) {
+    await db.query(`
+      ALTER TABLE "${table}" ALTER COLUMN "${column}" DROP DEFAULT;
+      DROP SEQUENCE "${table}_${column}_seq";
+      ALTER TABLE "${table}" ALTER COLUMN "${column}" ADD GENERATED ${mode} AS IDENTITY (START WITH ${start})
+    `);
+  }
+}
+
+async function historicalDefinitions(db) {
+  const names = historicalColumns.flatMap(([table, , columns]) => columns.map(column => table + '.' + column));
+  names.push(...historicalGenerators.map(([table, column]) => table + '.' + column));
+  const definitions = (await schema(db)).filter(row => row.ns === 'public' && row.kind === 'column'
+    && names.includes(row.parent + '.' + row.name));
+  assert.equal(definitions.length, 27);
+  return definitions;
+}
+
+async function seedHistoricalValues(db) {
+  await db.query(`
+    INSERT INTO "AgencyContext"(id, content, "vectorEmbeddings") VALUES ('example','texto',
+      ARRAY(SELECT dimension::real / 768 FROM generate_series(1,768) dimension)::vector);
+    INSERT INTO "ServiceCatalog"(id,category,name,description,valor_neto,valor_neto_actual,precio_comercial_sugerido)
+      VALUES ('service','BRANDING','Diseño','muestra',10,10,1234.123456789012345678901234567890123456789);
+    INSERT INTO "TeamChatChannel"(id,name) VALUES ('pilot','Piloto');
+    INSERT INTO "TeamChatEvent"("channelId",type) VALUES ('pilot','antes');
+    INSERT INTO "CrmLead"(id) VALUES ('antes');
+    INSERT INTO "Task"(id,title,"clientId","updatedAt") VALUES ('task','Tarea','client',now());
+    INSERT INTO "TaskAttachment"(id,"taskId",url,"updatedAt","purgedAt")
+      VALUES ('file','task','example.test',now(),'2026-06-01 23:59:59.123456-05:00');
+    INSERT INTO "BriaObserverDetectorState"("detectorKey","activatedAt","updatedAt")
+      VALUES ('pilot','2026-06-01 23:59:59.654321+05:30',now());
+    INSERT INTO "AiGovernanceEvent"(id,"entityType","entityId",action,reason,after,"createdAt")
+      VALUES ('audit','demo','example','ADD','muestra','{}','2026-06-01 23:59:59.000001-03:30');
+    INSERT INTO "ContentPlan"(id,"clientId",month,year,"updatedAt") VALUES ('plan','client',6,2026,now());
+    INSERT INTO "ContentItem"(id,"planId",objective,format,"copyText","captionText","publishDate","updatedAt")
+      VALUES ('item','plan','','','','',now(),now());
+    INSERT INTO "ClientSocialAccount"(id,"clientId",platform,"externalId","displayName","encryptedToken","updatedAt")
+      VALUES ('account','client','instagram','example','Ejemplo','fixture',now());
+    INSERT INTO "SocialPublication"(id,"contentItemId","socialAccountId",platform,"scheduledAt","updatedAt")
+      VALUES ('post','item','account','instagram','2026-06-01 23:59:59.789-05:00',now())
+  `);
+}
+
+async function historicalValues(db) {
+  // Read fractional seconds in SQL because a JavaScript Date would discard microseconds.
+  const { rows: [values] } = await db.query(`
+    SELECT (SELECT vector_dims("vectorEmbeddings") FROM "AgencyContext" WHERE id='example') AS dimensions,
+      (SELECT md5("vectorEmbeddings"::text) FROM "AgencyContext" WHERE id='example') AS embedding,
+      (SELECT precio_comercial_sugerido::text FROM "ServiceCatalog" WHERE id='service') AS price,
+      (SELECT ("purgedAt" AT TIME ZONE 'UTC')::text FROM "TaskAttachment" WHERE id='file') AS purged,
+      (SELECT ("activatedAt" AT TIME ZONE 'UTC')::text FROM "BriaObserverDetectorState" WHERE "detectorKey"='pilot') AS activated,
+      (SELECT ("createdAt" AT TIME ZONE 'UTC')::text FROM "AiGovernanceEvent" WHERE id='audit') AS audited,
+      (SELECT ("scheduledAt" AT TIME ZONE 'UTC')::text FROM "SocialPublication" WHERE id='post') AS scheduled,
+      (SELECT consecutive FROM "CrmLead" WHERE id='antes') AS lead,
+      (SELECT seq FROM "TeamChatEvent" WHERE "channelId"='pilot' AND type='antes') AS event
+  `);
+  return values;
+}
+
+test('adopta las 27 variantes históricas conservando los tipos, los instantes y los datos', async () => {
+  const control = controlUrl();
+  const admin = new pg.Client({ connectionString: control.href });
+  await admin.connect();
+  try {
+    await withDatabase(admin, control, async (db, url) => {
+      await db.query(await readFile(new URL('../prisma/releases/0001-public-baseline.sql', import.meta.url), 'utf8'));
+      await db.query(`
+        INSERT INTO "Client"(id,name,slug) VALUES ('client','Cliente piloto','piloto');
+        ALTER TABLE "AgencyContext" ALTER COLUMN "vectorEmbeddings" TYPE vector(512);
+        ALTER TABLE "CrmLead" ALTER COLUMN consecutive DROP DEFAULT;
+        ALTER TABLE "CrmLead" ALTER COLUMN consecutive ADD GENERATED ALWAYS AS IDENTITY;
+        ALTER TABLE "SocialPublication" ALTER COLUMN "scheduledAt" TYPE timestamp(3) without time zone;
+        ALTER TABLE "ServiceCatalog" ALTER COLUMN precio_comercial_sugerido TYPE numeric(8,2)
+      `);
+      const rejected = await historicalDefinitions(db);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await assert.rejects(release(url), error => {
+          const output = error.stderr + error.stdout;
+          for (const column of ['AgencyContext.vectorEmbeddings', 'CrmLead.consecutive',
+            'SocialPublication.scheduledAt', 'ServiceCatalog.precio_comercial_sugerido']) {
+            assert.ok(output.includes(column), `La adopción debe rechazar ${column}: ${output}`);
+          }
+          return true;
+        });
+        assert.deepEqual(await historicalDefinitions(db), rejected);
+        assert.equal((await db.query(`SELECT to_regclass('public."_IntelligenceRelease"') AS ledger`)).rows[0].ledger, null);
+        assert.equal((await db.query('SELECT name FROM "Client" WHERE id=$1', ['client'])).rows[0].name, 'Cliente piloto');
+      }
+      await db.query('ALTER TABLE "CrmLead" ALTER COLUMN consecutive DROP IDENTITY');
+      await createHistoricalColumns(db);
+      await seedHistoricalValues(db);
+      const previous = await historicalValues(db);
+      assert.ok(previous.embedding);
+      assert.deepEqual(previous, {
+        dimensions: 768, embedding: previous.embedding, price: '1234.123456789012345678901234567890123456789',
+        purged: '2026-06-02 04:59:59.123456', activated: '2026-06-01 18:29:59.654321',
+        audited: '2026-06-02 03:29:59.000001', scheduled: '2026-06-02 04:59:59.789',
+        lead: 73, event: '4000000001'
+      });
+      const columns = await historicalDefinitions(db);
+      // A historical date type is allowed; its mandatory default is independently checked
+      // at the final checkpoint, after the actual legacy scripts have run.
+      await db.query('ALTER TABLE "AiGovernanceAuthorization" ALTER COLUMN "createdAt" DROP DEFAULT');
+      await assert.rejects(release(url), error =>
+        error.stderr.includes('valor predeterminado incompatible en AiGovernanceAuthorization.createdAt'));
+      const partial = await receipts(db);
+      assert.ok(partial.some(row => row.id === '0001-baseline'));
+      assert.ok(!partial.some(row => row.id === '0003-verify-baseline'));
+      assert.deepEqual(await historicalValues(db), previous);
+      await db.query('ALTER TABLE "AiGovernanceAuthorization" ALTER COLUMN "createdAt" SET DEFAULT CURRENT_TIMESTAMP');
+      await release(url);
+      await release(url, '--check');
+      const complete = await receipts(db);
+      assert.deepEqual(complete.slice(0, partial.length), partial);
+      assert.ok(complete.some(row => row.id === '0003-verify-baseline'));
+      await release(url);
+      assert.deepEqual(await receipts(db), complete);
+      assert.deepEqual(await historicalDefinitions(db), columns);
+      assert.deepEqual(await historicalValues(db), previous);
+      const lead = await db.query('INSERT INTO "CrmLead"(id) VALUES ($1) RETURNING consecutive', ['después']);
+      const event = await db.query('INSERT INTO "TeamChatEvent"("channelId",type) VALUES ($1,$2) RETURNING seq', ['pilot','después']);
+      assert.equal(lead.rows[0].consecutive, 74);
+      assert.equal(event.rows[0].seq, '4000000002');
     });
   } finally {
     await admin.end();
