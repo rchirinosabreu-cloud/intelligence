@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 
 import {
@@ -459,11 +460,10 @@ test('calendar meetings always carry the Fireflies guest into Google', async () 
   assert.match(service, /captureWithFireflies: shouldInviteFireflies\(validated\.type\)/);
 });
 
-test('production startup restores calendar invitation schema idempotently', async () => {
-  const packageJson = await readFile(new URL('../package.json', import.meta.url), 'utf8');
+test('the database release applies the calendar invitation schema idempotently', async () => {
   const bootstrap = await readFile(new URL('../scripts/ensure-calendar-invitations-schema.js', import.meta.url), 'utf8');
 
-  assert.match(packageJson, /ensure-calendar-invitations-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-calendar-invitations-schema.js'));
   assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS "captureWithFireflies"/);
   assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS "attendeeEmails"/);
   assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS "googleConnectionId"/);

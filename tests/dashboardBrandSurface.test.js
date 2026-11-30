@@ -19,7 +19,7 @@ test('the glass surface and the brand ambient are shared utilities that work in 
 });
 
 test('the rules record the palette, the gradients and the glass surface as approved styles', async () => {
-  const agents = await read('AGENTS.md');
+  const agents = await read('docs/reglas/diseno.md');
 
   assert.match(agents, /Paleta oficial de Brainstudio/);
   assert.match(agents, /#009BBF[\s\S]*#31AA8A[\s\S]*#A8118C[\s\S]*#FF6A68[\s\S]*#FCD200/, 'the five brand colors');

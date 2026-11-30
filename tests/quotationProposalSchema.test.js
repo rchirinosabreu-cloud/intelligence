@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile, access } from 'node:fs/promises';
 
 const script = new URL('../scripts/ensure-quotation-proposals-schema.js', import.meta.url);
 
-test('production startup prepares the optional proposal column before serving requests', async () => {
-  const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.ok(scripts.start.includes('node scripts/ensure-quotation-proposals-schema.js &&'));
-  assert.ok(scripts.start.indexOf('ensure-quotation-proposals-schema.js') < scripts.start.indexOf('node server.js'));
+test('the database release prepares the optional proposal column before serving requests', async () => {
+  assert.ok(releaseSteps.includes('ensure-quotation-proposals-schema.js'));
 });
 
 test('proposal schema bootstrap is additive, transactional and fails closed', async () => {

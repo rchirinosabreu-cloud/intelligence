@@ -10,7 +10,7 @@
 // `DEMO_MODE` del servicio Intelligence de ese mismo entorno).
 //
 // `--reiniciar` borra los tres esquemas (public, bria_memory, vault), vuelve a crear el esquema con
-// `prisma db push` y los `ensure-*` de `npm start`, y siembra desde cero: la base de demo es desechable y
+// la misma migración versionada que usa el despliegue, y siembra desde cero: la base de demo es desechable y
 // así vuelve al estado limpio antes de cada presentación. Sin `--reiniciar`, la semilla se niega si la
 // base ya tiene datos, para no duplicar.
 import { execFileSync, execSync } from 'node:child_process';
@@ -95,17 +95,11 @@ if (reset) {
     }
     try {
         console.log('[Demo] Borrando los esquemas public, bria_memory y vault…');
-        // Borrar `public` se lleva también la extensión pgvector, que el esquema de Prisma necesita antes del push.
+        // Borrar `public` se lleva también la extensión pgvector, que el esquema de Prisma necesita antes de crear las tablas.
         await client.query('DROP SCHEMA IF EXISTS bria_memory CASCADE; DROP SCHEMA IF EXISTS vault CASCADE; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; CREATE EXTENSION IF NOT EXISTS vector;');
     } finally { await client.end(); }
-    const env = { ...process.env };
-    console.log('[Demo] Creando el esquema con prisma db push…');
-    execSync('npx prisma db push --skip-generate --accept-data-loss', { env, stdio: 'inherit' });
-    // La misma cadena de `npm start`, sin el servidor ni el `prisma generate`.
-    const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-    const ensureScripts = [pkg.scripts.prestart, pkg.scripts.start].join(' && ').split('&&').map((s) => s.trim()).filter((s) => s.startsWith('node scripts/ensure-')).map((s) => s.replace(/^node /, ''));
-    console.log(`[Demo] Aplicando ${ensureScripts.length} scripts ensure-*…`);
-    for (const script of ensureScripts) execFileSync(process.execPath, [script], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+    console.log('[Demo] Aplicando las migraciones de la plataforma…');
+    execFileSync(process.execPath, ['scripts/db-release.mjs'], { env: process.env, stdio: 'inherit' });
 }
 
 // --- Siembra. El cliente de Prisma se crea después de fijar la base, nunca desde el singleton de la app. ---

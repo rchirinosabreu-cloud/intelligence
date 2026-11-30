@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import {
   LINE_LIMIT, stripComments, scanSource, compareToBaseline, shrinkBaseline, manualCriterionState, evaluateAreas, collectFacts
@@ -152,4 +153,36 @@ test('la línea base guardada coincide con el código: nada empeoró sin anotars
   const current = collectFacts(ROOT);
   const { failures } = compareToBaseline(current, stored);
   assert.deepEqual(failures, []);
+});
+
+test('las migraciones de despliegue cuentan cuando la versión se aplica en CI y se verifica al iniciar', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'health-release-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (file, content) => {
+    const target = path.join(root, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content);
+  };
+  write('src/entry.js', '');
+  write('scripts/db-release.mjs', '');
+  write('prisma/releases/0001-public-baseline.sql', 'CREATE TABLE example(id int);');
+  write('scripts/db-releases/0001-legacy.json', JSON.stringify(['ensure-audit-immutability.js']));
+  write('scripts/ensure-audit-immutability.js', '');
+  write('tests/databaseRelease.integration.mjs', "const script = 'db:release';");
+  const pkg = { scripts: {
+    'db:release': 'node scripts/db-release.mjs',
+    prestart: 'node scripts/db-release.mjs --check',
+    start: 'node server.js'
+  } };
+  write('package.json', JSON.stringify(pkg));
+  write('.github/workflows/ci.yml', '        run: node --test tests/databaseRelease.integration.mjs\n');
+  const ready = collectFacts(root);
+  assert.equal(ready.versionedRelease, true);
+  assert.equal(ready.present.auditImmutable, true);
+  write('.github/workflows/ci.yml', '');
+  assert.equal(collectFacts(root).versionedRelease, false);
+  write('.github/workflows/ci.yml', '        run: node --test tests/databaseRelease.integration.mjs\n');
+  delete pkg.scripts.prestart;
+  write('package.json', JSON.stringify(pkg));
+  assert.equal(collectFacts(root).versionedRelease, false);
 });

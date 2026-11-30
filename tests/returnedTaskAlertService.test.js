@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 
 const service = await import('../src/services/returnedTaskAlertService.js').catch(() => ({}));
@@ -8,9 +9,8 @@ test('returned reminder polling has a matching creator, status and return-time i
   const schema = await readFile(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
   assert.match(schema, /@@index\(\[creatorId, status, returnedAt\]\)/);
 
-  const startup = await readFile(new URL('../package.json', import.meta.url), 'utf8');
   const bootstrap = await readFile(new URL('../scripts/ensure-returned-task-alert-index.js', import.meta.url), 'utf8').catch(() => '');
-  assert.match(startup, /ensure-returned-task-alert-index\.js/);
+  assert.ok(releaseSteps.includes('ensure-returned-task-alert-index.js'));
   assert.match(bootstrap, /CREATE INDEX IF NOT EXISTS "Task_creatorId_status_returnedAt_idx"/);
 });
 

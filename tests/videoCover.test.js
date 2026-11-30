@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync } from 'node:fs';
 import {
   COVER_MAX_BYTES, COVER_RATIO, coverFileProblem, coverImagePlan, hasCover, kindAcceptsCover, publicCover,
@@ -109,12 +110,12 @@ test('una pieza que viene dentro de una parrilla también trae su portada, y nun
   );
 });
 
-test('las columnas son aditivas y las crea el arranque', () => {
+test('la migración añade las columnas', () => {
   const schema = readFileSync('prisma/schema.prisma', 'utf8');
   for (const column of ['coverKey', 'coverName', 'coverMimeType', 'coverSize']) assert.match(schema, new RegExp(`\\b${column}\\b`));
   const ensure = readFileSync('scripts/ensure-content-cover-schema.js', 'utf8');
   assert.match(ensure, /ADD COLUMN IF NOT EXISTS "coverKey"/);
-  assert.match(JSON.parse(readFileSync('package.json', 'utf8')).scripts.start, /ensure-content-cover-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-content-cover-schema.js'));
 });
 
 test('Facebook pone la portada después de publicar, y que falle no deshace el video', async () => {

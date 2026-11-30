@@ -28,7 +28,7 @@ El mismo candado protege el servidor: con `DEMO_MODE=true` sobre una base que no
 |---|---|
 | `node scripts/seed-demo.js` | Simula: dice a qué base iría y cuánto escribiría. No toca nada. |
 | `npm run demo:seed` | Siembra sobre una base vacía. Si ya tiene datos, se niega (para no duplicar). |
-| `npm run demo:reset` | **Borra los esquemas `public`, `bria_memory` y `vault`**, vuelve a crear el esquema con `prisma db push` y los `ensure-*` de `npm start`, y siembra desde cero. Es lo que se corre antes de cada presentación. |
+| `npm run demo:reset` | **Borra los esquemas `public`, `bria_memory` y `vault`**, vuelve a crear el esquema con `npm run db:release`, y siembra desde cero. Es lo que se corre antes de cada presentación. |
 
 Los tres leen `DEMO_MODE` y `DATABASE_URL` del entorno. En PowerShell:
 
@@ -42,7 +42,7 @@ Con `--railway` (o `--railway=<entorno>`, por defecto `demo`) el script le pide 
 node scripts/seed-demo.js --railway --service=Intelligence-demo --postgres=Postgres-LNoV --reiniciar --confirmar SEMBRAR
 ```
 
-Tarda unos tres minutos por el proxy (`prisma db push` solo, minuto y medio).
+El tiempo de regeneración depende del proxy y del volumen de datos sembrados.
 
 Las cuentas comparten una contraseña: la de `DEMO_AGENCY.defaultPassword` en `scripts/demo/agenciaFicticia.js`, o la variable `DEMO_PASSWORD` si existe. **En Railway hay que ponerla**: el enlace de la demo es público y Bria gasta créditos de OpenAI.
 
@@ -78,7 +78,7 @@ Variables de `Intelligence-demo`:
 
 `MFA_REQUIRED_ROLES` no existe en demo (vacío = nadie obligado). Y **nada** de Fireflies, Meta, WhatsApp, Google, IMAP, push ni SMTP. Si el dominio de la demo cambia (uno propio, por ejemplo `demo.brainstudioagencia.com`, que la regex del servidor ya admite), `CORS_ORIGINS` cambia con él; `labs.brainstudioagencia.com` sigue siendo solo producción.
 
-**Desplegar:** GitHub está desconectado en Railway, así que el código sube con `railway up -s Intelligence-demo -e demo --detach` (sube el árbol de trabajo tal como está, **no** lo confirmado en git). La cadena de `npm start` crea el esquema lateral al arrancar, pero el esquema de Prisma no: la primera vez, y en cada reinicio, se corre la semilla con `--railway` desde una máquina con la CLI enlazada al proyecto. El servicio se puede apagar entre demos y volver a encender. **La demo no se actualiza sola**: cada vez que se quiera enseñar lo último de `main` hay que volver a subir el código y, si cambió el esquema o pasaron semanas (los datos son relativos al día de la siembra), volver a sembrar.
+**Desplegar:** GitHub está desconectado en Railway, así que el código sube con `railway up -s Intelligence-demo -e demo --detach` (sube el árbol de trabajo tal como está, **no** lo confirmado en git). Configura `npm run db:release` como paso previo de despliegue de la demo. Crea o actualiza el esquema público y las tablas laterales; el arranque comprueba la versión. Para cargar los datos ficticios se corre la semilla con `--railway` desde una máquina con la CLI enlazada al proyecto. El servicio se puede apagar entre demos y volver a encender. **La demo no se actualiza sola**: cada vez que se quiera enseñar lo último de `main` hay que volver a subir el código y, si cambió el esquema o pasaron semanas (los datos son relativos al día de la siembra), volver a sembrar.
 
 **Subir desde una carpeta limpia (12 de noviembre de 2026):** cuando el checkout de trabajo tiene cambios de otra rama, se clona `main` aparte y se sube desde ahí. Dos trampas del CLI que costaron una hora ese día: **(1)** `railway up` busca el enlace al proyecto subiendo por las carpetas padre, y `C:\Users\<usuario>` quedó enlazado alguna vez, así que desde una carpeta sin enlace propio el CLI intentaba empaquetar **la carpeta de usuario entera** (1 GB de memoria, minutos de CPU y ningún despliegue); la salida es enlazar la carpeta del clon de forma explícita antes de subir: `railway link -p <id del proyecto> -e demo -s Intelligence-demo`, con `CI=true` para que no pregunte. Pasarle la ruta como argumento (`railway up <carpeta>`) no sirve: responde `prefix not found`. **(2)** En un `git worktree` (donde `.git` es un archivo) el CLI no respeta `.gitignore` e indexa `node_modules`; un clon normal sí lo respeta. Un despliegue en construcción se cancela con `railway api 'mutation { deploymentCancel(id: "<id>") }'` sin tocar el que está en el aire.
 

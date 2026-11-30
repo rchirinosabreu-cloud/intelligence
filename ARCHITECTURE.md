@@ -67,6 +67,8 @@ Vite tiene proxy para `/api` hacia `http://localhost:8080`, definido en `vite.co
 El backend debe correr en `8080` para que el proxy local funcione:
 
 ```powershell
+# Con DATABASE_URL apuntando a la base de desarrollo
+npm run db:release
 $env:PORT="8080"
 npm start
 ```
@@ -74,7 +76,7 @@ npm start
 `npm start` ejecuta:
 
 ```bash
-npx prisma generate && node server.js
+node scripts/db-release.mjs --check && node server.js
 ```
 
 ### Produccion
@@ -85,7 +87,8 @@ Railway construye usando el `Dockerfile`:
 2. Copia el codigo.
 3. Ejecuta `npx prisma generate`.
 4. Ejecuta `npm run build`.
-5. Arranca con `npm start`.
+5. El servicio ejecuta `npm run db:release` en su paso previo de despliegue.
+6. Arranca con `npm start`.
 
 En produccion, Express sirve:
 
@@ -120,7 +123,7 @@ Reglas importantes:
 - El provider debe seguir siendo `postgresql`.
 - `DATABASE_URL` es obligatoria para backend y Prisma.
 - `Task.completedAt` es parte critica del ciclo de vida de tareas.
-- Los cambios de esquema se aplican con cuidado, normalmente mediante `prisma db push` o scripts operativos del proyecto.
+- El esquema y los datos se actualizan mediante migraciones versionadas, probadas con una instalación nueva y una copia poblada. [Procedimiento de despliegue](docs/MIGRACIONES_DE_DESPLIEGUE.md)
 
 Modelos centrales:
 
@@ -295,6 +298,7 @@ Build productivo:
 - `npm ci --ignore-scripts`
 - `npx prisma generate`
 - `npm run build`
+- `npm run db:release` como paso previo en el servicio de Railway
 - `npm start`
 
 Runtime:

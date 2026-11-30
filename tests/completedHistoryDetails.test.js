@@ -35,6 +35,6 @@ test('the details show the recorded time and the task data', async () => {
 });
 
 test('the rule is written down', async () => {
-  const agents = await read('AGENTS.md');
+  const agents = await read('docs/reglas/dashboard.md');
   assert.match(agents, /Ver historial completo[\s\S]{0,400}TaskWorkHistory/, 'queda anotado que el detalle reutiliza el historial de tiempo');
 });

@@ -209,10 +209,10 @@ router.get('/plans/:clientSlug/:month-:year', async (req, res) => {
 
 router.post('/plans', async (req, res) => {
   try {
-    const plan = await createContentPlan(req.body);
+    const plan = await createContentPlan(req.body, { reuseExisting: false });
     return res.status(201).json(plan);
   } catch (error) {
-    if (error?.code === 'PLAN_IN_SHEET') return res.status(409).json({ error: error.message, code: error.code });
+    if (error?.status === 409 || error?.status === 400) return res.status(error.status).json({ error: error.message, code: error.code });
     console.error('[API] Error creating content plan:', error);
     return res.status(500).json({ error: 'Failed to create content plan', details: error.message });
   }
@@ -223,6 +223,7 @@ router.patch('/plans/:id', async (req, res) => {
     const plan = await updateContentPlan(req.params.id, req.body);
     return res.json(plan);
   } catch (error) {
+    if (error?.status === 409) return res.status(409).json({ error: error.message, code: error.code });
     console.error('[API] Error updating content plan:', error);
     return res.status(500).json({ error: 'Failed to update content plan', details: error.message });
   }

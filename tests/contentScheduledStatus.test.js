@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync } from 'node:fs';
 import {
   SCHEDULED_ITEM_STATUS, PUBLISHABLE_ITEM_STATUSES,
@@ -30,8 +31,7 @@ test('«Programado» va entre realizado y publicado, y es un estado del que se p
   assert.ok(PUBLISHABLE_ITEM_STATUSES.includes('PROGRAMADO'));
   const enum_ = readFileSync('prisma/schema.prisma', 'utf8');
   assert.match(enum_, /enum ContentItemStatus \{[^}]*\bPROGRAMADO\b/s, 'el enum tiene que llevar el valor');
-  const chain = JSON.parse(readFileSync('package.json', 'utf8')).scripts.start;
-  assert.match(chain, /ensure-content-scheduled-status-schema\.js/, 'el valor del enum se crea al arrancar');
+  assert.ok(releaseSteps.includes('ensure-content-scheduled-status-schema.js'));
 });
 
 test('el estado de la pieza lo decide su cola, no cada pantalla por su cuenta', () => {

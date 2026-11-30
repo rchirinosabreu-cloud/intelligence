@@ -265,7 +265,7 @@ const executePlan = async ({ db, user, action, createContentPlan, updateContentP
   const { clientId, month, year, ownerId, strategicObjectives } = action.payload;
   const existing = await db.contentPlan.findFirst({ where: { clientId, month, year, deletedAt: null }, select: { id: true } });
   if (existing) throw knowledgeError(`Esa parrilla ya existe: [ábrela](/parrillas/${existing.id}).`, 409, 'BRIA_ACTION_EXISTS');
-  const plan = await createContentPlan({ clientId, month, year, strategicObjectives });
+  const plan = await createContentPlan({ clientId, month, year, strategicObjectives }, { reuseExisting: false });
   if (ownerId) await updateContentPlan(plan.id, { ownerId });
   const link = `/parrillas/${plan.id}`;
   return { text: `Listo: creé la parrilla de **${action.target.clientName}** para ${MONTHS[month - 1]} de ${year}${action.payload.ownerName ? `, con ${action.payload.ownerName} como responsable` : ''} y su objetivo estratégico anotado.\n\n[Abrir la parrilla](${link})`, sources: [{ kind: 'parrilla', id: plan.id, label: `Parrilla de ${action.target.clientName}`, url: link }] };
@@ -1153,7 +1153,7 @@ const executePlanDraft = async ({ db, action, createContentPlan, updateContentPl
     const existing = await db.contentPlan.findFirst({ where: { clientId, month, year, deletedAt: null }, select: { id: true } });
     if (existing) planId = existing.id;
     else {
-      const plan = await createContentPlan({ clientId, month, year, strategicObjectives: newPlan?.strategicObjectives || null });
+      const plan = await createContentPlan({ clientId, month, year, strategicObjectives: newPlan?.strategicObjectives || null }, { reuseExisting: false });
       if (newPlan?.ownerId) await updateContentPlan(plan.id, { ownerId: newPlan.ownerId });
       planId = plan.id; createdPlan = true;
     }

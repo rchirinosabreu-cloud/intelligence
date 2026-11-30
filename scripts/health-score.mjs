@@ -78,6 +78,14 @@ export const collectFacts = (root = ROOT) => {
   const scripts = readJson(root, 'package.json', {}).scripts || {};
   const startup = `${scripts.prestart || ''} ${scripts.start || ''}`;
   const ci = readText(root, path.join('.github', 'workflows', 'ci.yml'));
+  const releaseSteps = readJson(root, 'scripts/db-releases/0001-legacy.json', []);
+  const apiChecksRelease = scripts.prestart === 'node scripts/db-release.mjs --check'
+    && scripts.start === 'node server.js';
+  const versionedRelease = apiChecksRelease && scripts['db:release'] === 'node scripts/db-release.mjs'
+    && has('scripts/db-release.mjs') && has('prisma/releases/0001-public-baseline.sql')
+    && Array.isArray(releaseSteps) && releaseSteps.length > 0
+    && /^\s*run:\s*node --test tests\/databaseRelease\.integration\.mjs\s*$/m.test(ci)
+    && has('tests/databaseRelease.integration.mjs');
   const exceptions = readJson(root, path.join('scripts', 'security-audit-exceptions.json'), {});
   const coverage = readJson(root, COVERAGE_FILE, null);
   return {
@@ -87,7 +95,8 @@ export const collectFacts = (root = ROOT) => {
     timezone: timezone.sort(),
     agentsChars: readText(root, 'AGENTS.md').length,
     ensureScripts: (startup.match(/ensure-[\w-]+\.js/g) || []).length,
-    migrationsOnStart: /prisma migrate deploy/.test(startup),
+    versionedRelease,
+    apiChecksRelease,
     testsInCi: /npm run test:ci/.test(ci),
     browserTestsInCi: /tests\/browser/.test(ci),
     coverage: Number.isFinite(coverage?.porcentaje) ? coverage.porcentaje : null,
@@ -100,7 +109,8 @@ export const collectFacts = (root = ROOT) => {
     present: {
       mfa: has('src/lib/totp.js') && has('tests/totp.test.js'),
       vault: has('src/lib/vaultCrypto.js'),
-      auditImmutable: /ensure-audit-immutability/.test(startup),
+      auditImmutable: /ensure-audit-immutability/.test(startup) || (versionedRelease
+        && releaseSteps.includes('ensure-audit-immutability.js') && has('scripts/ensure-audit-immutability.js')),
       rateLimit: has('src/lib/authRateLimit.js'),
       aiLog: has('src/services/aiEgress.js'),
       taskPrivacy: has('src/middlewares/taskPrivacyMiddleware.js'),
@@ -230,8 +240,8 @@ export const AREAS = [
     piece('sin-codigo-muerto', 'Cada cambio pasa la revisión de código sin uso', (f) => f.ci?.deadCode),
     auto('sin-archivos-gigantes', `Ningún archivo pasa de ${LINE_LIMIT} líneas`, (f) => yes(count(f.oversized) === 0, `${count(f.oversized)} archivos pasan de ${LINE_LIMIT} líneas.`)),
     auto('reglas-en-indice-corto', 'Las reglas del proyecto son un índice corto con un documento por módulo', (f) => yes(f.agentsChars <= AGENTS_CHAR_LIMIT, `Las reglas del proyecto tienen ${f.agentsChars.toLocaleString('es-CO')} caracteres (meta: ${AGENTS_CHAR_LIMIT.toLocaleString('es-CO')}).`)),
-    auto('migraciones-con-version', 'Los cambios de la base van en migraciones con versión', (f) => yes(f.migrationsOnStart, 'El arranque no aplica migraciones con versión.')),
-    auto('sin-scripts-de-arranque', 'Ningún script arregla la base al arrancar', (f) => yes(f.ensureScripts === 0, `${f.ensureScripts} scripts corren en cada arranque para ajustar la base.`))
+    auto('migraciones-con-version', 'Los cambios de la base van en migraciones con versión', (f) => yes(f.versionedRelease ?? f.migrationsOnStart, 'Falta el despliegue versionado con su verificación de arranque y prueba de integración.')),
+    auto('sin-scripts-de-arranque', 'Ningún script arregla la base al arrancar', (f) => yes(f.ensureScripts === 0 && (f.apiChecksRelease ?? true), f.ensureScripts ? `${f.ensureScripts} scripts corren en cada arranque para ajustar la base.` : 'Falta verificar que el arranque solo comprueba la versión de la base.'))
   ] },
   { id: 'operacion', name: 'Operación', criteria: [
     piece('semaforo-de-servicios', 'Un semáforo vigila cada servicio externo y avisa si se cae', (f) => f.present?.serviceHealth),

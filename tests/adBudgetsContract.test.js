@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync } from 'node:fs';
 import { hasModuleAccess, readModulePermissions } from '../src/lib/platformModules.js';
 import { inferAreasFromCargo } from '../src/lib/teamAreas.js';
@@ -7,7 +8,7 @@ import { inferAreasFromCargo } from '../src/lib/teamAreas.js';
 // Lo que une Pautas con el resto de la plataforma, y las reglas de la casa que una pantalla nueva tiene que cumplir.
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('las tablas del esquema y las del arranque dicen las mismas columnas', () => {
+test('las tablas del esquema y las de la migración dicen las mismas columnas', () => {
     const schema = source('prisma/schema.prisma');
     const script = source('scripts/ensure-ad-budgets-schema.js');
     for (const model of ['AdBudget', 'AdBudgetCycle', 'AdSpendReading', 'AdCampaign', 'AdBudgetAlert', 'AdMetaAccount', 'AdMetaCampaign']) {
@@ -20,7 +21,9 @@ test('las tablas del esquema y las del arranque dicen las mismas columnas', () =
         assert.ok(columns.length >= 4, model);
         for (const column of columns) assert.match(table, new RegExp(`(^|\\s|")${column}("|\\s)`), `${model}.${column}`);
     }
-    assert.match(source('package.json'), /ensure-ad-budgets-schema\.js && node scripts\/ensure-audit-immutability/);
+    const index = releaseSteps.indexOf('ensure-ad-budgets-schema.js');
+    assert.ok(index >= 0);
+    assert.equal(releaseSteps[index + 1], 'ensure-audit-immutability.js');
 });
 
 test('quien ya tiene Manager entra a Pautas sin tocar la base, y a quien lleva la pauta se le marca la casilla', () => {

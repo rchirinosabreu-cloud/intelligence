@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import { normalizeFinancialRecordInput, updateFinancialRecord } from '../src/services/financialRecordService.js';
 
@@ -83,7 +84,7 @@ test('the editor allows imported entries without an account while new actual ent
     assert.equal(normalizeFinancialRecordInput({ ...existing, date: '2026-08-01', category: 'DONACION' }).accountId, null);
 });
 
-test('startup adds categories idempotently without touching financial records', async () => {
+test('the database release adds categories idempotently without touching financial records', async () => {
     const { ensureFinancialCategoriesSchema } = await import('../scripts/ensure-financial-categories-schema.js');
     const queries = [];
     const client = { query: async sql => { queries.push(sql); return { rows: [] }; } };
@@ -93,6 +94,5 @@ test('startup adds categories idempotently without touching financial records', 
     assert.equal(queries.filter(sql => /ALTER TYPE/.test(sql)).length, 3);
     for (const category of ['DONACION', 'SIEMBRA', 'PRESTAMO']) assert.ok(queries.some(sql => sql.includes(`ADD VALUE IF NOT EXISTS '${category}'`)));
     assert.doesNotMatch(queries.join('\n'), /DROP|DELETE|UPDATE|TRUNCATE|ALTER TABLE/);
-    const pkg = JSON.parse(read('../package.json'));
-    assert.ok(pkg.scripts.start.indexOf('ensure-financial-categories-schema.js') < pkg.scripts.start.indexOf('node server.js'));
+    assert.ok(releaseSteps.includes('ensure-financial-categories-schema.js'));
 });

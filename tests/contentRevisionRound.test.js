@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 import {
   APPROVAL_STATES,
@@ -134,13 +135,12 @@ test('el editor avisa y deja pedir la vuelta, por pieza y por mes', async () => 
   assert.match(editor, /const piecesToReview = itemsNeedingRevisionRequest\(plan\.items \|\| \[\]\)/);
 });
 
-test('la columna es aditiva y va encadenada en el arranque', async () => {
+test('la migración registrada añade la columna', async () => {
   const script = await read('scripts/ensure-content-revision-schema.js');
-  const packageJson = JSON.parse(await read('package.json'));
   const schema = await read('prisma/schema.prisma');
 
   assert.match(script, /ADD COLUMN IF NOT EXISTS "revisionRequestedAt" TIMESTAMP\(3\)/);
   assert.doesNotMatch(script, /UPDATE |DELETE |DROP /, 'no toca ni un dato existente');
-  assert.match(packageJson.scripts.start, /ensure-content-revision-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-content-revision-schema.js'));
   assert.match(schema, /revisionRequestedAt DateTime\?/);
 });

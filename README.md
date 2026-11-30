@@ -26,10 +26,15 @@ Plataforma interna de Brain Studio Agencia Creativa. Reúne en un solo lugar la 
 ## Ejecutar en local
 
 ```bash
-npm install          # instala dependencias y genera el cliente de Prisma
+npm ci               # instala las versiones fijadas y genera el cliente de Prisma
+# Con DATABASE_URL exportada para el PostgreSQL local de desarrollo:
+npm run db:release   # prepara o actualiza esta instalación
+PORT=8080 npm start  # backend
+# En otra terminal:
 npm run dev          # frontend (Vite) en el puerto 3000
-node server.js       # backend (requiere las variables de entorno; ver .env.example)
 ```
+
+En Railway se configura `npm run db:release` como comando previo al despliegue. [Primera activación y recuperación](docs/MIGRACIONES_DE_DESPLIEGUE.md)
 
 Varios módulos tienen una muestra local sin backend (`npm run preview:crm`, `npm run preview:mfa`, `npm run preview:cuenta-de-cobro`, y los archivos de `tests/fixtures/*-preview.html`).
 

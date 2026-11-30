@@ -1,5 +1,6 @@
 import prisma from '../lib/prisma.js';
 import { assertActiveTeamMembers } from './teamRosterService.js';
+import { assertAvailablePlanPeriod, findPlanForCreation, writePlanPeriod } from './contentPlanPeriodGuard.js';
 import { recognitionTransaction, prepareTaskRecognition, finishTaskRecognition, recordPlanRecognition } from './recognitionService.js';
 import { updateOrderedTask } from './taskOrderService.js';
 import { createTask } from './nativeTaskService.js';
@@ -368,7 +369,7 @@ export const getContentPlanBySlugAndPeriod = async (clientSlug, month, year) => 
   return plan;
 };
 
-const createContentPlanInTransaction = async (db, data) => {
+const createContentPlanInTransaction = async (db, data, reuseExisting) => {
   const { clientId, month, year, status, strategicObjectives } = data;
   // Un cliente con hoja de MIO no lleva parrillas nativas, tampoco restauradas de la papelera (29 de octubre de 2026).
   const owner = clientId ? await db.client.findUnique({ where: { id: clientId }, select: { name: true, externalPlanUrl: true, responsibleId: true, responsible: { select: { isActive: true } } } }) : null;
@@ -378,12 +379,7 @@ const createContentPlanInTransaction = async (db, data) => {
   await assertNotSuspended(db, { clientId, year, month, clientName: owner?.name });
   const hasStrategicColumn = await hasStrategicObjectivesColumn();
 
-  // Idempotency Shield: Check for existing plans for this period
-  const existingPlan = await db.contentPlan.findFirst({
-    where: { clientId, month, year },
-    orderBy: { createdAt: 'desc' },
-    select: await getContentPlanSelect()
-  });
+  const existingPlan = await findPlanForCreation(db, { clientId, month, year }, await getContentPlanSelect(), reuseExisting);
 
   if (existingPlan) {
     // Case A: Plan is soft-deleted -> Restore it
@@ -411,35 +407,27 @@ const createContentPlanInTransaction = async (db, data) => {
     });
   }
 
-  try {
-    return await db.contentPlan.create({
-      data: {
-        clientId,
-        month,
-        year,
-        status: status || 'PLANIFICACION',
-        // El responsable es el community del cliente (19 de noviembre de 2026); sin community, el que venga pedido.
-        ownerId: communityOf(owner) || data.ownerId || null,
-        ...(hasStrategicColumn ? { strategicObjectives: strategicObjectives || null } : {})
-      },
-      select: await getContentPlanSelect({
-        client: true
-      })
-    });
-  } catch (error) {
-    // P2002: Unique constraint violation (Race Condition)
-    if (error.code === 'P2002') {
-      console.warn(`[Service] createContentPlan: Conflict detected (P2002). Returning existing plan.`);
-      return await db.contentPlan.findFirst({
-        where: { clientId, month, year, deletedAt: null },
-        select: await getContentPlanSelect({ client: true })
-      });
-    }
-    throw error;
-  }
+  return db.contentPlan.create({
+    data: {
+      clientId,
+      month,
+      year,
+      status: status || 'PLANIFICACION',
+      // El responsable es el community del cliente (19 de noviembre de 2026); sin community, el que venga pedido.
+      ownerId: communityOf(owner) || data.ownerId || null,
+      ...(hasStrategicColumn ? { strategicObjectives: strategicObjectives || null } : {})
+    },
+    select: await getContentPlanSelect({
+      client: true
+    })
+  });
 };
 
-export const createContentPlan = async (data) => recognitionTransaction(prisma, tx => createContentPlanInTransaction(tx, data));
+const periodTransaction = (work, retryCollision = false) =>
+  writePlanPeriod(() => recognitionTransaction(prisma, work), retryCollision);
+
+export const createContentPlan = (data, { reuseExisting = true } = {}) =>
+  periodTransaction(tx => createContentPlanInTransaction(tx, data, reuseExisting), reuseExisting);
 
 export const updateContentPlan = async (id, data) => {
   const current = await prisma.contentPlan.findUnique({ where: { id }, select: { ownerId: true, clientId: true,
@@ -453,7 +441,8 @@ export const updateContentPlan = async (id, data) => {
   const safeData = await filterContentPlanData(data);
   // Una parrilla que se reabre vuelve a quedar a cargo del community vigente.
   const reopensWithCommunity = data?.status && data.status !== 'FINALIZADO' && communityOf(current?.client);
-  return await recognitionTransaction(prisma, async tx => {
+  return await periodTransaction(async tx => {
+    await assertAvailablePlanPeriod(tx, id, safeData);
     const plan = await tx.contentPlan.update({
       where: { id },
       data: {
@@ -680,12 +669,12 @@ export const createContentItem = async (data, { actorId = null } = {}) => {
   await assertPlanNotSuspended(await planCycle(data?.planId));
   const select = await getContentItemSelect();
   const date = publicationDate(data.publishDate);
-  const item = await recognitionTransaction(prisma, async tx => {
+  const item = await periodTransaction(async tx => {
     const created = await tx.contentItem.create({ data: withoutRetiredFields({ ...data, publishDate: date }), select });
     const periodTransfer = await transferContentPeriod(tx, { itemId: created.id, date, actorId });
     await markContentPlanReviewPending(created.planId, { db: tx });
     return periodTransfer ? { ...await tx.contentItem.findUnique({ where: { id: created.id }, select }), periodTransfer } : created;
-  });
+  }, true);
   return normalizeContentItem(item);
 };
 
@@ -792,7 +781,7 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
 
   const safeData = withoutRetiredFields(normalizedData);
   const itemSelect = await getContentItemSelect();
-  const updatedItem = await recognitionTransaction(prisma, async (tx) => {
+  const updatedItem = await periodTransaction(async (tx) => {
     if (scheduleChanged) await lockPublicationSchedule(tx, id);
     const previousItem = await tx.contentItem.findUnique({
       where: { id },
@@ -863,7 +852,7 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
     if (scheduleChanged) await syncPublicationSchedule(tx, id);
     const current = scheduleChanged ? await tx.contentItem.findUnique({ where: { id }, select: itemSelect }) : item;
     return { ...current, ...(periodTransfer ? { periodTransfer } : {}) };
-  });
+  }, true);
 
   // --- AUTOMATION: Auto-finalize ContentPlan ---
   if (normalizedData.status === 'PUBLICADO') {
