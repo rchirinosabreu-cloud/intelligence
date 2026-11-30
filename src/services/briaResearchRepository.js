@@ -1,3 +1,4 @@
+import { SHARED_MAILBOXES } from '../../config/installation.js';
 // Local research adapter. PostgreSQL remains the application's production database.
 // Corpus and review state stay outside the repository, in the owner's private research directory.
 import { DatabaseSync } from 'node:sqlite';
@@ -41,7 +42,7 @@ export const createBriaResearchRepository = ({ directory, grants = {} }) => {
       if (user.role !== 'ADMIN') return { scope: 'Fuentes habilitadas para tu cuenta', indexed: Object.values(grants).filter((ids) => ids.includes(user.userId || user.id)).length, automaticSync: false };
       const status = Object.fromEntries(database.prepare('SELECT status,count(*) AS n FROM sources GROUP BY status').all().map((r) => [r.status, r.n]));
       const kinds = database.prepare("SELECT kind,count(*) AS n FROM sources WHERE status='indexed' GROUP BY kind").all();
-      return { scope: 'Toda la agencia · social.brainstudio@gmail.com', indexed: status.indexed || 0, restricted: status.private_review_required || 0, withoutText: status.empty_or_parser_exception || 0, kinds, automaticSync: false, asOf: '2026-10-07', comprehension: 'Lectura recopilada; validación del negocio en curso' };
+      return { scope: ['Toda la agencia', SHARED_MAILBOXES[0]].filter(Boolean).join(' · '), indexed: status.indexed || 0, restricted: status.private_review_required || 0, withoutText: status.empty_or_parser_exception || 0, kinds, automaticSync: false, asOf: '2026-10-07', comprehension: 'Lectura recopilada; validación del negocio en curso' };
     },
     async search(user, query) {
       check(user);
