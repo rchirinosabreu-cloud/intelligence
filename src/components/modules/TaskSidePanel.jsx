@@ -404,11 +404,7 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
 
         const fetchComments = async (isInitial = false) => {
             if (isInitial && isMounted) {
-                if (taskCommentsCache[formData.id]) {
-                    setIsLoadingComments(false);
-                } else {
-                    setIsLoadingComments(true);
-                }
+                setIsLoadingComments(!taskCommentsCache[formData.id]);
             }
             try {
                 const baseUrl = getApiBaseUrl();
@@ -438,7 +434,6 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
             }
         };
 
-        // Call immediately for initial fetch
         fetchComments(true);
 
         const interval = setInterval(() => {
