@@ -1,0 +1,59 @@
+name: Imagen comercial de agencias
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &agency_inputs
+      - '.github/workflows/agency-image.yml'
+      - 'tests/agencyCommercial.smoke.mjs'
+      - 'deploy/agency/**'
+      - 'scripts/create-agency-instance.mjs'
+      - 'scripts/deploy-agency.mjs'
+      - 'scripts/db-release*'
+      - 'scripts/db-releases/**'
+      - 'scripts/sql/**'
+      - 'scripts/ensure-*.js'
+      - 'scripts/bootstrap-agency-admin.mjs'
+      - 'scripts/restore-catalog-name-spelling.js'
+      - 'prisma/**'
+      - 'package*.json'
+      - '.npmrc'
+      - 'server.js'
+      - 'config/installation.js'
+      - 'src/config/agency*'
+      - 'src/lib/agency*'
+      - 'src/lib/platformModules.js'
+      - 'src/context/AgencyContext.jsx'
+      - 'src/components/public/legalEntity.js'
+      - 'src/lib/publicAgency.js'
+      - 'src/components/agency/**'
+      - 'src/components/layout/AgencyWorkspace.jsx'
+      - 'src/components/Login.jsx'
+      - 'public/agency*'
+      - 'index.html'
+      - 'vite.config.*'
+      - 'tailwind.config.*'
+      - 'postcss.config.*'
+  push:
+    branches: [main]
+    paths: *agency_inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    name: Instalar dos agencias con la misma imagen
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Compilar y comprobar las instalaciones
+        run: node tests/agencyCommercial.smoke.mjs

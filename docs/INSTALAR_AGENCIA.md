@@ -66,6 +66,8 @@ La cuenta administradora o de gestión de proyectos puede abrir un cliente, entr
 
 ## Ensayo con dos instalaciones
 
+En un host Linux con Node 22, Docker y Compose, ejecuta `node tests/agencyCommercial.smoke.mjs` desde el checkout. El ensayo construye la imagen comercial una sola vez, instala dos agencias temporales y comprueba los dos logotipos por HTTP, los perfiles públicos y el aislamiento de las redes y los volúmenes. Al terminar retira sus proyectos y la etiqueta local de la imagen. El workflow **Imagen comercial de agencias** ejecuta el mismo comando para los cambios del empaquetado y de la marca en las solicitudes de integración y en `main`.
+
 El 30 de noviembre de 2026 se arrancaron estas dos instalaciones locales con la misma imagen comercial y datos ficticios. Cada una usó su propia red y volumen de base de datos.
 
 | Instalación | Zona horaria | Módulos |
