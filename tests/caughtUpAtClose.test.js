@@ -147,57 +147,18 @@ test('from Monday 23 November the day closes at 17:00; earlier days keep their 1
   assert.equal(caughtUpAtClose({ day: '2026-11-23', views: closedAt1730 }).eligible, false, 'closed at 17:30: it was open at 17:00');
 });
 
-test('moving the date of something due that day does not take it out of the count', () => {
+test('moving a date before the close takes the task out of the count, whoever moves it (Rodny, 30 de noviembre de 2026: «no importa quien la mueva»)', async () => {
   const closed = [
     { status: 'REALIZADA', completedAt: at('2026-11-23T15:00:00Z'), dueDate: at('2026-11-23T12:00:00Z') },
     { status: 'REALIZADA', completedAt: at('2026-11-23T16:00:00Z'), dueDate: at('2026-11-23T12:00:00Z') }
   ];
   const moved = { status: 'PENDIENTE', completedAt: null, dueDate: at('2026-11-27T12:00:00Z'), title: 'Carrusel', movedFrom: '2026-11-23' };
-  const result = caughtUpAtClose({ day: '2026-11-23', views: [...closed, moved] });
-  assert.equal(result.eligible, false);
-  assert.deepEqual(result.pendingTasks, [{ title: 'Carrusel', dueDate: at('2026-11-23T12:00:00.000Z'), moved: true }]);
-  assert.equal(caughtUpAtClose({ day: '2026-11-23', views: [...closed, { ...moved, movedFrom: undefined }] }).eligible, true, 'a task that was never due that day does not count');
-  assert.equal(caughtUpAtClose({ day: '2026-11-23', views: [...closed, { ...moved, status: 'REALIZADA', completedAt: at('2026-11-23T20:00:00Z') }] }).eligible, true, 'moved and then closed before 17:00 is done');
-});
-
-test('a date moved by an admin or a project manager on someone else\'s task does not cost that person Al día; moving your own still does', async () => {
+  assert.equal(caughtUpAtClose({ day: '2026-11-23', views: [...closed, moved] }).eligible, true, 'the date it has at the close is the one that counts');
+  const stillDue = { ...moved, dueDate: at('2026-11-23T12:00:00Z'), movedFrom: undefined };
+  assert.deepEqual(caughtUpAtClose({ day: '2026-11-23', views: [...closed, stillDue] }).pendingTasks, [{ title: 'Carrusel', dueDate: at('2026-11-23T12:00:00Z') }]);
   const { closeViewsFor } = await import('../src/services/caughtUpAtCloseService.js');
-  const pm = { role: 'EDITOR', teamMember: { id: 'm-pm', areas: ['PROJECT_MANAGEMENT'], role: 'Project manager' } };
-  const admin = { role: 'ADMIN', teamMember: { id: 'm-admin', areas: [], role: 'Director' } };
-  const designer = { role: 'EDITOR', teamMember: { id: 'm-dis', areas: ['DISENO'], role: 'Diseñadora' } };
-  const moves = [
-    { taskId: 't-by-pm', fromValue: '2026-11-23', actor: pm },
-    { taskId: 't-by-admin', fromValue: '2026-11-20', actor: admin },
-    { taskId: 't-own', fromValue: '2026-11-23', actor: designer },
-    { taskId: 't-pm-own', fromValue: '2026-11-23', actor: pm },
-    { taskId: 't-by-role', fromValue: '2026-11-23', actor: { role: 'PROJECT_MANAGER', teamMember: { id: 'm-otra', areas: ['COMMUNITY'], role: 'Community manager' } } },
-    { taskId: 't-both', fromValue: '2026-11-23', actor: pm },
-    { taskId: 't-both', fromValue: '2026-11-24', actor: designer }
-  ];
-  const task = (id, assigneeId) => ({ id, title: id, status: 'PENDIENTE', assigneeId, completedAt: null, dueDate: at('2026-11-26T12:00:00Z'), focusDeadlineAt: null, participants: [] });
-  const tx = {
-    taskChangeEvent: { findMany: async ({ where }) => { assert.deepEqual(where.kind, { in: ['DUE_DATE', 'DUE_DATE_CLIENT'] }); return moves.map((move) => ({ kind: 'DUE_DATE', toValue: '2026-11-30', ...move })); } },
-    task: { findMany: async () => [task('t-by-pm', 'm-dis'), task('t-by-admin', 'm-dis'), task('t-own', 'm-dis'), task('t-by-role', 'm-dis'), task('t-pm-own', 'm-pm'), task('t-both', 'm-dis')] }
-  };
-  const views = await closeViewsFor(tx, { day: '2026-11-23', memberIds: ['m-dis', 'm-pm'] });
-  const moved = (memberId) => Object.fromEntries(views.get(memberId).map((view) => [view.title, view.movedFrom || null]));
-  assert.deepEqual(moved('m-dis'), { 't-by-pm': null, 't-by-admin': null, 't-own': '2026-11-23', 't-by-role': null, 't-both': null },
-    'what the PM or the admin rescheduled is not held against her; her own move is; a later move from a future date never counts');
-  assert.deepEqual(moved('m-pm'), { 't-pm-own': '2026-11-23' }, 'a project manager moving their own task is still moving dates');
-});
-
-// Rodny, 26 de noviembre de 2026 (por Francisco): «hay tareas que se vencen por el cliente y no es justo que no les dé
-// punto si ellos las mueven».
-test('a date marked as moved by the client does not cost Al día; the same move without the mark still does', async () => {
-  const { closeViewsFor } = await import('../src/services/caughtUpAtCloseService.js');
-  const designer = { role: 'EDITOR', teamMember: { id: 'm-dis', areas: ['DISENO'], role: 'Diseñadora' } };
-  const events = [
-    { taskId: 't-client', kind: 'DUE_DATE', fromValue: '2026-11-26', toValue: '2026-11-28', actor: designer },
-    { taskId: 't-client', kind: 'DUE_DATE_CLIENT', fromValue: '2026-11-26', toValue: '2026-11-28', actor: designer },
-    { taskId: 't-own', kind: 'DUE_DATE', fromValue: '2026-11-26', toValue: '2026-11-28', actor: designer },
-  ];
-  const task = (id) => ({ id, title: id, status: 'PENDIENTE', assigneeId: 'm-dis', completedAt: null, dueDate: at('2026-11-28T12:00:00Z'), focusDeadlineAt: null, participants: [] });
-  const tx = { taskChangeEvent: { findMany: async () => events }, task: { findMany: async () => [task('t-client'), task('t-own')] } };
-  const views = await closeViewsFor(tx, { day: '2026-11-26', memberIds: ['m-dis'] });
-  assert.deepEqual(Object.fromEntries(views.get('m-dis').map((view) => [view.title, view.movedFrom || null])), { 't-client': null, 't-own': '2026-11-26' });
+  const task = { id: 't-moved', title: 'Carrusel', status: 'PENDIENTE', assigneeId: 'm-dis', completedAt: null, dueDate: at('2026-11-27T12:00:00Z'), focusDeadlineAt: null, participants: [] };
+  const tx = { taskChangeEvent: { findMany: async () => { throw new Error('date moves are no longer read'); } }, task: { findMany: async () => [task] } };
+  const views = await closeViewsFor(tx, { day: '2026-11-23', memberIds: ['m-dis'] });
+  assert.equal(views.get('m-dis')[0].movedFrom, undefined);
 });

@@ -52,6 +52,30 @@ export async function insertRecognitionAward(tx, { kind, recipientId, taskId = n
 }
 const insertAward = insertRecognitionAward;
 
+/**
+ * Las partes terminadas hoy en tareas compartidas donde la persona es participante y no responsable (Rodny, 30 de
+ * noviembre de 2026: «terminó su parte y debe contarle como tarea»). Cuentan para «On fire», solo para eso.
+ */
+export async function sharedPartsDoneToday(tx, memberId, day) {
+  if (!memberId || typeof tx.taskCollaborator?.count !== 'function') return 0;
+  return tx.taskCollaborator.count({ where: { memberId, status: 'REALIZADA', completedAt: { gte: new Date(`${day}T05:00:00.000Z`) } } });
+}
+
+/** Una persona termina su parte en una tarea compartida: si con eso llega a ocho hoy, recibe «On fire». */
+export async function finishSharedPartRecognition(tx, { memberId, userId, taskId, at = new Date() }) {
+  if (!memberId || !userId) return null;
+  const user = await tx.user.findUnique({ where: { id: userId }, select: { isActive: true } });
+  if (!user?.isActive) return null;
+  const { day } = recognitionCalendar(at);
+  const doneToday = await tx.task.findMany({ where: { assigneeId: memberId, status: 'REALIZADA', completedAt: { gte: new Date(`${day}T05:00:00.000Z`) } }, select: { id: true } });
+  const reclosedToday = doneToday.length ? await tx.recognitionTaskState.count({ where: { taskId: { in: doneToday.map(item => item.id) }, firstCompletedAt: { not: null }, dayKey: { not: day } } }) : 0;
+  const owned = await tx.recognitionTaskState.count({ where: { recipientId: userId, dayKey: day } });
+  const sharedParts = await sharedPartsDoneToday(tx, memberId, day);
+  const userDayCount = owned + reclosedToday + sharedParts;
+  if (userDayCount !== 8) return null;
+  return insertAward(tx, { kind: 'DAILY_EIGHT', recipientId: userId, taskId, at, evidence: { userDayCount, reclosedToday, sharedParts, completedDay: day } });
+}
+
 export async function finishTaskRecognition(tx, before, after, at = new Date()) {
   if (!before) return;
   const { task, state } = before;
@@ -76,8 +100,9 @@ export async function finishTaskRecognition(tx, before, after, at = new Date()) 
   if (!eligible && !reclosed) return;
   const doneToday = await tx.task.findMany({ where: { assigneeId: task.assigneeId, status: 'REALIZADA', completedAt: { gte: new Date(`${day}T05:00:00.000Z`) } }, select: { id: true } });
   const reclosedToday = await tx.recognitionTaskState.count({ where: { taskId: { in: [...new Set([...doneToday.map(item => item.id), ...(reclosed ? [task.id] : [])])] }, firstCompletedAt: { not: null }, dayKey: { not: day } } });
+  const sharedParts = await sharedPartsDoneToday(tx, task.assigneeId, day);
   if (reclosed) {
-    const userDayCount = reclosedToday + await tx.recognitionTaskState.count({ where: { recipientId: userId, dayKey: day } });
+    const userDayCount = reclosedToday + sharedParts + await tx.recognitionTaskState.count({ where: { recipientId: userId, dayKey: day } });
     if (userDayCount === 8) await insertAward(tx, { kind: 'DAILY_EIGHT', recipientId: userId, taskId: task.id, at, evidence: { userDayCount, reclosedToday, completedDay: day } });
     return;
   }
@@ -85,7 +110,7 @@ export async function finishTaskRecognition(tx, before, after, at = new Date()) 
   const morning = dayStartCutoff(day);
   const [teamDayCount, userDayCount, userWeekCount] = await Promise.all([
     new Date(at) < morning ? 0 : tx.recognitionTaskState.count({ where: { dayKey: day, firstCompletedAt: { gte: morning } } }),
-    tx.recognitionTaskState.count({ where: { recipientId: userId, dayKey: day } }).then(count => count + reclosedToday),
+    tx.recognitionTaskState.count({ where: { recipientId: userId, dayKey: day } }).then(count => count + reclosedToday + sharedParts),
     tx.recognitionTaskState.count({ where: { recipientId: userId, weekKey: week } }),
   ]);
   const originalDue = recognitionDueDay(state.originalDueDate);

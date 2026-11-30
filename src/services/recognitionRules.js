@@ -56,15 +56,14 @@ export function caughtUpAtClose({ day, views = [] }) {
   const done = (view) => view.status === 'REALIZADA' && view.completedAt && new Date(view.completedAt) < cutoff;
   const openAtCutoff = (view) => OPEN_STATUSES.has(view.status) || (view.status === 'REALIZADA' && view.completedAt && new Date(view.completedAt) >= cutoff);
   const owed = (view) => {
-    // Una fecha movida ese mismo día no saca la tarea de la cuenta: vale la que tenía al empezar la jornada.
-    if (view.movedFrom && view.movedFrom <= day) return true;
+    // Vale la fecha que la tarea tiene al cierre: moverla no resta (Rodny, 30 de noviembre de 2026).
     const due = recognitionDueDay(view.dueDate);
     return Boolean((due && due <= day) || (view.focusDeadlineAt && new Date(view.focusDeadlineAt) < cutoff));
   };
   const closed = views.filter((view) => done(view) && new Date(view.completedAt) >= dayStart).length;
   const pendingViews = views.filter((view) => openAtCutoff(view) && owed(view));
   const pending = pendingViews.length;
-  const pendingTasks = pendingViews.map((view) => ({ title: view.title || null, dueDate: view.movedFrom ? new Date(`${view.movedFrom}T12:00:00.000Z`) : view.dueDate || null, ...(view.movedFrom ? { moved: true } : {}) }))
+  const pendingTasks = pendingViews.map((view) => ({ title: view.title || null, dueDate: view.dueDate || null }))
     .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
   return { eligible: closed >= CAUGHT_UP_MIN_CLOSED && pending === 0, closed, pending, pendingTasks };
 }
