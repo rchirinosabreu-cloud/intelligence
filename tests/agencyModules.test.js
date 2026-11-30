@@ -4,6 +4,7 @@ import test from 'node:test';
 import express from 'express';
 import { configuredAgencyModules } from '../src/config/agencyModules.js';
 import { hasFullAgencyCatalog, installationHasModule } from '../src/lib/agencyModules.js';
+import { listApiRoutes } from '../src/lib/platformRoutes.js';
 import { MODULE_KEYS } from '../src/lib/platformModules.js';
 import { hasModulePermission } from '../src/config/security.js';
 import { registerAgencyDirectories, registerAgencyRoutes } from '../src/routes/agencyModuleRoutes.js';
@@ -33,6 +34,10 @@ test('el servidor aplica el contrato antes del rol y preserva los permisos perso
   const router = express.Router();
   registerAgencyRoutes(router);
   const ok = (_req, res) => res.json({ ok: true });
+  const inventory = express.Router();
+  registerAgencyRoutes(inventory);
+  registerAgencyDirectories(inventory, {});
+  assert.deepEqual(listApiRoutes(inventory), [], 'Las puertas de instalación no añaden rutas sintéticas al catálogo');
   router.post('/public/commercial-request', ok);
   router.get('/quotations/public/sample', ok);
   router.post('/activity/google-calendar/webhook', ok);
@@ -87,6 +92,10 @@ test('el servidor aplica el contrato antes del rol y preserva los permisos perso
   assert.equal((await get('/crm/leads')).status, 200);
   assert.equal((await get('/crm/leads', 'GET', 'editor')).status, 403);
   assert.equal((await get('/public/commercial-request', 'POST')).status, 200);
+
+  process.env.AGENCY_MODULES = 'gestion,clientes';
+  assert.equal((await get('/db/clients/x', 'GET', 'editor')).status, 403);
+  assert.equal((await get('/clients', 'GET', 'editor')).status, 200, 'El selector sigue disponible sin el permiso personal de Clientes');
 
   process.env.AGENCY_MODULES = '';
   assert.equal((await get('/clients')).status, 403);
