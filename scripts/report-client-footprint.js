@@ -44,6 +44,7 @@ export const CLIENT_RELATIONS = Object.freeze([
   { table: 'BriaMemorySource', label: 'fuentes de memoria de Bria', recent: null },
   { table: 'BriaObserverSignal', label: 'señales del observador de Bria', recent: null },
   { table: 'Integration', label: 'integraciones', recent: null },
+  { table: 'MetaPageAuthorization', label: 'autorizaciones temporales de páginas de Meta', recent: null },
   { table: 'ClientSocialAccount', label: 'redes conectadas', recent: 'connectedAt' },
   { table: 'ClientAdAccount', label: 'cuentas publicitarias vinculadas', recent: 'createdAt' },
   { table: 'AdBudget', label: 'pautas', recent: 'updatedAt' },
@@ -166,8 +167,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
              c."monthlyFee" AS monthly_fee, t.name AS responsible_name
       FROM "Client" c
       LEFT JOIN "TeamMember" t ON t.id = c."responsibleId"
-      WHERE ($1::text IS NULL OR c.name ILIKE $1 OR c.slug ILIKE $1)
-         OR c.id = ANY($2::text[])
+      WHERE c.name ILIKE $1 OR c.slug ILIKE $1 OR c.id = ANY($2::text[])
       ORDER BY c.name`,
     [clientQuery ? `%${clientQuery}%` : null, ids]);
 

@@ -35,6 +35,15 @@ test('conoce todas las tablas que apuntan a un cliente', () => {
     assert.deepEqual(missing, [], `tablas que apuntan a un cliente y el informe no revisa: ${missing.join(', ')}`);
 });
 
+test('las autorizaciones temporales de Meta se cuentan sin leer datos de la concesión ni inventar actividad', () => {
+    const relation = CLIENT_RELATIONS.find(({ table }) => table === 'MetaPageAuthorization');
+    assert.equal(relation.recent, null);
+    const footprints = buildClientFootprints([client()], { 'client-1': { MetaPageAuthorization: { count: 2, last: null } } });
+    assert.equal(footprints[0].total, 2);
+    assert.equal(footprints[0].lastActivity, null);
+    assert.match(formatClientFootprintReport(footprints), /2  autorizaciones temporales de páginas de Meta/);
+});
+
 test('ordena la última actividad por fecha, no por el texto de la fecha', () => {
     // `[new Date('2026-05-28'), new Date('2026-04-08')].sort()` compara «Thu May…»
     // contra «Wed Apr…» y devuelve abril: el informe diría que la ficha está muerta.
