@@ -69,8 +69,8 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
       // Desktop: the sidebar never slides away; collapsed it becomes a rail of icons.
       "lg:translate-x-0",
       collapsed ? "lg:w-20" : "lg:w-64",
-      "border-r border-zinc-200/70 bg-white shadow-xl lg:bg-white/70 lg:shadow-sm lg:backdrop-blur-xl",
-      "dark:border-white/10 dark:bg-zinc-950 dark:shadow-[4px_0_24px_-12px_rgba(0,0,0,0.5)] lg:dark:bg-zinc-900/60 lg:dark:backdrop-blur-xl"
+      "border-r border-zinc-200/70 bg-white shadow-xl lg:bg-white/50 lg:shadow-sm lg:backdrop-blur-xl",
+      "dark:border-white/10 dark:bg-zinc-950 dark:shadow-[4px_0_24px_-12px_rgba(0,0,0,0.5)] lg:dark:bg-zinc-900/45 lg:dark:backdrop-blur-xl"
     )}>
       {/* Header */}
       <div className={cn("flex shrink-0 items-center justify-between gap-1 px-4 py-3 sm:px-5 sm:py-4", collapsed && "lg:justify-center lg:px-0")}>

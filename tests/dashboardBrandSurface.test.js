@@ -11,7 +11,7 @@ test('the glass surface and the brand ambient are shared utilities that work in 
   const css = await read('src/index.css');
 
   assert.match(css, /\.brain-glass\s*\{/, 'one shared glass surface');
-  assert.match(css, /\.brain-glass[\s\S]*?backdrop-blur/, 'glass blurs what sits behind it');
+  assert.match(css, /\.brain-glass\s*\{[^}]*backdrop-filter:\s*blur\(/, 'glass blurs what sits behind it');
   assert.match(css, /\.dark \.brain-glass|dark:bg-zinc-900/, 'glass has an explicit dark variant');
   assert.match(css, /\.brain-ambient\s*\{/, 'a soft brand ambient gives the glass something to blur');
   assert.match(css, /\.brain-ambient[\s\S]*?--brand-cyan/, 'the ambient is painted with brand tokens, never local hex');
