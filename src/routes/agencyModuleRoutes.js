@@ -12,7 +12,6 @@ export function registerAgencyRoutes(router) {
   router.use('/activity/google-calendar/webhook', requireAgencyModule('actividad'));
 
   router.use(['/financials', '/client-profitability'], requireAgencyModule('financiero'));
-  router.use('/talent-radar', requireAgencyModule('radar'));
   router.use(['/metrics/quality-streak', '/manager/task-analytics', '/manager/rhythm'], requireAgencyModule('gestion'));
   router.use('/manager/meeting-tasks', requireAgencyModule('minutas'));
   router.use('/manager/meeting-tasks', requireAgencyModule('gestion'));
@@ -26,6 +25,16 @@ export function registerAgencyRoutes(router) {
     '/ai-governance', '/service-health', '/platform-health', '/vault', '/openai',
     '/client-profitability', '/client-operations'
   ], requireFullAgencyCatalog);
+}
+
+// These older directory handlers also serve users who only need a name for a selector.
+function requireDirectoryPermission(module) {
+  return [requireAgencyModule(module), (req, res, next) => {
+    if (!hasFullAgencyCatalog(configuredAgencyModules()) && !hasModuleAccess(req.user, module)) {
+      return res.status(403).json({ error: 'Tu cuenta no tiene acceso a este módulo.' });
+    }
+    return next();
+  }];
 }
 
 // The other modules need names to select clients and assignees even when the
@@ -54,13 +63,9 @@ export function registerAgencyDirectories(router, db) {
         return next(error);
       }
     });
-    router.use(paths, requireAgencyModule(module), (req, res, next) => {
-      if (!hasFullAgencyCatalog(configuredAgencyModules()) && !hasModuleAccess(req.user, module)) {
-        return res.status(403).json({ error: 'Tu cuenta no tiene acceso a este módulo.' });
-      }
-      return next();
-    });
+    router.use(paths, ...requireDirectoryPermission(module));
   }
-  router.use(['/db/links', '/dashboard/clients'], requireAgencyModule('clientes'));
-  router.use('/user/profile/:userId', requireAgencyModule('equipo'));
+  router.use(['/db/links', '/dashboard/clients'], ...requireDirectoryPermission('clientes'));
+  router.use('/talent-radar', ...requireDirectoryPermission('radar'));
+  router.use('/user/profile/:userId', ...requireDirectoryPermission('equipo'));
 }
