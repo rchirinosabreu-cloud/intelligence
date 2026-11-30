@@ -142,13 +142,14 @@ async function withApi(agency, run) {
   }
 }
 
-async function request(origin, path, expected, { token, body, method = body ? 'POST' : 'GET' } = {}) {
+async function request(origin, path, expected, { token, body, method = body ? 'POST' : 'GET', privateResponse = false } = {}) {
   const response = await fetch(origin + '/api/' + path, {
     method, signal: AbortSignal.timeout(10000),
     headers: { ...(body && { 'content-type': 'application/json' }), ...(token && { authorization: 'Bearer ' + token }) },
     ...(body && { body: JSON.stringify(body) })
   });
   assert.equal(response.status, expected, `${method} /api/${path}`);
+  if (privateResponse) assert.match(response.headers.get('cache-control') || '', /\bno-store\b/);
   return response.json();
 }
 
@@ -167,7 +168,7 @@ async function activate(agency, origin) {
 
 test('dos instalaciones aíslan administradores, clientes, conexiones, módulos y configuración pública', async () => {
   const control = localControlUrl();
-  const atlantic = { name: 'Agencia Atlántica', timeZone: 'America/Bogota', modules: ['clientes', 'crm'] };
+  const atlantic = { name: 'Agencia Atlántica', timeZone: 'America/Bogota', modules: ['clientes', 'crm', 'equipo'] };
   const pacific = { name: 'Pacífico Digital', timeZone: 'America/Los_Angeles', modules: ['clientes', 'gestion'] };
   await withDb(control, admin => withAgency(control, admin, atlantic, async a => {
     // A has private data before B even exists. No live provider is contacted with this inactive fixture.
@@ -195,6 +196,22 @@ test('dos instalaciones aíslan administradores, clientes, conexiones, módulos 
           const clients = await request(origin, 'clients', 200, { token: session.token });
           assert.deepEqual(clients.map(client => client.name), [profile.name]);
         }
+        const member = { name: 'Persona piloto', role: 'Diseño', systemRole: 'VIEWER', email: 'persona@example.test' };
+        const added = await request(originA, 'team', 201, { token: sessionA.token, body: member, privateResponse: true });
+        const temporary = added.initialAccess?.temporaryPassword;
+        assert.ok(typeof temporary === 'string' && temporary.length >= 12);
+        const invited = await request(originA, 'login', 200, { body: { email: member.email, password: temporary } });
+        assert.equal(invited.user.mustChangePassword, true);
+        assert.equal(invited.user.role, 'VIEWER');
+        const roster = await request(originA, 'team', 200, { token: sessionA.token });
+        assert.ok(roster.some(row => row.email === member.email));
+        assert.ok(!JSON.stringify(roster).includes(temporary));
+        const blockedInvite = await request(originB, 'team', 403, { token: sessionB.token, body: member });
+        assert.equal(blockedInvite.code, 'AGENCY_MODULE_DISABLED');
+        const selector = await request(originB, 'team', 200, { token: sessionB.token });
+        assert.equal(selector.length, 1);
+        assert.deepEqual(Object.keys(selector[0]).sort(), ['avatarUrl', 'id', 'name', 'userId']);
+        await request(originB, 'login', 401, { body: { email: member.email, password: temporary } });
         await request(originA, 'crm/leads', 200, { token: sessionA.token });
         const denied = await request(originB, 'crm/leads', 403, { token: sessionB.token });
         assert.equal(denied.code, 'AGENCY_MODULE_DISABLED');
