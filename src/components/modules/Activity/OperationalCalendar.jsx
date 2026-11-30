@@ -55,7 +55,7 @@ import {
   getCalendarPopoverPosition,
   getDayEventDisplay,
   getExternalAttendeeEmails,
-  getGoogleConnectionHealth,
+  getGoogleConnectionHealth, isGoogleAccountConnected,
   getInitialBogotaCalendarRange,
   moveBogotaCalendarStart,
   normalizeCalendarDescription,
@@ -247,7 +247,6 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
   const selectedGoogleConnection = googleConnections.find(connection => connection.id === formData.googleConnectionId);
   const hasValidGoogleSelection = !googleStatusLoadFailed && Boolean(selectedGoogleConnection && selectedGoogleConnection.isActive !== false && !selectedGoogleConnection.reconnectRequired);
   const hasInvalidCreationAccount = !editingEventId && !hasValidGoogleSelection;
-  const isGoogleAccountConnected = email => googleConnections.some(connection => !connection.reconnectRequired && connection.isActive !== false && connection.email.toLowerCase() === email.toLowerCase());
 
   const eventsByDay = useMemo(() => {
     const grouped = new Map();
@@ -881,10 +880,10 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
                       {googleCalendarStatus.reconciliation.pendingCount} pendientes de reconciliar
                     </button>
                   )}
-                  {COORDINATOR_EMAIL && !isGoogleAccountConnected(COORDINATOR_EMAIL) && (
+                  {COORDINATOR_EMAIL && !isGoogleAccountConnected(googleConnections, COORDINATOR_EMAIL) && (
                     <button type="button" onClick={() => connectGoogleCalendar(COORDINATOR_EMAIL)} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar coordinador</button>
                   )}
-                  {SHARED_MAILBOXES[0] && !isGoogleAccountConnected(SHARED_MAILBOXES[0]) && (
+                  {SHARED_MAILBOXES[0] && !isGoogleAccountConnected(googleConnections, SHARED_MAILBOXES[0]) && (
                     <button type="button" onClick={() => connectGoogleCalendar(SHARED_MAILBOXES[0])} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar social</button>
                   )}
               </div>
