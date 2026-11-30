@@ -34,8 +34,6 @@ say "Commit bajo prueba: ${ENSAYO_COMMIT:-desconocido}"
 pg_dump "$LOCAL" --schema-only --no-owner --no-acl > /tmp/work/esquema-antes.sql
 node ensayo/snapshot.mjs /tmp/work/antes.json || finish 5
 
-# Solo para el ensayo: mostrar todas las diferencias, no las primeras 20.
-sed -i "s/issues.slice(0, 20)/issues/" scripts/db-release-baseline.mjs
 say "== Comprobación previa (se espera que pida aplicar pasos) =="
 npm run -s db:release -- --check; say "check previo: código $?"
 
