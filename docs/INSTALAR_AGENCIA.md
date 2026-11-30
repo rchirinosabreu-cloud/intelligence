@@ -56,6 +56,8 @@ Las comprobaciones por instalación incluyen abrir el acceso en móvil y escrito
 
 Para habilitar Cotizaciones, configura el emisor jurídico colombiano, el dominio y el correo de la agencia. [Configuración del emisor y del envío](reglas/cotizaciones.md#envío-desde-una-instalación-de-agencia)
 
+La cuenta administradora o de gestión de proyectos puede abrir un cliente, entrar en **Redes conectadas** y elegir **Conectar página**. Facebook e Instagram comparten la autorización de Meta. LinkedIn y TikTok tienen sus propios botones. Los dominios de retorno y las aplicaciones del proveedor se configuran por instalación. [Guía de publicación y conexión de cuentas](SOCIAL_PUBLISHING.md)
+
 ## Ensayo con dos instalaciones
 
 El 30 de noviembre de 2026 se arrancaron estas dos instalaciones locales con la misma imagen comercial y datos ficticios. Cada una usó su propia red y volumen de base de datos.

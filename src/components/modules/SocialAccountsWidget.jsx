@@ -224,6 +224,7 @@ const SocialAccountsWidget = ({ clientId, canManage = false }) => {
     }
   });
 
+  const connecting = connectMeta.isPending || connectLinkedIn.isPending || connectTikTok.isPending;
   const handleDisconnect = async (account) => {
     const ok = await confirm({
       title: `Desconectar ${SOCIAL_PLATFORM_LABELS[account.platform] || account.platform}`,
@@ -289,16 +290,14 @@ const SocialAccountsWidget = ({ clientId, canManage = false }) => {
                 type="button"
                 aria-label={connectLabel}
                 title={connectLabel}
-                disabled={connectLinkedIn.isPending || connectTikTok.isPending}
+                disabled={connecting}
                 data-social-connect
                 className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white text-sm font-bold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-60 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 ${accounts.length ? 'w-9' : 'px-3'}`}
               >
-                {connectLinkedIn.isPending || connectTikTok.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {!accounts.length && <span>Conectar página</span>}
               </button>
             </DropdownMenuTrigger>
-            {/* Dos redes, dos maneras de conectar (23 de noviembre de 2026): en Meta se elige la página de
-                una lista; en LinkedIn su administrador inicia sesión y autoriza. */}
             <DropdownMenuContent align="end" className="w-64">
               <DropdownMenuItem onSelect={() => connectMeta.mutate()} className="gap-2" data-social-connect-meta>
                 <FacebookLogo className="h-4 w-4 shrink-0" aria-hidden="true" /><InstagramLogo className="h-4 w-4 shrink-0" aria-hidden="true" /> Facebook e Instagram
