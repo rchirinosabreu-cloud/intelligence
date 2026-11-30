@@ -105,7 +105,14 @@ function checkPublishedReceipts(base) {
     const published = readReceipts(historical);
     const current = readReceipts(root);
     for (const [index, receipt] of published.entries()) {
-      if (receipt.id !== current[index]?.id || receipt.checksum !== current[index]?.checksum) {
+      const step = current[index];
+      // Only the catalog verifiers have a versioned acceptance policy. SQL and the legacy
+      // migrations must retain their single original checksum.
+      const checkpoint = receipt.id === '0001-baseline' || receipt.id === '0003-verify-baseline';
+      const previousChecksums = checkpoint ? (step?.previousChecksums ?? []) : [];
+      const accepted = new Set([step?.checksum, ...previousChecksums]);
+      const publishedChecksums = [receipt.checksum, ...(receipt.previousChecksums ?? [])];
+      if (receipt.id !== step?.id || !publishedChecksums.every(hash => accepted.has(hash))) {
         failures.push(`Cambió el recibo publicado ${receipt.id}. Conserva el paso original, sus insumos y su orden. Añade la corrección en otra migración.`);
         break;
       }
