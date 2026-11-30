@@ -75,6 +75,21 @@ export const contractCycleAlerts = (contract, today) => {
     return alerts;
 };
 
+// La facturación del mes no se pide de una cuenta que ya tiene su cuenta de cobro emitida (Rodny, 30 de noviembre de
+// 2026: «eso no es tan cierto, la única cuenta que falta por enviar es la de Mio»; el aviso contaba 17). Hay clientes que
+// se cobran al empezar el mes y otros al cerrarlo, así que cuenta una emitida del mes del ciclo o del siguiente.
+const monthKey = (year, month) => `${year}-${String(month).padStart(2, '0')}`;
+export const billingMonthsOf = (cycleStart) => {
+    const [year, month] = String(cycleStart || '').split('-').map(Number);
+    if (!year || !month) return [];
+    return [monthKey(year, month), month === 12 ? monthKey(year + 1, 1) : monthKey(year, month + 1)];
+};
+/** `issuedMonths`: los meses («AAAA-MM») de las cuentas de cobro ya emitidas de ese cliente. */
+export const isCycleBilled = (cycleStart, issuedMonths = []) => {
+    const months = billingMonthsOf(cycleStart);
+    return issuedMonths.some((month) => months.includes(month));
+};
+
 /** El texto de cada aviso. Sin cifras: la campana también llega al celular. */
 export const cycleAlertText = (alert, clientName) => {
     const name = clientName || 'un cliente';
@@ -125,12 +140,20 @@ export const cycleBandDigest = (step, count, today) => {
         : { kind, level: step === 'RENOVACION_15' ? 'IMPORTANTE' : 'SEGUIMIENTO', subjectId: `RENOV:RESUMEN:${step}:${month}`, label: `Renovaciones · ${count} contratos`, message: cycleDigestText(step, count), url: '/clientes' };
 };
 
+/** El resumen de facturación cuando ya se emitieron algunas: con una sola, su nombre. */
+export const billingPendingNotice = (names, today) => {
+    if (names.length === 1) return { label: `Facturación · ${names[0]}`, message: `La cuenta de cobro de ${names[0]} sigue sin emitir: revisa su facturación.` };
+    const digest = cycleBandDigest('FACTURACION', names.length, today);
+    return { label: digest.label, message: digest.message };
+};
+
 /** Más de tres avisos del mismo paso para una persona salen en uno solo. */
 export const cycleDigestText = (step, count) => {
     switch (step) {
         case 'REVISION': return `${count} cuentas cierran el mes en tres días: revisa contenidos, jornadas y pendientes.`;
         case 'INFORME': return `${count} cuentas cierran el mes en dos días: prepara sus informes.`;
-        case 'FACTURACION': return `${count} cuentas cierran el mes en dos días: revisa su facturación.`;
+        // La ventana va de dos días antes del cierre a dos después: «en dos días» no siempre era cierto.
+        case 'FACTURACION': return `${count} cuentas están cerrando el mes sin su cuenta de cobro emitida: revisa su facturación.`;
         case 'CIERRE': return `${count} cuentas cerraron el mes: consolida entregables e informes.`;
         case 'RENOVACION_30': return `${count} contratos terminan en menos de 30 días: activa su renovación.`;
         case 'RENOVACION_15': return `${count} contratos terminan en menos de 15 días y su renovación sigue pendiente.`;

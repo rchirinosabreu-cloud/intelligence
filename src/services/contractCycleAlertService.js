@@ -6,6 +6,7 @@ import prisma from '../lib/prisma.js';
 import { createNotification } from './notificationService.js';
 import { activeAreaUserIds } from './teamAreaService.js';
 import { isWorkingTime } from '../lib/briaNudges.js';
+import { issuedMonthsByClient, clientCycleBilled } from './cycleBillingState.js';
 import { contractCycleAlerts, cycleAlertText, cycleDigestText, cycleBandNotice, cycleBandDigest, addDays } from '../lib/contractCycleAlerts.js';
 import { queueImportantNotice } from './importantNoticeService.js';
 
@@ -66,11 +67,14 @@ export const runContractCycleAlerts = async (db = prisma, { now = new Date(), no
         bySteps.get(step).push(item);
     };
     let sent = 0;
-    for (const contract of currentContracts(contracts, today)) {
+    const current = currentContracts(contracts, today);
+    const issued = await issuedMonthsByClient(db, current.map((contract) => contract.clientId), today);
+    for (const contract of current) {
         if (contract.client?.isArchived) continue;
         for (const alert of contractCycleAlerts(contract, today)) {
             const sameCycle = row => row.year === alert.cycle?.year && row.month === alert.cycle?.month;
             if (alert.step !== 'FACTURACION' && alert.cycle && contract.client?.monthlyCloses?.some(sameCycle)) continue;
+            if (alert.step === 'FACTURACION' && clientCycleBilled(issued, contract.clientId, alert.cycleKey)) continue;
             if (alert.step === 'INFORME' && contract.client?.monthlyReports?.some(row => sameCycle(row) && row.status === 'ENVIADO')) continue;
             if (alert.step.startsWith('RENOVACION') && contracts.some(next => next.clientId === contract.clientId && next.id !== contract.id
                 && next.status === 'ACTIVO' && next.startDate > contract.startDate && next.startDate <= addDays(contract.endDate, 1)

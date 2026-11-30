@@ -4,7 +4,7 @@ export function operationalNoticeMemory() {
         modulePermissions: { clientes: true, parrillas: true, financiero: false }, teamMember: { isActive: true, areas: ['ADMINISTRATIVA','PROJECT_MANAGEMENT','DIRECCION'] } };
     const data = {
         user:[actor], teamMember:[{userId:actor.id,...actor.teamMember}], notification:[],
-        importantNotice:[], client:[], clientContract:[], clientContractDecision:[], projectFormalization:[], collectionSetting:[], accountsReceivable:[], crmLead:[], crmActivity:[], collectionActivity:[],
+        importantNotice:[], client:[], clientContract:[], contractCycleAlert:[], clientContractDecision:[], projectFormalization:[], collectionSetting:[], accountsReceivable:[], crmLead:[], crmActivity:[], collectionActivity:[],
     };
     const match = (row, where={}) => Object.entries(where).every(([key,value]) => {
         if (key==='OR') return value.some(w=>match(row,w));
