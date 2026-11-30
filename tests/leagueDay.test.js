@@ -134,11 +134,11 @@ test('the clock point: a short clock, a forgotten clock, an overlapping session 
   assert.equal(only.habits.A_TIEMPO, null);
 });
 
-test('on time compares the Bogotá day of the closing with the date the task was born with, never the current date', () => {
+test('on time compares the Bogotá day of the closing with the date the task has when it is closed (Rodny, 30 de noviembre de 2026: «no importa si la fecha se movió»)', () => {
   const late = task({ completedAt: '2026-11-04T03:30:00.000Z', originalDueDate: `${DAY}T12:00:00.000Z` }); // 22:30 Bogotá del 3: a tiempo
   assert.equal(evaluateLeagueDay({ day: DAY, closedTasks: [late], sessions: [session()], overdueAtDawn: 0, returnedToday: 0 }).habits.A_TIEMPO, true);
   const moved = task({ completedAt: `${DAY}T20:00:00.000Z`, originalDueDate: '2026-11-02T12:00:00.000Z', dueDate: `${DAY}T12:00:00.000Z` });
-  assert.equal(evaluateLeagueDay({ day: DAY, closedTasks: [moved], sessions: [session()], overdueAtDawn: 0, returnedToday: 0 }).habits.A_TIEMPO, false, 'moving the due date does not help');
+  assert.equal(evaluateLeagueDay({ day: DAY, closedTasks: [moved], sessions: [session()], overdueAtDawn: 0, returnedToday: 0 }).habits.A_TIEMPO, true, 'a moved date counts as the date, whoever moved it');
   const undated = task({ originalDueDate: null, dueDate: null });
   assert.equal(evaluateLeagueDay({ day: DAY, closedTasks: [undated], sessions: [session()], overdueAtDawn: 0, returnedToday: 0 }).habits.A_TIEMPO, null, 'no date, nothing to compare');
   const mixed = evaluateLeagueDay({ day: DAY, closedTasks: [task(), task({ id: 't2', completedAt: `${DAY}T20:00:00.000Z`, originalDueDate: '2026-11-01T12:00:00.000Z' })], sessions: [session()], overdueAtDawn: 0, returnedToday: 0 });
@@ -268,13 +268,6 @@ test('los días guardados antes del 26 de noviembre suman sus tareas de publicar
   assert.equal(none.extras.PUBLICAR, 0, 'marked so the next start does not look again');
 });
 
-test('A tiempo se mide contra la última fecha que movió el cliente (Rodny, 26 de noviembre de 2026)', () => {
-  const byClient = task({ completedAt: `${DAY}T20:00:00.000Z`, originalDueDate: '2026-11-01T12:00:00.000Z', clientDueDate: DAY });
-  assert.equal(evaluateLeagueDay({ day: DAY, closedTasks: [byClient], sessions: [session()], overdueAtDawn: 0, returnedToday: 0 }).habits.A_TIEMPO, true);
-  const lateEvenSo = task({ completedAt: `${DAY}T20:00:00.000Z`, originalDueDate: '2026-11-01T12:00:00.000Z', clientDueDate: '2026-11-02' });
-  assert.equal(evaluateLeagueDay({ day: DAY, closedTasks: [lateEvenSo], sessions: [session()], overdueAtDawn: 0, returnedToday: 0 }).habits.A_TIEMPO, false, 'the client date is a date like any other: missing it is late');
-});
-
 test('horas con reloj: cada hora entera medida con reloj limpio en una tarea cerrada suma un punto de esfuerzo (Rodny, 28 de noviembre de 2026)', async () => {
   const { evaluateLeagueDay, cleanClockMs, withClockHours } = await import('../src/lib/leagueDay.js');
   const H = 60 * 60 * 1000;
@@ -291,4 +284,22 @@ test('horas con reloj: cada hora entera medida con reloj limpio en una tarea cer
   const saved = withClockHours({ extras: { ESFUERZO: 4 }, evidence: { ESFUERZO: '4 tareas cerradas.' } }, 1);
   assert.deepEqual(saved, { extras: { ESFUERZO: 5, HORAS: 1 }, evidence: { ESFUERZO: '4 tareas cerradas · +1 por una hora con reloj.' } });
   assert.equal(withClockHours({ extras: { HORAS: 0 } }, 2), null, 'a day already reviewed is not touched again');
+});
+
+test('el reajuste de fechas movidas solo sube Al día y A tiempo (Rodny, 30 de noviembre de 2026)', async () => {
+  const { withMovedDates } = await import('../src/lib/leagueDay.js');
+  const row = { habits: { AL_DIA: false, A_TIEMPO: false, RELOJ: false }, extras: { ESFUERZO: 4, PROPORCION: { A_TIEMPO: 0.5, RELOJ: 0.5 } }, evidence: { AL_DIA: 'Quedó 1 vencida.', A_TIEMPO: '2 de 4 a tiempo.' } };
+  const fresh = { habits: { AL_DIA: true, A_TIEMPO: false, RELOJ: false }, extras: { PROPORCION: { A_TIEMPO: 0.75 } }, evidence: { AL_DIA: 'Cerró la jornada sin nada vencido.', A_TIEMPO: '3 de 4 a tiempo.' } };
+  const next = withMovedDates(row, fresh);
+  assert.deepEqual(next.upgraded, ['AL_DIA', 'A_TIEMPO']);
+  assert.equal(next.habits.AL_DIA, true);
+  assert.equal(next.habits.RELOJ, false, 'other habits are never touched');
+  assert.deepEqual(next.extras.PROPORCION, { A_TIEMPO: 0.75, RELOJ: 0.5 });
+  assert.equal(next.evidence.A_TIEMPO, '3 de 4 a tiempo.');
+  assert.equal(withMovedDates({ ...row, extras: next.extras }, fresh), null, 'a reviewed day is not reviewed twice');
+  const worse = withMovedDates({ habits: { AL_DIA: true, A_TIEMPO: false }, extras: { PROPORCION: { A_TIEMPO: 0.8 } }, evidence: {} },
+    { habits: { AL_DIA: false, A_TIEMPO: false }, extras: { PROPORCION: { A_TIEMPO: 0.5 } }, evidence: { AL_DIA: 'x' } });
+  assert.equal(worse.habits.AL_DIA, true, 'nothing goes down');
+  assert.deepEqual(worse.extras.PROPORCION, { A_TIEMPO: 0.8 });
+  assert.equal(worse.extras.FECHAS, 0);
 });

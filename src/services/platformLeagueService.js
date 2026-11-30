@@ -9,8 +9,7 @@
 import prisma from '../lib/prisma.js';
 import { bogotaDate, isBusinessDay } from '../lib/colombiaBusinessDays.js';
 import { bogotaClock } from '../lib/briaNudges.js';
-import { CLIENT_DUE_DATE_KIND } from '../lib/taskChanges.js';
-import { evaluateLeagueDay, isProductionWork, isoWeekKey, isoWeekRange, openWindowOf, previousWeekRange, workRecordFromTrace, withPublicationEffort, withReceivableEffort, RECEIVABLE_EFFORT_UNTIL, withClockHours, cleanClockMs, HOUR_MS } from '../lib/leagueDay.js';
+import { evaluateLeagueDay, isProductionWork, isoWeekKey, isoWeekRange, openWindowOf, previousWeekRange, workRecordFromTrace, withPublicationEffort, withReceivableEffort, RECEIVABLE_EFFORT_UNTIL, withClockHours, cleanClockMs, HOUR_MS, withMovedDates, MOVED_DATES_UNTIL } from '../lib/leagueDay.js';
 import { CAMERA_POINTS, KUDOS_WEEKLY, MEETING_POINTS, MEETING_WINNERS_PER_WEEK, RECOGNITION_POINTS, LEAGUE_RECOGNITION_KINDS, recognitionPoints, recognitionPointsById, kudosScore, leagueRank, leaguePodiumGroups, leagueNextStep, leagueScore, leagueWeekLabel, summarizeDays, todayPoints, trackScale } from '../lib/platformLeague.js';
 import { getSidecarPool } from '../lib/sidecarPool.js';
 import { canUseLeague } from '../lib/leagueVisibility.js';
@@ -20,7 +19,8 @@ import { createDailyReadingRepository } from './dailyReadingRepository.js';
 import { createPlatformLeagueRepository } from './platformLeagueRepository.js';
 import { createLeagueAreaSources } from './leagueAreaSources.js';
 import { closeViewsFor } from './caughtUpAtCloseService.js';
-import { caughtUpAtClose, dayCloseCutoff, dayCloseLabel } from './recognitionRules.js';
+import { CAUGHT_UP_MIN_CLOSED, CAUGHT_UP_POLICY, caughtUpAtClose, dayCloseCutoff, dayCloseLabel } from './recognitionRules.js';
+import { insertRecognitionAward, recognitionTransaction } from './recognitionService.js';
 import { hasRealContext } from '../lib/leagueAreaChecks.js';
 import { memberAreas } from '../lib/teamAreas.js';
 import { AD_BUDGET_INCLUDE, describeBudget } from './adBudgetService.js';
@@ -62,6 +62,8 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
   let receivableEffortCounted = !repo.daysWithoutReceivableEffort;
   // Y con las horas con reloj de los días guardados antes del 28 de noviembre (`countClockHours`).
   let clockHoursCounted = !repo.daysWithoutClockHours;
+  // Y con las fechas movidas, que ya no restan Al día ni A tiempo (`countMovedDates`, días hasta el 30 de noviembre).
+  let movedDatesCounted = !repo.daysWithoutMovedDates;
   // Las fuentes de cada área (Rodny, 12 de noviembre de 2026). Parrillas y Pautas se leen con sus reglas de siempre solo
   // con la base real; una base inyectada (las pruebas) nunca cae por defecto a Operación, que lee la base de `.env`.
   const area = areaSources || (db === prisma
@@ -123,15 +125,10 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
       // Un primero anterior al reinicio no convierte al segundo en ganador.
       const opener = firstTrace === undefined ? undefined : firstTrace && new Date(firstTrace.occurredAt) >= startedAt ? (() => { const member = memberOfUser.get(firstTrace.actorId); return member ? { memberId: member.id, name: firstName(member.name), at: firstTrace.occurredAt } : null; })() : null;
       const closedIds = closed.map((task) => task.id);
-      const [states, taskSessions, clientMoves] = closedIds.length ? await Promise.all([
+      const [states, taskSessions] = closedIds.length ? await Promise.all([
         db.recognitionTaskState.findMany({ where: { taskId: { in: closedIds } }, select: { taskId: true, originalDueDate: true, firstCompletedAt: true } }),
-        db.taskWorkSession.findMany({ where: { taskId: { in: closedIds } }, select: { taskId: true, workerId: true, durationMs: true, closeReason: true, isOverlapping: true } }),
-        // Las fechas que movió el cliente (Rodny, 26 de noviembre de 2026): «A tiempo» se mide contra la última de ellas.
-        typeof db.taskChangeEvent?.findMany === 'function'
-          ? db.taskChangeEvent.findMany({ where: { taskId: { in: closedIds }, kind: CLIENT_DUE_DATE_KIND, occurredAt: { lt: end } }, orderBy: { occurredAt: 'asc' }, select: { taskId: true, toValue: true } })
-          : []
-      ]) : [[], [], []];
-      const clientDue = new Map(clientMoves.filter((move) => /^\d{4}-\d{2}-\d{2}$/.test(String(move.toValue || ''))).map((move) => [move.taskId, move.toValue]));
+        db.taskWorkSession.findMany({ where: { taskId: { in: closedIds } }, select: { taskId: true, workerId: true, durationMs: true, closeReason: true, isOverlapping: true } })
+      ]) : [[], []];
       const originalDue = new Map(states.map((row) => [row.taskId, row.originalDueDate]));
       const firstClosed = new Map(states.map((row) => [row.taskId, row.firstCompletedAt]));
       const overdueAtDawn = new Map((snapshot?.people || []).map((person) => [person.id, snapshotOverdueCount(person.metrics, dayKey)]));
@@ -161,7 +158,7 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
         const measuredMs = mine.filter((session) => session.closeReason !== 'DECLARED').reduce((sum, session) => sum + Number(session.durationMs || 0), 0);
         const declared = mine.some((session) => session.closeReason === 'DECLARED');
         const clockMs = cleanClockMs(mine);
-        bucket.closedTasks.push({ id: task.id, title: task.title, completedAt: task.completedAt, dueDate: task.dueDate, originalDueDate: originalDue.get(task.id) || task.dueDate, clientDueDate: clientDue.get(task.id) || null, firstCompletedAt: firstClosed.get(task.id) || null, measuredMs, clockMs, declared,
+        bucket.closedTasks.push({ id: task.id, title: task.title, completedAt: task.completedAt, dueDate: task.dueDate, originalDueDate: originalDue.get(task.id) || task.dueDate, firstCompletedAt: firstClosed.get(task.id) || null, measuredMs, clockMs, declared,
           production: isProductionWork({ title: task.title, aiCategory: task.aiCategory }) || bucket.productionDays.length > 0 });
       }
       for (const session of daySessions) {
@@ -277,6 +274,48 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
       return added;
     },
 
+    /**
+     * Rodny, 30 de noviembre de 2026: «no importa si la fecha se movió … levanta esa restricción y reparte los puntos
+     * correspondientes». Vuelve a juzgar Al día y A tiempo de los días ya guardados con la regla nueva y solo sube: lo
+     * que ya estaba cumplido se queda, lo que ahora se cumple se paga, y nadie pierde puntos. Quien ahora gana Al día y
+     * cumplía la insignia ese día la recibe con la hora del cierre.
+     */
+    async countMovedDates() {
+      const rows = await repo.daysWithoutMovedDates(MOVED_DATES_UNTIL);
+      if (!rows.length) return { days: 0, upgraded: 0, awards: 0 };
+      const byDay = new Map();
+      for (const row of rows) byDay.set(row.day_key, [...(byDay.get(row.day_key) || []), row]);
+      const saves = [], caughtUp = [];
+      let upgraded = 0;
+      for (const [dayKey, dayRows] of byDay) {
+        const { members, byMember } = await this.readDay(dayKey);
+        const userOf = new Map(members.map((member) => [member.id, member.user]));
+        for (const row of dayRows) {
+          const bucket = byMember.get(row.member_id);
+          const next = withMovedDates(row, bucket ? evaluateLeagueDay({ day: dayKey, ...bucket }) : null);
+          if (!next) continue;
+          saves.push({ day_key: row.day_key, member_id: row.member_id, habits: next.habits, extras: next.extras, evidence: next.evidence });
+          upgraded += next.upgraded.length;
+          const user = userOf.get(row.member_id);
+          const close = bucket?.closeState;
+          if (next.upgraded.includes('AL_DIA') && next.habits.AL_DIA === true && user?.id && hasModulePermission(user, 'gestion')
+            && close && Number(close.pending) === 0 && Number(close.closed) >= CAUGHT_UP_MIN_CLOSED) caughtUp.push({ dayKey, userId: user.id, closed: Number(close.closed) });
+        }
+      }
+      if (saves.length) await repo.saveDays(saves);
+      let awards = 0;
+      if (caughtUp.length && typeof db.$transaction === 'function') await recognitionTransaction(db, async (tx) => {
+        for (const item of caughtUp) {
+          const cutoff = dayCloseCutoff(item.dayKey);
+          const id = await insertRecognitionAward(tx, { kind: 'CAUGHT_UP', recipientId: item.userId, at: cutoff, ruleVersion: 4,
+            evidence: { policy: CAUGHT_UP_POLICY, closedToday: item.closed, cutoff: cutoff.toISOString(), reajuste: 'fechas-movidas' } });
+          if (id) awards += 1;
+        }
+      });
+      logger.info(`[Liga] Fechas movidas: ${byDay.size} días revisados, ${upgraded} hábitos subidos, ${awards} insignias Al día entregadas.`);
+      return { days: byDay.size, upgraded, awards };
+    },
+
     async runAutomatic() {
       if (!publicationEffortCounted) {
         try { await this.countPublicationEffort(); publicationEffortCounted = true; }
@@ -289,6 +328,10 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
       if (!clockHoursCounted) {
         try { await this.countClockHours(); clockHoursCounted = true; }
         catch (error) { logger.error('[Liga] No se pudieron sumar las horas con reloj:', error?.message || error); }
+      }
+      if (!movedDatesCounted) {
+        try { await this.countMovedDates(); movedDatesCounted = true; }
+        catch (error) { logger.error('[Liga] No se pudo hacer el reajuste de las fechas movidas:', error?.message || error); }
       }
       const at = now();
       const today = bogotaDate(at), monthKey = monthOf(today);

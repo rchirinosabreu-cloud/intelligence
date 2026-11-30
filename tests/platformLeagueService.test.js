@@ -32,7 +32,7 @@ const fakeDb = ({ closeViewsOverride = null } = {}) => ({
       // Lo cerrado el 3: Rodny con reloj y avance, a tiempo; Helen con tiempo declarado y sin avance, tarde.
       return [
         { id: 't-r', title: 'Reel', status: 'REALIZADA', assigneeId: 'm-rodny', completedAt: at(`${DAY}T20:00:00.000Z`), dueDate: at(`${DAY}T12:00:00.000Z`) },
-        { id: 't-h', title: 'Caption', status: 'REALIZADA', assigneeId: 'm-helen', completedAt: at(`${DAY}T21:00:00.000Z`), dueDate: at(`${DAY}T12:00:00.000Z`) }
+        { id: 't-h', title: 'Caption', status: 'REALIZADA', assigneeId: 'm-helen', completedAt: at(`${DAY}T21:00:00.000Z`), dueDate: at('2026-11-02T12:00:00.000Z') }
       ].filter(() => select);
     }
   },
@@ -602,4 +602,35 @@ test('al arrancar, los días guardados suman sus horas con reloj una sola vez (R
   assert.equal(repo.days.get('2026-11-26:m-rodny').extras.ESFUERZO, 1, 'a forgotten clock of 10 hours does not count');
   assert.equal(repo.days.get('2026-11-26:m-rodny').extras.HORAS, 0);
   assert.equal(await service.countClockHours(), 0, 'the second start finds nothing left');
+});
+
+test('al arrancar, el reajuste de fechas movidas sube los días guardados una sola vez y entrega la insignia Al día (Rodny, 30 de noviembre de 2026)', async () => {
+  const repo = fakeRepo();
+  await repo.saveDays([
+    { day_key: '2026-11-26', member_id: 'm-sara', habits: { AL_DIA: false, A_TIEMPO: false }, extras: { ESFUERZO: 3, PROPORCION: { A_TIEMPO: 0.5 } }, evidence: { AL_DIA: 'Quedó 1 vencida.' } },
+    { day_key: '2026-12-01', member_id: 'm-sara', habits: { AL_DIA: false }, extras: {}, evidence: {} },
+  ]);
+  repo.daysWithoutMovedDates = async (until) => [...repo.days.values()].filter((row) => row.day_key <= until && !('FECHAS' in (row.extras || {})));
+  const awards = [];
+  const db = fakeDb();
+  db.$transaction = async (work) => work({ $executeRaw: async () => 0,
+    recognitionAward: { createMany: async ({ data }) => { awards.push(...data); return { count: data.length }; } },
+    operationalTraceEvent: { create: async () => ({}) } });
+  const service = createPlatformLeagueService({ db, repository: repo, snapshots, now: () => at(`${DAY}T19:00:00.000Z`), logger: { info() {}, error() {} } });
+  service.readDay = async (dayKey) => ({ dayKey, members: [{ id: 'm-sara', user: { id: 'u-sara', role: 'ADMIN', isActive: true } }],
+    byMember: new Map([['m-sara', { memberId: 'm-sara', closedTasks: [
+      { id: 't1', title: 'Reel', completedAt: at('2026-11-26T15:00:00Z'), dueDate: at('2026-11-28T12:00:00Z'), originalDueDate: at('2026-11-25T12:00:00Z') },
+      { id: 't2', title: 'Post', completedAt: at('2026-11-26T16:00:00Z'), dueDate: at('2026-11-26T12:00:00Z') },
+    ], createdTasks: [], sessions: [], overdueAtDawn: 0, returnedToday: 0, closeState: { closed: 2, pending: 0, pendingTasks: [], open: false, closeLabel: '17:00' } }]]) });
+  const result = await service.countMovedDates();
+  assert.deepEqual(result, { days: 1, upgraded: 2, awards: 1 });
+  const day = repo.days.get('2026-11-26:m-sara');
+  assert.equal(day.habits.AL_DIA, true);
+  assert.equal(day.habits.A_TIEMPO, true, 'the moved task counts with the date it has');
+  assert.equal(day.extras.PROPORCION, undefined);
+  assert.equal(day.extras.ESFUERZO, 3);
+  assert.equal(awards[0].kind, 'CAUGHT_UP');
+  assert.equal(awards[0].dayKey, '2026-11-26');
+  assert.equal(repo.days.get('2026-12-01:m-sara').extras.FECHAS, undefined, 'only days up to November 30');
+  assert.deepEqual(await service.countMovedDates(), { days: 0, upgraded: 0, awards: 0 }, 'the second start finds nothing left');
 });

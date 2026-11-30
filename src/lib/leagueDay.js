@@ -36,12 +36,12 @@ export const bogotaDayOf = (value) => {
 };
 
 /**
- * La fecha con la que nació la tarea se guarda al mediodía UTC: su día es el de esa fecha en UTC. Si el cliente la movió
- * (Rodny, 26 de noviembre de 2026), vale la última fecha que puso el cliente: esa espera no es de la persona.
+ * La fecha de entrega se guarda al mediodía UTC: su día es el de esa fecha en UTC. Vale la fecha que la tarea tiene al
+ * cerrarse (Rodny, 30 de noviembre de 2026: «no importa quien la mueva … no importa si la fecha se movió»). Antes se medía
+ * contra la fecha con la que nació la tarea, salvo que la hubiera movido el cliente.
  */
 const dueDayOf = (task) => {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(task?.clientDueDate || ''))) return task.clientDueDate;
-  const value = task?.originalDueDate || task?.dueDate || null;
+  const value = task?.dueDate || task?.originalDueDate || null;
   if (!value) return null;
   const time = value instanceof Date ? value.getTime() : Date.parse(value);
   return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : null;
@@ -401,4 +401,37 @@ export function withClockHours(row, hours = 0) {
     extras: { ...nextExtras, [EFFORT_KEY]: (Number(extras[EFFORT_KEY]) || 0) + count },
     evidence: { ...(row?.evidence || {}), [EFFORT_KEY]: nextText },
   };
+}
+
+/**
+ * Fechas movidas en los días ya guardados (Rodny, 30 de noviembre de 2026: «no importa si la fecha se movió … levanta
+ * esa restricción y reparte los puntos correspondientes»). Recibe el día guardado y el mismo día juzgado otra vez con
+ * la regla nueva, y solo sube Al día y A tiempo: un hábito perdido que ahora se cumple pasa a cumplido, y uno que sigue
+ * perdido conserva la parte pagada más alta. Nada baja. `FECHAS` marca que el día ya se revisó; devuelve `null` si ya.
+ */
+export const MOVED_DATES_KEY = 'FECHAS';
+export const MOVED_DATES_UNTIL = '2026-11-30';
+const MOVED_DATE_HABITS = ['AL_DIA', 'A_TIEMPO'];
+export function withMovedDates(row, fresh) {
+  const extras = row?.extras || {};
+  if (extras[MOVED_DATES_KEY] !== undefined) return null;
+  const habits = { ...(row?.habits || {}) }, evidence = { ...(row?.evidence || {}) };
+  const proportion = { ...(extras[PROPORTION_KEY] || {}) };
+  const upgraded = [];
+  for (const key of MOVED_DATE_HABITS) {
+    if (!fresh || habits[key] !== false) continue;
+    const share = Number(fresh.extras?.[PROPORTION_KEY]?.[key]) || 0;
+    if (fresh.habits?.[key] === true) {
+      habits[key] = true;
+      delete proportion[key];
+    } else if (fresh.habits?.[key] === false && share > (Number(proportion[key]) || 0)) {
+      proportion[key] = share;
+    } else continue;
+    if (fresh.evidence?.[key]) evidence[key] = fresh.evidence[key];
+    upgraded.push(key);
+  }
+  const nextExtras = { ...extras, [MOVED_DATES_KEY]: upgraded.length ? upgraded : 0 };
+  if (Object.keys(proportion).length) nextExtras[PROPORTION_KEY] = proportion;
+  else delete nextExtras[PROPORTION_KEY];
+  return { habits, extras: nextExtras, evidence, upgraded };
 }

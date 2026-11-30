@@ -9,9 +9,6 @@ import { hasModulePermission } from '../config/security.js';
 import { activeTaskSourceWhere } from '../lib/taskRetirement.js';
 import { hasTaskParticipations, taskParticipations } from '../lib/taskParticipation.js';
 import { completedTaskParticipationWhere, taskForMember, taskParticipationSelect } from '../lib/taskParticipationMetrics.js';
-import { areaEquityActive } from '../lib/leagueAreaChecks.js';
-import { memberHasArea } from '../lib/teamAreas.js';
-import { CLIENT_DUE_DATE_KIND } from '../lib/taskChanges.js';
 import { CAUGHT_UP_AWARD_WINDOW_MS, CAUGHT_UP_POLICY, caughtUpAtClose, dayCloseCutoff } from './recognitionRules.js';
 import { insertRecognitionAward, recognitionTransaction } from './recognitionService.js';
 
@@ -24,34 +21,13 @@ export const CAUGHT_UP_CHECK_MS = 10 * 60 * 1000;
 export async function closeViewsFor(tx, { day, memberIds }) {
   const dayStart = new Date(`${day}T05:00:00.000Z`), cutoff = dayCloseCutoff(day);
   const nextUtcDay = new Date(Date.parse(`${day}T00:00:00.000Z`) + 86_400_000);
-  // «Sin tener que mover fechas» (Rodny, 21 de noviembre de 2026): lo que vencía ese día o antes y se reprogramó durante
-  // la jornada sigue contando con la fecha que tenía. Vale la primera fecha del día si se movió varias veces.
-  // Excepción (Rodny, 23 de noviembre de 2026: «si quien le mueve las tareas a esta persona … es alguien con rol de
-  // admin o project manager, entonces sí aplicaría poder obtener el logro»): la reprogramación que decide un
-  // administrador o un project manager sobre la tarea de OTRA persona no le cuenta a esa persona. Mover las propias
-  // sigue contando, también para ellos.
-  const movesOf = new Map();
-  if (areaEquityActive(day) && typeof tx.taskChangeEvent?.findMany === 'function') {
-    // Tampoco cuenta la que se marcó como movida por el cliente (Rodny, 26 de noviembre de 2026).
-    const events = await tx.taskChangeEvent.findMany({ where: { kind: { in: ['DUE_DATE', CLIENT_DUE_DATE_KIND] }, occurredAt: { gte: dayStart, lt: cutoff } }, orderBy: { occurredAt: 'asc' },
-      select: { taskId: true, kind: true, fromValue: true, toValue: true, actor: { select: { role: true, teamMember: { select: { id: true, areas: true, role: true } } } } } });
-    const byClient = new Set(events.filter((event) => event.kind === CLIENT_DUE_DATE_KIND).map((event) => `${event.taskId}:${event.fromValue}:${event.toValue}`));
-    const moves = events.filter((event) => event.kind !== CLIENT_DUE_DATE_KIND && !byClient.has(`${event.taskId}:${event.fromValue}:${event.toValue}`));
-    for (const move of moves) {
-      const from = /^\d{4}-\d{2}-\d{2}/.test(String(move.fromValue || '')) ? String(move.fromValue).slice(0, 10) : null;
-      if (!from || from > day) continue;
-      // «Rol de admin o project manager»: el rol del sistema manda (ADMIN, PROJECT_MANAGER); el área de Equipo también vale.
-      const manager = ['ADMIN', 'PROJECT_MANAGER'].includes(move.actor?.role) || memberHasArea(move.actor?.teamMember, 'PROJECT_MANAGEMENT');
-      if (!movesOf.has(move.taskId)) movesOf.set(move.taskId, []);
-      movesOf.get(move.taskId).push({ from, manager, actorMemberId: move.actor?.teamMember?.id || null });
-    }
-  }
-  const movedFromFor = (taskId, memberId) => (movesOf.get(taskId) || []).find((move) => !(move.manager && move.actorMemberId !== memberId))?.from || null;
+  // Mover una fecha ya no resta (Rodny, 30 de noviembre de 2026: «no importa quien la mueva … no importa si la fecha se
+  // movió, levanta esa restricción»). Antes, lo que vencía ese día y se reprogramaba durante la jornada seguía contando
+  // con la fecha que tenía; ahora vale la fecha que la tarea tiene al cierre.
   const tasks = await tx.task.findMany({
     where: { AND: [activeTaskSourceWhere, { OR: [
       completedTaskParticipationWhere({ gte: dayStart }),
-      { status: { not: 'REALIZADA' }, OR: [{ dueDate: { lt: nextUtcDay } }, { focusDeadlineAt: { lt: cutoff } }] },
-      ...(movesOf.size ? [{ id: { in: [...movesOf.keys()] }, status: { not: 'REALIZADA' } }] : [])
+      { status: { not: 'REALIZADA' }, OR: [{ dueDate: { lt: nextUtcDay } }, { focusDeadlineAt: { lt: cutoff } }] }
     ] }] },
     select: { id: true, title: true, status: true, assigneeId: true, completedAt: true, dueDate: true, focusDeadlineAt: true, ...taskParticipationSelect }
   });
@@ -61,8 +37,7 @@ export async function closeViewsFor(tx, { day, memberIds }) {
     for (const memberId of participants) {
       if (!viewsOf.has(memberId)) continue;
       const view = taskForMember(task, memberId);
-      const movedFrom = view ? movedFromFor(task.id, memberId) : null;
-      if (view) viewsOf.get(memberId).push(movedFrom ? { ...view, movedFrom } : view);
+      if (view) viewsOf.get(memberId).push(view);
     }
   }
   return viewsOf;
