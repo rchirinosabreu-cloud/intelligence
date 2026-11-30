@@ -1,13 +1,27 @@
 /* Only explicitly branded actions and navigation use these colors. */
 @media (forced-colors: none) {
-  [data-agency-accent] .agency-brand-action {
+  [data-agency-accent] .agency-brand-action,
+  .dark [data-agency-accent] .agency-brand-action {
     color: var(--agency-on-accent);
     background-color: var(--agency-accent);
     background-image: none;
     box-shadow: inset 0 0 0 1px currentColor;
   }
-  [data-agency-accent] .agency-brand-action svg { color: inherit; }
-  [data-agency-accent] .agency-brand-action:hover { text-decoration: underline; }
+  [data-agency-accent] .agency-brand-action svg,
+  .dark [data-agency-accent] .agency-brand-action svg { color: inherit; }
+  [data-agency-accent] { --agency-link: color-mix(in srgb, var(--agency-accent) 45%, black); }
+  .dark [data-agency-accent] { --agency-link: color-mix(in srgb, var(--agency-accent) 45%, white); }
+  [data-agency-accent] .agency-brand-link, .dark [data-agency-accent] .agency-brand-link {
+    color: var(--agency-link);
+    min-height: 2.75rem;
+  }
+  [data-agency-accent][data-agency-auth] form label svg { color: var(--agency-link); }
+  [data-agency-accent][data-agency-auth] form input:focus-visible {
+    outline: 2px solid var(--agency-link);
+    outline-offset: 2px;
+  }
+  [data-agency-accent] .agency-brand-action:hover,
+  [data-agency-accent] .agency-brand-link:hover { text-decoration: underline; }
 }
 [data-agency-accent] .agency-brand-action:focus-visible {
   outline: 2px solid CanvasText;

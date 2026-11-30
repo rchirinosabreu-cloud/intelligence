@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from '@/components/ui/icons';
+import { FirstAccessBrand, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
 import { useAgency } from '@/context/AgencyContext';
 import { useAuth } from '../context/AuthContext';
 import MfaEnrollment, { secondaryButtonClass } from './security/MfaEnrollment';
@@ -24,8 +25,8 @@ const ForceMfaEnrollment = () => {
 
     return (
         <div className="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white">
-            <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-10">
-                {agency.originalBrand && <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-14 w-auto self-start object-contain" />}
+            <main data-agency-auth {...agencyBrandAttributes(agency)} className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-6 py-10">
+                <FirstAccessBrand agency={agency} logoClassName="mb-7 h-14 w-auto self-start object-contain" />
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">Hola, {currentUser?.name || agency.name}.</p>
                 <h1 className="mt-3 flex items-center gap-3 text-3xl font-bold tracking-tight">
                     <ShieldCheck className="h-8 w-8 text-brand-green-deep dark:text-brand-green" />
