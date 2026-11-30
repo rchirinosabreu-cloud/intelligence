@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **603 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **604 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -472,6 +472,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | PUT | `/production-days/by-task/:taskId/evidence` | Sesión | — | módulo gestion |
 | GET | `/production-days/clients` | Sesión | — | módulo actividad |
 | POST | `/public/commercial-request` | Formulario público · consentimiento | crm | — |
+| GET | `/public/commercial-request/config` | Pública · aviso de privacidad del formulario | crm | — |
 | GET | `/public/parrilla/:token` | Enlace de la parrilla compartida | parrillas | — |
 | POST | `/public/parrilla/:token/items/:id/approve` | Enlace de la parrilla compartida | parrillas | — |
 | POST | `/public/parrilla/:token/items/:id/comment` | Enlace de la parrilla compartida | parrillas | — |

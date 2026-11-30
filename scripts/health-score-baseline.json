@@ -55,7 +55,6 @@
     "src/components/public/PrivacyPolicy.jsx",
     "src/components/public/Quotations/PublicQuotation.jsx",
     "src/components/public/TermsOfService.jsx",
-    "src/components/team/InitialAccessDialog.jsx",
     "src/config/security.js",
     "src/content/publicHelpContent.js",
     "src/controllers/proxyController.js",

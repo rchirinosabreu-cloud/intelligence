@@ -64,6 +64,8 @@ Las comprobaciones por instalación incluyen abrir el acceso en móvil y escrito
 
 Para habilitar Cotizaciones, configura el emisor jurídico colombiano, el dominio y el correo de la agencia. [Configuración del emisor y del envío](reglas/cotizaciones.md#envío-desde-una-instalación-de-agencia)
 
+Si el plan incluye CRM, configura el responsable legal, la dirección HTTPS de la política de privacidad y la versión del aviso en `agency.env` antes de abrir el formulario público `/solicitud`. El CRM interno puede usarse mientras la agencia prepara su aviso. [Configuración del formulario comercial](reglas/crm.md)
+
 La cuenta administradora o de gestión de proyectos puede abrir un cliente, entrar en **Redes conectadas** y elegir **Conectar página**. Facebook e Instagram comparten la autorización de Meta. LinkedIn y TikTok tienen sus propios botones. Los dominios de retorno y las aplicaciones del proveedor se configuran por instalación. [Guía de publicación y conexión de cuentas](SOCIAL_PUBLISHING.md)
 
 ## Ensayo con dos instalaciones

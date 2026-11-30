@@ -23,6 +23,7 @@ jobs:
           node tests/browser/agencyBranding.mjs
           node tests/browser/agencyClientOperator.mjs
           node tests/browser/agencyQuotationBrand.mjs
+          node tests/browser/agencyCommercialRequest.mjs
           node --test tests/browser/teamInitialAccess.mjs
 
   validate:
