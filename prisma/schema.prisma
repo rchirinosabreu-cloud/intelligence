@@ -215,6 +215,7 @@ model DataSubjectRequest {
 }
 
 model User {
+  metaPageAuthorizations MetaPageAuthorization[]
   taskChangeEvents  TaskChangeEvent[] @relation("TaskChangeActor")
   aiGovernanceSystems         AiGovernanceSystem[]
   aiGovernanceRisks           AiGovernanceRisk[]
@@ -728,6 +729,7 @@ model Client {
   contentPlans        ContentPlan[]
   flowMessages        FlowMessage[]
   integrations        Integration[]
+  metaPageAuthorizations MetaPageAuthorization[]
   socialAccounts      ClientSocialAccount[]
   adAccounts          ClientAdAccount[]
   adBudgets           AdBudget[]
@@ -1310,6 +1312,18 @@ model ContentItemFinalAsset {
 /// guarda cifrado con ENCRYPTION_KEY y nunca viaja al navegador. Un cliente puede tener varias cuentas
 /// (PromoGroup y Endova; Foobespain, Wine & Wonder y Wine Summit): las filas de una misma página
 /// comparten `pageId`, y `isPrimary` marca la primera que se conectó, que va primero en las listas.
+model MetaPageAuthorization {
+  id          String   @id
+  clientId    String
+  actorId     String
+  sealedGrant String
+  expiresAt   DateTime @db.Timestamptz(3)
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
 model ClientSocialAccount {
   id             String              @id @default(uuid())
   clientId       String

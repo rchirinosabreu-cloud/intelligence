@@ -15,6 +15,7 @@
 //   su frase rompe CI, así Bria crece con la plataforma sin que nadie se acuerde de avisarle.
 
 export const PLATFORM_EXCLUDED = [
+  { match: /^\w+ \/social\/meta\/(status|start|exchange|link)$/, reason: 'autorización de Meta vinculada a la sesión del administrador en pantalla' },
   { match: /^POST \/dashboard\/announcements\/:id\/response$/, reason: 'apertura o cierre personal del anuncio: solo se registra al actuar en su pantalla; Bria no puede declarar que alguien lo abrió ni cerrar su aviso por él' },
   { match: /^\w+ \/drive\/folders\/[^/]+\/(password|unlock|lock)$/, reason: 'las contraseñas y el desbloqueo de carpetas se gestionan solo en Drive; las claves nunca se solicitan ni pasan por Bria' },
   { match: /^\w+ \/(public|quotations\/public|login|password-reset|services-catalog)(\/|$)/, reason: 'puerta pública o de inicio de sesión' },
