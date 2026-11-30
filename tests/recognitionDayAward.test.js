@@ -81,3 +81,24 @@ test('un primer cierre también suma los recierres del día para llegar a ocho',
   await finishTaskRecognition(run.tx, run.before, closedNow, at);
   assert.deepEqual(run.created.map(item => item.kind), ['DAILY_EIGHT']);
 });
+
+// Rodny, 30 de noviembre de 2026: «terminó su parte y debe contarle como tarea».
+test('«On fire» suma las partes terminadas en tareas compartidas, también al cerrar una tarea propia', async () => {
+  const { finishTaskRecognition, finishSharedPartRecognition } = await import('../src/services/recognitionService.js');
+  const owner = onFireTx({ firstToday: 7, reclosedBefore: [], state: { taskId: 't-now', firstCompletedAt: null, dayKey: null, originalDueDate: null } });
+  owner.tx.taskCollaborator = { count: async () => 1 };
+  owner.tx.recognitionTaskState.count = async ({ where }) => where.taskId ? 0 : where.weekKey ? 20 : where.recipientId ? 7 : 5;
+  await finishTaskRecognition(owner.tx, owner.before, closedNow, at);
+  assert.deepEqual(owner.created.map(item => item.kind), ['DAILY_EIGHT'], 'seven own tasks plus one shared part');
+
+  const part = onFireTx({ firstToday: 7, reclosedBefore: [], state: null });
+  part.tx.taskCollaborator = { count: async () => 1 };
+  part.tx.task.findMany = async () => [];
+  assert.ok(await finishSharedPartRecognition(part.tx, { memberId: 'm1', userId: 'u1', taskId: 't-shared', at }));
+  assert.deepEqual(part.created.map(item => [item.kind, item.taskId, item.dedupeKey]), [['DAILY_EIGHT', 't-shared', 'v1:DAILY_EIGHT:u1:2026-11-25']]);
+
+  const short = onFireTx({ firstToday: 5, reclosedBefore: [], state: null });
+  short.tx.taskCollaborator = { count: async () => 1 };
+  short.tx.task.findMany = async () => [];
+  assert.equal(await finishSharedPartRecognition(short.tx, { memberId: 'm1', userId: 'u1', taskId: 't-shared', at }), null);
+});

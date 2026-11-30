@@ -7,7 +7,7 @@ import { RETURN_REASONS, REOPEN_REASONS } from '../lib/taskTiming.js';
 import { publicationTaskCloseProblem } from '../lib/socialPublishing.js';
 import { isPublicationTask } from '../lib/contentTaskReciprocity.js';
 import { MIN_MEASURED_MS, DECLARED_CLOSE_REASON } from '../lib/declaredTime.js';
-import { recognitionTransaction, prepareTaskRecognition, finishTaskRecognition, recordPlanRecognition } from './recognitionService.js';
+import { recognitionTransaction, prepareTaskRecognition, finishTaskRecognition, finishSharedPartRecognition, recordPlanRecognition } from './recognitionService.js';
 import { initializeTaskParticipations, participationInclude, participantData, hydrateTaskParticipations } from './taskParticipationStore.js';
 import { ensureTaskWorkCycle, openTaskWorkSession, closeActiveTaskWorkCycle } from './taskWorkSessionService.js';
 import { updateOrderedTask } from './taskOrderService.js';
@@ -152,6 +152,7 @@ export async function changeTaskParticipation({ db = prisma, transaction, taskId
     await applyTaskAggregateEffects(tx, task, status, actorId);
     if (task.status === 'DEVUELTA' && status !== 'DEVUELTA') await recordQualityStreakTransition(tx, task, updated);
     await finishTaskRecognition(tx, before, updated, at);
+    if (!owner && next === 'REALIZADA' && own.member?.isActive !== false) await finishSharedPartRecognition(tx, { memberId, userId: own.member?.userId, taskId, at });
     if (plan) await recordPlanRecognition(tx, plan.id, at, { allowAward: false });
     await tx.operationalTraceEvent.create({ data: { eventType: 'TASK_PARTICIPATION_CHANGED', taskId,
       actorId, subjectUserId: own.member?.userId || null, occurredAt: at,
