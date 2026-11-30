@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { useAgency } from '@/context/AgencyContext';
 
 export default function InitialAccessDialog({ access, onClose }) {
+  const agency = useAgency();
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
   const copy = async () => {
     setCopied(false);
     try {
-      await navigator.clipboard.writeText(`Acceso a Brainstudio\n${window.location.origin}/login\nCorreo: ${access.email}\nContraseña temporal: ${access.temporaryPassword}\nAl ingresar deberás elegir tu nueva contraseña.`);
+      await navigator.clipboard.writeText(`Acceso a ${agency.name}\n${window.location.origin}/login\nCorreo: ${access.email}\nContraseña temporal: ${access.temporaryPassword}\nAl ingresar deberás elegir tu nueva contraseña.`);
       setCopied(true);
       setCopyError('');
     } catch (error) {

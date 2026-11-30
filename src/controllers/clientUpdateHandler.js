@@ -1,3 +1,4 @@
+import { publicOperatorClient } from '../config/clientOperator.js';
 import { validateClientEdit } from '../lib/clientEdit.js';
 
 export function createUpdateClientHandler({ db, logger = console }) {
@@ -5,7 +6,7 @@ export function createUpdateClientHandler({ db, logger = console }) {
     try {
       const data = validateClientEdit(req.body);
       const updated = await db.client.update({ where: { id: req.params.id }, data });
-      return res.json(updated);
+      return res.json(publicOperatorClient(updated));
     } catch (error) {
       logger.error('[ClientController] Failed to update client:', error.response?.data || error);
       if (error.statusCode === 400) return res.status(400).json({ error: error.message });

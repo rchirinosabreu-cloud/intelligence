@@ -29,7 +29,7 @@ import { fetchOfficialUsdCopRate } from '../services/exchangeRateService.js';
 import { syncLeadStageFromQuotation, supersedeSiblingDrafts } from '../services/quotationDraftService.js';
 import { linkQuotationParty, readQuotationParty } from '../services/quotationPartyService.js';
 import { emailQuotation, sendQuotationByChannel } from '../services/quotationDeliveryService.js';
-import { AgencyQuotationError, quotationIssuer } from '../services/quotationAgencyIssuer.js';
+import { AgencyQuotationError, quotationIssuer, quotationDocumentBranding } from '../services/quotationAgencyIssuer.js';
 import { QUOTATION_EMISORES } from '../components/public/legalEntity.js';
 import { assertQuotationFilesAttachable, listQuotationFiles, publicQuotationFile, setQuotationFiles } from '../services/quotationFileService.js';
 
@@ -612,7 +612,7 @@ export const generateQuotationPDF = async (req, res) => {
 
         const emisor = quotationIssuer(quotation, EMISORES_DATA[quotation.emisor_type]);
         const consecutive = `COT-${String(quotation.consecutive).padStart(4, '0')}`;
-        const buffer = generateQuotationPdfBuffer(quotation, emisor);
+        const buffer = generateQuotationPdfBuffer(quotation, emisor, quotationDocumentBranding(emisor));
 
         res.writeHead(200, {
             'Content-Type': 'application/pdf',

@@ -427,13 +427,13 @@ export const createServiceHealthProbes = ({
     },
 
     // El vigilante externo corre en GitHub (`.github/workflows/uptime.yml`), fuera de Railway. Aquí solo se
-    // lee su última corrida: si dejó de correr, nadie avisaría de una caída completa.
+    // lee su última corrida programada: si dejó de correr, nadie avisaría de una caída completa.
     async watcher() {
       const repo = String(env.UPTIME_WATCHER_REPO || '').trim();
       if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return notConfigured('Falta decir en qué repositorio corre el vigilante externo.');
       const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'platform-service-health', 'X-GitHub-Api-Version': '2022-11-28' };
       if (env.UPTIME_WATCHER_TOKEN) headers.Authorization = `Bearer ${env.UPTIME_WATCHER_TOKEN}`;
-      const { value: response, latencyMs } = await timed(() => get(`https://api.github.com/repos/${repo}/actions/workflows/${UPTIME_WORKFLOW_FILE}/runs?per_page=1&status=completed`, headers));
+      const { value: response, latencyMs } = await timed(() => get(`https://api.github.com/repos/${repo}/actions/workflows/${UPTIME_WORKFLOW_FILE}/runs?per_page=1&status=completed&event=schedule`, headers));
       const body = await readJson(response);
       if (!response.ok) return fail(classifyHttpFailure(response.status));
       const run = body?.workflow_runs?.[0];

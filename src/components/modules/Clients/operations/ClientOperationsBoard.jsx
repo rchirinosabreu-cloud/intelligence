@@ -1,10 +1,11 @@
+import { useAgency } from '@/context/AgencyContext';
 import React, { useMemo, useState } from 'react';
 import { ChevronRight, Search, User as UserIcon, Building2 } from '@/components/ui/icons';
 import Select from '@/components/ui/Select';
 import ClientAvatar from '@/components/ui/ClientAvatar';
 import TeamAvatar from '@/components/ui/TeamAvatar';
 import { cn } from '@/lib/utils';
-import { CLIENT_AGENCIES, CLIENT_COMPLEXITY, OPERATION_LEVELS, OPERATION_STAGES, isMeasured, labelOf, progressPercent } from '@/lib/clientOperations';
+import { clientOperatorLabel, CLIENT_AGENCIES, CLIENT_AGENCIES_FILTER_LABEL, CLIENT_COMPLEXITY, OPERATION_LEVELS, OPERATION_STAGES, isMeasured, labelOf, progressPercent } from '@/lib/clientOperations';
 import { deriveClientAlerts } from '@/lib/clientOperationAlerts';
 import { LEVEL_META, STAGE_TONE } from './operationTones';
 import CycleBar from './CycleBar';
@@ -53,7 +54,7 @@ function MonthProgress({ cycle, upcoming = false }) {
   );
 }
 
-function ClientRow({ client, evaluation, onOpen, position }) {
+function ClientRow({ client, evaluation, onOpen, position, installation }) {
   const meta = LEVEL_META[evaluation.level];
   const { current, previous, next } = client.cycles || {};
   const tasks = client.openTasks || [];
@@ -61,7 +62,7 @@ function ClientRow({ client, evaluation, onOpen, position }) {
   const { primary, contract } = deriveClientAlerts(evaluation);
   const [first, ...rest] = primary.length ? primary : contract;
   const measured = isMeasured(client) && current;
-  const tags = [labelOf(CLIENT_AGENCIES, client.agency), client.complexity && `Complejidad ${labelOf(CLIENT_COMPLEXITY, client.complexity).toLowerCase()}`].filter(Boolean).join(' · ');
+  const tags = [clientOperatorLabel(installation, client.agency), client.complexity && `Complejidad ${labelOf(CLIENT_COMPLEXITY, client.complexity).toLowerCase()}`].filter(Boolean).join(' · ');
   return (
     <li className="border-b border-zinc-100 last:border-b-0 dark:border-white/5">
       <button type="button" onClick={onOpen}
@@ -109,6 +110,7 @@ function ClientRow({ client, evaluation, onOpen, position }) {
 }
 
 export default function ClientOperationsBoard({ evaluated, team, onOpenClient }) {
+  const installation = useAgency();
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState('all');
   const [agency, setAgency] = useState('all');
@@ -154,13 +156,13 @@ export default function ClientOperationsBoard({ evaluated, team, onOpenClient })
             className="min-h-11 w-full rounded-xl border border-transparent bg-zinc-100 pl-10 pr-4 text-sm text-zinc-900 focus:border-primary/40 focus:outline-none dark:bg-white/5 dark:text-zinc-100" />
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:flex">
-          <div className="flex items-center gap-2 rounded-xl bg-zinc-100 pl-3 dark:bg-white/5">
+          {installation.originalBrand && <div className="flex items-center gap-2 rounded-xl bg-zinc-100 pl-3 dark:bg-white/5">
             <Building2 className="h-4 w-4 shrink-0 text-zinc-400" />
             <Select value={agency} onChange={(e) => setAgency(e.target.value)} aria-label="Agencia" className={FILTER_SELECT}>
-              <option value="all">Brain y MIO</option>
+              <option value="all">{CLIENT_AGENCIES_FILTER_LABEL}</option>
               {CLIENT_AGENCIES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
             </Select>
-          </div>
+          </div>}
           <div className="flex items-center gap-2 rounded-xl bg-zinc-100 pl-3 dark:bg-white/5">
             <UserIcon className="h-4 w-4 shrink-0 text-zinc-400" />
             <Select value={pmId} onChange={(e) => setPmId(e.target.value)} aria-label="Project manager" className={FILTER_SELECT}>
@@ -203,7 +205,7 @@ export default function ClientOperationsBoard({ evaluated, team, onOpenClient })
         {visible.length ? (
           <ul>
             {visible.map(({ client, evaluation }, index) => (
-              <ClientRow key={client.id} client={client} evaluation={evaluation} position={index + 1} onOpen={() => onOpenClient(client)} />
+              <ClientRow installation={installation} key={client.id} client={client} evaluation={evaluation} position={index + 1} onOpen={() => onOpenClient(client)} />
             ))}
           </ul>
         ) : (

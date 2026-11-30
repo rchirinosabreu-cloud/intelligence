@@ -1,3 +1,4 @@
+import { installedClientOperator, publicOperatorClient } from '../config/clientOperator.js';
 import { configuredAgencyModules } from '../config/agencyModules.js';
 import { installationHasModule } from '../lib/agencyModules.js';
 import prisma from '../lib/prisma.js';
@@ -39,7 +40,7 @@ export async function getClientByIdentifier(identifier) {
       }
     });
 
-    return client;
+    return publicOperatorClient(client);
   } catch (error) {
     console.error(`[${new Date().toISOString()}] [ClientService] Error fetching client by identifier:`, error?.message || error);
     throw new Error("Failed to fetch client");
@@ -63,7 +64,7 @@ export async function getClients(filters = {}) {
 
     // La «salud» manual, la bitácora y la telemetría que viajaban aquí se retiraron el 2 de octubre de
     // 2026: el avance de cada cliente lo calcula la Operación de clientes (`clientOperationsService.js`).
-    return await prisma.client.findMany({
+    const clients = await prisma.client.findMany({
       where,
       orderBy: {
         name: 'asc',
@@ -84,6 +85,8 @@ export async function getClients(filters = {}) {
         }
       }
     });
+    const operator = installedClientOperator();
+    return clients.map(client => publicOperatorClient(client, operator));
   } catch (error) {
     console.error(`[${new Date().toISOString()}] [ClientService] Error fetching clients:`, error?.message || error);
     throw new Error("Failed to fetch clients");
@@ -122,7 +125,7 @@ export async function createClientWith(db, data) {
       counter++;
   }
 
-  return db.client.create({
+  const client = await db.client.create({
     data: {
       name,
       ...details,
@@ -131,6 +134,7 @@ export async function createClientWith(db, data) {
       logoUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff&size=128`
     }
   });
+  return publicOperatorClient(client);
 }
 
 export async function createClient(data) {
@@ -191,8 +195,9 @@ export async function removeClientLink(linkId) {
 }
 
 export async function toggleClientArchive(clientId, archiveStatus) {
-    return await prisma.client.update({
+    const client = await prisma.client.update({
         where: { id: clientId },
         data: { isArchived: archiveStatus }
     });
+    return publicOperatorClient(client);
 }

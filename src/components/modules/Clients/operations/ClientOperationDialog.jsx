@@ -1,3 +1,4 @@
+import { useAgency } from '@/context/AgencyContext';
 import React, { useId, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -6,7 +7,7 @@ import { BrainDatePicker } from '@/components/ui/BrainDatePicker';
 import { Plus, Trash2 } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import {
-  CLIENT_AGENCIES, CLIENT_COMPLEXITY, CONTRACT_FORMATS as FORMATS, CONTRACT_STATUSES, SERVICE_TYPES,
+  clientSheetOwner, CLIENT_AGENCIES, CLIENT_COMPLEXITY, CONTRACT_FORMATS as FORMATS, CONTRACT_STATUSES, SERVICE_TYPES,
   contractQuota, normalizeOperationProfile,
 } from '@/lib/clientOperations';
 import { AD_PLATFORMS } from '@/lib/adBudgets';
@@ -24,6 +25,8 @@ const SECTION = 'space-y-4 border-t border-zinc-100 pt-5 dark:border-white/5';
 const emptyContract = () => ({ serviceType: 'PARRILLA', status: 'ACTIVO', startDate: '', endDate: '', cutDay: 1, deliverables: [{ format: 'Reel', quantity: 2 }, { format: 'Carrusel', quantity: 2 }, { format: 'Post', quantity: 8 }], storiesPerWeek: 0, productionDays: 0, monthlyReport: true, notes: '' });
 
 export default function ClientOperationDialog({ client, team = [], onClose, onSave, initialRenew = false, adBudgetsSection = null }) {
+  const agency = useAgency();
+  const sheetOwner = clientSheetOwner(agency);
   const base = client.contract || emptyContract();
   const [contract, setContract] = useState(() => ({ ...emptyContract(), ...base, ...(initialRenew ? { startDate: '', endDate: '', status: 'ACTIVO' } : {}), deliverables: (base.deliverables || []).map((row) => ({ ...row })) }));
   const [scope, setScope] = useState(() => base.scopeDetails ? structuredClone(base.scopeDetails) : null);
@@ -31,7 +34,7 @@ export default function ClientOperationDialog({ client, team = [], onClose, onSa
   // La pauta aprobada por el cliente (13 de noviembre de 2026): de aquí la lee Pautas. Se manda siempre, también al renovar.
   const [adBudgets, setAdBudgets] = useState(() => (base.adBudgets || []).map((row) => ({ platform: row.platform || 'META', brand: row.brand || '', currency: row.currency || 'COP', amount: String(row.amount ?? '') })));
   const setAd = (index, patch) => setAdBudgets((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  const [profile, setProfile] = useState({ description: client.description || '', instagramUrl: client.instagramUrl || '', agency: client.agency || 'BRAIN', complexity: client.complexity || '', pmId: client.projectManager?.id || client.projectManagerId || '', cmId: client.communityManager?.id || client.responsibleId || '', externalPlanUrl: client.externalPlanUrl || '' });
+  const [profile, setProfile] = useState({ description: client.description || '', instagramUrl: client.instagramUrl || '', agency: agency.originalBrand ? client.agency || CLIENT_AGENCIES[0]?.value : null, complexity: client.complexity || '', pmId: client.projectManager?.id || client.projectManagerId || '', cmId: client.communityManager?.id || client.responsibleId || '', externalPlanUrl: client.externalPlanUrl || '' });
   // Quien ya lleva la cuenta sigue siendo una opción aunque la lista de equipo solo traiga activos.
   const members = [...new Map([
     ...team.map(member => [member.id, member]),
@@ -55,7 +58,8 @@ export default function ClientOperationDialog({ client, team = [], onClose, onSa
     event.preventDefault();
     if (saving) return;
     const input = {
-      description: profile.description, instagramUrl: profile.instagramUrl, agency: profile.agency, complexity: profile.complexity,
+      description: profile.description, instagramUrl: profile.instagramUrl, complexity: profile.complexity,
+      ...(agency.originalBrand ? { agency: profile.agency } : {}),
       projectManagerId: profile.pmId, communityManagerId: profile.cmId,
       externalPlanUrl: profile.externalPlanUrl,
       renew,
@@ -110,7 +114,7 @@ export default function ClientOperationDialog({ client, team = [], onClose, onSa
           </div>
           {/* La parrilla de MIO vive en una hoja de Google (29 de octubre de 2026): la plataforma la lee, nunca escribe. */}
           <div className="space-y-1.5">
-            <label htmlFor={`${id}-sheet`} className={LABEL}>Parrilla en hoja de Google <span className="font-normal text-zinc-400">(clientes de MIO)</span></label>
+            <label htmlFor={`${id}-sheet`} className={LABEL}>Parrilla en hoja de Google {sheetOwner && <span className="font-normal text-zinc-400">(clientes de {sheetOwner})</span>}</label>
             <input id={`${id}-sheet`} type="url" value={profile.externalPlanUrl} onChange={(e) => setP({ externalPlanUrl: e.target.value })} data-external-plan-url
               placeholder="https://docs.google.com/spreadsheets/d/…" className={FIELD} />
             <p className="text-xs text-zinc-500">Si el mes no tiene parrilla aquí, el avance sale de la pestaña del mes de esa hoja.</p>
@@ -119,9 +123,9 @@ export default function ClientOperationDialog({ client, team = [], onClose, onSa
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <label htmlFor={`${id}-agency`} className={LABEL}>Agencia</label>
-              <Select id={`${id}-agency`} value={profile.agency} onChange={(e) => setP({ agency: e.target.value })} className={FIELD}>
+              {agency.originalBrand ? <Select id={`${id}-agency`} value={profile.agency} onChange={(e) => setP({ agency: e.target.value })} className={FIELD}>
                 {CLIENT_AGENCIES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
+              </Select> : <output id={`${id}-agency`} className="block py-2 text-sm">{agency.name}</output>}
             </div>
             <div className="space-y-1.5">
               <label htmlFor={`${id}-cx`} className={LABEL}>Complejidad</label>

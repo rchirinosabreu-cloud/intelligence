@@ -42,6 +42,7 @@ import { reportClientErrorHandler } from '../controllers/clientErrorController.j
 import { createRateLimiter } from '../config/security.js';
 
 const guardTask = requireTaskAccess();
+guardTask.resourcePolicy = 'visibilidad de la tarea';
 const clientErrorRateLimiter = createRateLimiter({
     windowMs: 15 * 60 * 1000,
     max: 30,
@@ -108,6 +109,7 @@ router.get('/public/parrilla/:token/items/:id/final-assets/:assetId', publicCont
 router.post('/public/parrilla/:token/items/:id/approve', publicController.approvePublicItem);
 router.post('/public/parrilla/:token/items/:id/comment', publicController.commentPublicItem);
 // Public commercial request form → CRM opportunity. Rate limited by the /api/public limiter in server.js.
+router.get('/public/commercial-request/config', commercialRequestController.config);
 router.post('/public/commercial-request', express.json({ limit: '200kb' }), commercialRequestController.receive);
 router.use('/quotations', quotationsRouter);
 router.use('/services', servicesRouter);

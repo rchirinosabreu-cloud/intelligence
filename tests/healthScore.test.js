@@ -186,3 +186,19 @@ test('las migraciones de despliegue cuentan cuando la versión se aplica en CI y
   write('package.json', JSON.stringify(pkg));
   assert.equal(collectFacts(root).versionedRelease, false);
 });
+
+test('el indicador de navegador exige un recorrido existente ejecutado por CI', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'health-browser-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const directory of ['src', 'tests/browser', '.github/workflows']) {
+    fs.mkdirSync(path.join(root, directory), { recursive: true });
+  }
+  const workflow = path.join(root, '.github/workflows/ci.yml');
+  const journey = 'tests/browser/agencyWorkspace.mjs';
+  fs.writeFileSync(workflow, `      - name: ${journey}\n        # run: node ${journey}\n`);
+  assert.equal(collectFacts(root).browserTestsInCi, false);
+  fs.writeFileSync(workflow, `      - name: Recorridos\n        run: node ${journey}\n`);
+  assert.equal(collectFacts(root).browserTestsInCi, false);
+  fs.writeFileSync(path.join(root, journey), fs.readFileSync(path.join(ROOT, journey)));
+  assert.equal(collectFacts(root).browserTestsInCi, true);
+});

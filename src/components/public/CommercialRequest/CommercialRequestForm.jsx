@@ -10,14 +10,16 @@ import {
 
 const DRAFT_KEY = 'brain:solicitud-comercial:borrador:v1';
 
-const readDraft = () => {
+const readDraft = (key, notice) => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
-    return saved && typeof saved.answers === 'object' ? saved : null;
+    const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (!saved || !saved.answers || typeof saved.answers !== 'object') return null;
+    if (notice && saved.notice !== notice) return { stepIndex: 0, answers: { ...saved.answers, dataAuthorization: false } };
+    return saved;
   } catch { return null; }
 };
-const writeDraft = value => { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(value)); } catch { /* private mode */ } };
-const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } };
+const writeDraft = (key, value) => { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
+const clearDraft = key => { try { sessionStorage.removeItem(key); } catch { /* ignore */ } };
 
 const inputClass = 'w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-base text-zinc-900 outline-none transition-colors placeholder:text-zinc-400 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500';
 const labelClass = 'mb-2 block text-sm font-semibold text-zinc-900 dark:text-zinc-50';
@@ -155,6 +157,7 @@ const Question = ({ question, value, error, onChange }) => {
               {question.policyLabel || 'Política de datos'} <ExternalLink className="h-3 w-3" />
             </a>
           )}
+          {question.policyVersion && <p className="ml-7 text-xs text-muted-foreground">Versión del aviso: {question.policyVersion}</p>}
           {error && <p className="ml-7 mt-1.5 flex items-center gap-1 text-xs font-medium text-destructive" role="alert"><AlertCircle className="h-3.5 w-3.5" /> {error}</p>}
         </div>
       );
@@ -193,21 +196,21 @@ const ProgressBar = ({ ratio, stepLabel }) => {
 
 // Sin etiqueta de pasos ni de minutos (Rodny, 14 de noviembre de 2026): el número de pasos cambia con los
 // servicios que se elijan, y dentro del formulario ya va la barra de progreso.
-const Welcome = ({ onStart }) => (
+const Welcome = ({ onStart, content = WELCOME }) => (
   <div className="space-y-6">
-    <h1 className="text-3xl font-bold leading-tight tracking-tight text-zinc-950 dark:text-white sm:text-4xl">{WELCOME.title}</h1>
-    {WELCOME.paragraphs.map(paragraph => <p key={paragraph.slice(0, 24)} className="text-base leading-7 text-zinc-600 dark:text-zinc-300">{paragraph}</p>)}
-    <a href={WELCOME.link.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-      {WELCOME.link.label} <ExternalLink className="h-3.5 w-3.5" />
-    </a>
-    <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-300">{WELCOME.closing}</p>
+    <h1 className="text-3xl font-bold leading-tight tracking-tight text-zinc-950 dark:text-white sm:text-4xl">{content.title}</h1>
+    {content.paragraphs.map(paragraph => <p key={paragraph.slice(0, 24)} className="text-base leading-7 text-zinc-600 dark:text-zinc-300">{paragraph}</p>)}
+    {content.link && <a href={content.link.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+      {content.link.label} <ExternalLink className="h-3.5 w-3.5" />
+    </a>}
+    <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-300">{content.closing}</p>
     <button type="button" onClick={onStart} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand-primary px-6 text-base font-semibold text-white shadow-md shadow-brand-cyan/25 transition-transform hover:shadow-lg active:scale-95">
       Comenzar <ArrowRight className="h-4 w-4" />
     </button>
   </div>
 );
 
-const Thanks = ({ answers, result }) => {
+const Thanks = ({ answers, result, agencyName }) => {
   const services = selectedServices(answers).map(value => SERVICE_CATEGORIES.find(item => item.value === value)?.label).filter(Boolean);
   return (
     <div className="space-y-6 text-center" data-request-thanks>
@@ -221,8 +224,8 @@ const Thanks = ({ answers, result }) => {
       )}
       {result?.reference && <p className="text-xs text-zinc-500">Referencia de tu solicitud: <span className="font-mono font-semibold text-zinc-700 dark:text-zinc-200">{result.reference}</span></p>}
       <div className="pt-2">
-        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-50">{THANKS.signature}</p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">{THANKS.tagline}</p>
+        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-50">{agencyName || THANKS.signature}</p>
+        {!agencyName && <p className="text-xs text-zinc-500 dark:text-zinc-400">{THANKS.tagline}</p>}
       </div>
     </div>
   );
@@ -232,8 +235,10 @@ const Thanks = ({ answers, result }) => {
  * Public commercial request form. Everything it asks comes from src/lib/commercialRequestForm.js.
  * `onSubmit(answers)` must resolve with { reference } or throw with a readable message.
  */
-export default function CommercialRequestForm({ onSubmit, initialAnswers = null }) {
-  const draft = useRef(initialAnswers ? null : readDraft()).current;
+export default function CommercialRequestForm({ onSubmit, initialAnswers = null, policy = null, agencyName }) {
+  const draftKey = policy ? JSON.stringify(['commercial-request', agencyName]) : DRAFT_KEY;
+  const notice = policy ? JSON.stringify(policy) : null;
+  const draft = useRef(initialAnswers ? null : readDraft(draftKey, notice)).current;
   const [answers, setAnswers] = useState(() => initialAnswers || draft?.answers || {});
   const [screen, setScreen] = useState(() => (draft?.stepIndex >= 0 ? 'step' : 'welcome'));
   const [stepIndex, setStepIndex] = useState(() => draft?.stepIndex || 0);
@@ -244,15 +249,15 @@ export default function CommercialRequestForm({ onSubmit, initialAnswers = null 
   const [result, setResult] = useState(null);
   const cardRef = useRef(null);
 
-  const steps = useMemo(() => visibleSteps(answers), [answers]);
+  const steps = useMemo(() => visibleSteps(answers, policy), [answers, policy]);
   const safeIndex = Math.min(stepIndex, steps.length - 1);
   const step = steps[safeIndex];
   const questions = useMemo(() => (step ? visibleQuestions(step, answers) : []), [step, answers]);
   const ratio = screen === 'thanks' ? 1 : screen === 'welcome' ? 0 : progressFor(answers, safeIndex);
 
   useEffect(() => {
-    if (screen === 'step') writeDraft({ answers, stepIndex: safeIndex });
-  }, [answers, safeIndex, screen]);
+    if (screen === 'step') writeDraft(draftKey, { answers, stepIndex: safeIndex, ...(notice && { notice }) });
+  }, [answers, safeIndex, screen, draftKey, notice]);
 
   const setAnswer = (id, value) => {
     setAnswers(current => ({ ...current, [id]: value }));
@@ -281,7 +286,7 @@ export default function CommercialRequestForm({ onSubmit, initialAnswers = null 
     try {
       const response = await onSubmit(answers);
       setResult(response || null);
-      clearDraft();
+      clearDraft(draftKey);
       setScreen('thanks');
       scrollTop();
     } catch (error) {
@@ -316,12 +321,14 @@ export default function CommercialRequestForm({ onSubmit, initialAnswers = null 
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         {screen === 'welcome' && (
           <motion.div key="welcome" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.25 }}>
-            <Welcome onStart={() => { setDirection(1); setScreen('step'); setStepIndex(0); }} />
+            <Welcome content={policy ? {
+              title: 'Cuéntanos qué necesitas', paragraphs: [], closing: `Completa la solicitud para que ${agencyName} pueda preparar una propuesta y contactarte.`
+            } : WELCOME} onStart={() => { setDirection(1); setScreen('step'); setStepIndex(0); }} />
           </motion.div>
         )}
         {screen === 'thanks' && (
           <motion.div key="thanks" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.25 }}>
-            <Thanks answers={answers} result={result} />
+            <Thanks answers={answers} result={result} agencyName={policy ? agencyName : null} />
           </motion.div>
         )}
         {screen === 'step' && step && (

@@ -31,7 +31,7 @@ function installEnv(t, values) {
 }
 
 test('una agencia configurada entrega el PDF real con su emisor, correo, enlaces y transporte TLS', async t => {
-    installEnv(t, env);
+    installEnv(t, { ...env, AGENCY_ACCENT_COLOR: '#5146C4' });
     let message;
     const send = mail => sendEmail(mail, {
         transporterFactory: config => {
@@ -54,6 +54,7 @@ test('una agencia configurada entrega el PDF real con su emisor, correo, enlaces
     assert.equal('bcc' in message, false);
     assert.match(message.subject, /Estudio Norte & Arte S.A.S./);
     assert.match(message.html, /Estudio Norte &amp; Arte S.A.S./);
+    assert.match(message.html, /bgcolor="#5146C4"/);
     assert.match(message.html, /https:\/\/oficina\.norte\.example\/api\/quotations\/public\/slug-8\/files\/video/);
     assert.equal(message.attachments.length, 1);
     const parser = new PDFParse({ data: message.attachments[0].content });

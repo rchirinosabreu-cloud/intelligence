@@ -273,6 +273,7 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
 
     const [isUploadingTemp, setIsUploadingTemp] = useState(false);
     const [isLoadingComments, setIsLoadingComments] = useState(false);
+    const [commentsRevision, setCommentsRevision] = useState(0);
 
     const [newRefUrl, setNewRefUrl] = useState("");
     const [newRefName, setNewRefName] = useState("");
@@ -403,22 +404,19 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
 
         const fetchComments = async (isInitial = false) => {
             if (isInitial && isMounted) {
-                if (taskCommentsCache[formData.id]) {
-                    setIsLoadingComments(false);
-                } else {
-                    setIsLoadingComments(true);
-                }
+                setIsLoadingComments(!taskCommentsCache[formData.id]);
             }
             try {
                 const baseUrl = getApiBaseUrl();
                 const res = await fetch(`${baseUrl}/api/tasks/${formData.id}/comments`, {
                     headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` }
                 });
-                if (res.ok && isMounted) {
+                if (res.ok) {
                     const data = await res.json();
-                    if (Array.isArray(data)) {
+                    if (isMounted && Array.isArray(data)) {
                         taskCommentsCache[formData.id] = data;
                         setFormData(prev => {
+                            if (prev.id !== formData.id) return prev;
                             const hasChanged = JSON.stringify(prev.taskComments) !== JSON.stringify(data);
                             if (hasChanged) {
                                 return { ...prev, taskComments: data };
@@ -436,7 +434,6 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
             }
         };
 
-        // Call immediately for initial fetch
         fetchComments(true);
 
         const interval = setInterval(() => {
@@ -447,7 +444,7 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
             isMounted = false;
             clearInterval(interval);
         };
-    }, [isOpen, isEdition, formData.id]);
+    }, [isOpen, isEdition, formData.id, commentsRevision]);
 
     // Save draft to sessionStorage on formData changes (Creation mode)
     useEffect(() => {
@@ -2716,8 +2713,8 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
                                     currentUser={currentUser}
                                     // Corregir el tiempo (23 de octubre de 2026): el panel y el tablero toman lo que dijo el servidor.
                                     onCorrected={(result) => {
-                                        if (result?.task) setFormData(prev => ({ ...prev, ...result.task }));
-                                        fetchComments(false);
+                                        if (result?.task) setFormData(prev => prev.id === formData.id ? { ...prev, ...result.task } : prev);
+                                        setCommentsRevision(revision => revision + 1);
                                         onSuccess?.();
                                     }}
                                 />

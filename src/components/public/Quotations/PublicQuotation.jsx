@@ -1,5 +1,7 @@
 import { agencyTimeZone } from '@/lib/agencyTime';
 import { useAgency } from '@/context/AgencyContext';
+import { AgencyLogo, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
+import './agencyQuotation.css';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -109,18 +111,20 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
     const heroMonthly = scenarios.length === 0 && quotationAmounts.monthlySubtotal > 0 ? quotationAmounts : null;
 
     return (
-        <div className="min-h-screen bg-[#f7f7fa] text-zinc-950 dark:bg-zinc-950 dark:text-white">
-            <div className="h-1 bg-violet-600" />
+        <div {...agencyBrandAttributes(agency)} className="agency-quotation min-h-screen bg-[#f7f7fa] text-zinc-950 dark:bg-zinc-950 dark:text-white">
+            <div className="quotation-stripe h-1 bg-violet-600" />
             {preview && <div role="status" data-quotation-preview-banner className="border-b border-brand-yellow/40 bg-brand-yellow/10 px-5 py-3 text-center text-sm font-medium text-zinc-800 dark:text-zinc-100 sm:px-8">Vista previa: así la verá el cliente. Todavía no se ha enviado.</div>}
 
             <header className="border-b border-zinc-200 bg-white px-5 py-5 dark:border-zinc-800 dark:bg-zinc-900 sm:px-8">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-5">
                     <div className="flex min-w-0 items-center gap-3">
-                        {isBrain && agency.originalBrand && !quotation.emisor_data?.agencyIssuer ? (
-                            <img src="/brainstudio-logo.png" alt="Brainstudio" className="h-10 w-10 shrink-0 object-contain" />
-                        ) : (
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-sm font-bold text-white dark:bg-white dark:text-zinc-950">{agency.originalBrand && !quotation.emisor_data?.agencyIssuer ? 'FV' : agency.name.slice(0, 1)}</div>
-                        )}
+                        <AgencyLogo agency={agency} className="h-10 w-auto max-w-16 shrink-0 object-contain sm:max-w-28" fallback={
+                            isBrain && agency.originalBrand && !quotation.emisor_data?.agencyIssuer ? (
+                                <img src="/brainstudio-logo.png" alt="Brainstudio" className="h-10 w-10 shrink-0 object-contain" />
+                            ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-zinc-950 text-sm font-bold text-white dark:bg-white dark:text-zinc-950">{agency.originalBrand && !quotation.emisor_data?.agencyIssuer ? 'FV' : agency.name.slice(0, 1)}</div>
+                            )
+                        } />
                         <div className="min-w-0">
                             <p className="truncate text-base font-bold">{isBrain ? agency.name : quotation.emisor_data?.nombre}</p>
                             <p className={quotation.emisor_data?.agencyIssuer ? "break-words text-xs text-zinc-500" : "truncate text-xs text-zinc-500"}>
@@ -130,7 +134,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                     </div>
                     <div className="shrink-0 text-right">
                         <p className="text-xs font-medium text-zinc-400">Propuesta</p>
-                        <p className="mt-0.5 text-sm font-bold text-violet-700 dark:text-violet-300">{quotation.consecutive_formatted}</p>
+                        <p className="mt-0.5 text-sm font-bold text-violet-700 dark:text-violet-300 quotation-accent-ink">{quotation.consecutive_formatted}</p>
                     </div>
                 </div>
             </header>
@@ -140,7 +144,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                     <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end">
                         <div className="max-w-3xl">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-md bg-violet-100 px-2.5 py-1 text-xs font-bold text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">Propuesta comercial</span>
+                                <span className="rounded-md quotation-accent-tint bg-violet-100 px-2.5 py-1 text-xs font-bold text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">Propuesta comercial</span>
                                 {isApproved && (
                                     <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">Aprobada</span>
                                 )}
@@ -175,7 +179,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                     <div className="mx-auto max-w-6xl">
                         <div className="space-y-8">
                             <div>
-                                <p className="text-xs font-medium text-violet-700 dark:text-violet-300">Alcance</p>
+                                <p className="text-xs font-medium text-violet-700 dark:text-violet-300 quotation-accent-ink">Alcance</p>
                                 <h2 className="mt-2 text-2xl font-bold">{scenarios.length > 0 ? (isApproved ? 'Escenario seleccionado' : 'Escenarios disponibles') : 'Servicios incluidos'}</h2>
                             </div>
                             {scenarios.length > 0 ? (
@@ -243,7 +247,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                         </article>
                                         {item.note && (
                                             <div className="ml-3 border-l-2 border-violet-300 pl-4 dark:border-violet-700">
-                                                <p className="text-xs font-medium text-violet-700 dark:text-violet-300">Nota adicional</p>
+                                                <p className="text-xs font-medium text-violet-700 dark:text-violet-300 quotation-accent-ink">Nota adicional</p>
                                                 <p className="mt-1 text-sm font-normal leading-6 text-zinc-600 dark:text-zinc-300">{item.note}</p>
                                             </div>
                                         )}
@@ -272,7 +276,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                             </div>
                         </div>
 
-                        <div className="rounded-lg bg-violet-700 p-6 text-white shadow-xl shadow-violet-950/10 dark:bg-violet-800 sm:p-8">
+                        <div className="quotation-investment rounded-lg bg-violet-700 p-6 text-white shadow-xl shadow-violet-950/10 dark:bg-violet-800 sm:p-8">
                             <p className="text-xs font-medium text-violet-200">{scenarios.length > 0 ? (chosenScenario ? chosenScenario.name : 'Selecciona un escenario') : 'Inversión total'}</p>
                             {scenarios.length === 0 || chosenAmounts ? <>
                                 <div className="mt-5 space-y-2 border-t border-white/20 pt-5 text-sm">
@@ -297,7 +301,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                 </div>
                             ) : (
                                 <Button
-                                    className="mt-7 h-12 w-full rounded-md bg-white text-violet-700 hover:bg-violet-50 dark:bg-white dark:text-violet-800 dark:hover:bg-violet-50"
+                                    className="agency-brand-action mt-7 h-12 w-full rounded-md bg-white text-violet-700 hover:bg-violet-50 dark:bg-white dark:text-violet-800 dark:hover:bg-violet-50"
                                     onClick={handleAccept}
                                     disabled={accepting || preview}
                                 >
@@ -326,14 +330,14 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                 {Array.isArray(quotation.attachments) && quotation.attachments.length > 0 && (
                     <section className="px-5 pb-12 sm:px-8 sm:pb-16" aria-labelledby="proposal-attachments" data-public-attachments>
                         <div className="mx-auto max-w-4xl">
-                            <h2 id="proposal-attachments" className="flex items-center gap-2 text-2xl font-semibold"><Paperclip className="h-5 w-5 text-violet-600" />Archivos adjuntos</h2>
+                            <h2 id="proposal-attachments" className="flex items-center gap-2 text-2xl font-semibold"><Paperclip className="h-5 w-5 text-violet-600 quotation-accent-ink" />Archivos adjuntos</h2>
                             <ul className="mt-5 divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                                 {quotation.attachments.map(file => (
                                     <li key={file.id}>
                                         <a href={preview ? undefined : `${getApiBaseUrl()}${file.url}`} download={preview ? undefined : file.name} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-violet-50 dark:hover:bg-violet-950/30">
                                             <FileText className="h-5 w-5 shrink-0 text-zinc-400" />
                                             <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{file.name}</span><span className="block text-xs text-zinc-500">{formatFileSize(file.size)}</span></span>
-                                            <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-violet-700 dark:text-violet-300"><Download className="h-4 w-4" /><span className="hidden sm:inline">Descargar</span></span>
+                                            <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-violet-700 dark:text-violet-300 quotation-accent-ink"><Download className="h-4 w-4" /><span className="hidden sm:inline">Descargar</span></span>
                                         </a>
                                     </li>
                                 ))}
@@ -345,16 +349,16 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                 <section className="border-t border-zinc-200 bg-white px-5 py-12 dark:border-zinc-800 dark:bg-zinc-900 sm:px-8 sm:py-16">
                     <div className="mx-auto max-w-4xl">
                         <div className="flex items-start gap-3">
-                            <FileText className="mt-1 h-5 w-5 shrink-0 text-violet-600" />
+                            <FileText className="mt-1 h-5 w-5 shrink-0 text-violet-600 quotation-accent-ink" />
                             <div>
-                                <p className="text-xs font-medium text-violet-700 dark:text-violet-300">Información contractual</p>
+                                <p className="text-xs font-medium text-violet-700 dark:text-violet-300 quotation-accent-ink">Información contractual</p>
                                 <h2 className="mt-2 text-2xl font-bold">Términos y condiciones</h2>
                             </div>
                         </div>
                         <ol className="mt-8 space-y-5 text-sm leading-7 text-zinc-600 dark:text-zinc-300 sm:text-base">
                             {terms.map((term, index) => (
                                 <li key={`${index}-${term.slice(0, 20)}`} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
-                                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-violet-50 text-xs font-bold text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">{index + 1}</span>
+                                    <span className="flex h-7 w-7 items-center justify-center rounded-md quotation-accent-tint bg-violet-50 text-xs font-bold text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">{index + 1}</span>
                                     <p>{term}</p>
                                 </li>
                             ))}

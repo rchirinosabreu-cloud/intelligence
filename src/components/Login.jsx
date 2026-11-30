@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AgencyLogo, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
 import { useAgency } from '@/context/AgencyContext';
 import { LEGAL_ENTITY } from '@/components/public/legalEntity';
 import { Link, useLocation } from 'react-router-dom';
@@ -17,7 +18,7 @@ const deviceStorage = () => (typeof window === 'undefined' ? null : window.local
 
 const Login = ({ onLogin }) => {
   const agency = useAgency();
-  const legacyLanding = agency.originalBrand && !agency.partial;
+  const legacyLanding = agency.originalBrand && !agency.partial && !agency.branding;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
@@ -245,11 +246,11 @@ const Login = ({ onLogin }) => {
           </div>
         </section>}
 
-        <main className="flex min-h-screen items-center justify-center px-6 py-10">
+        <main data-agency-auth {...agencyBrandAttributes(agency)} className="flex min-h-screen items-center justify-center px-6 py-10">
           <div className="w-full max-w-md">
             <div className="mb-10">
-              {agency.originalBrand && <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-16 w-auto object-contain" />}
-              <p className="break-words text-sm font-semibold text-indigo-600 dark:text-indigo-300">{agency.originalBrand ? LEGAL_ENTITY.platform : agency.name}</p>
+              <AgencyLogo agency={agency} className="mb-7 h-16 w-auto max-w-full object-contain object-left" fallback={agency.originalBrand && <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-16 w-auto object-contain" />} />
+              <p className={`break-words text-sm font-semibold [overflow-wrap:anywhere] ${agency.branding ? "text-foreground" : "text-indigo-600 dark:text-indigo-300"}`}>{agency.originalBrand ? LEGAL_ENTITY.platform : agency.name}</p>
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-zinc-950 dark:text-white">
                 {authMode === 'login' ? 'Bienvenido de nuevo' : isMfa ? 'Verificación en dos pasos' : 'Recupera tu acceso'}
               </h1>
@@ -329,7 +330,7 @@ const Login = ({ onLogin }) => {
                   <button
                     type="button"
                     onClick={toggleBackupCode}
-                    className="min-h-11 text-xs font-semibold text-brand-cyan-deep transition-colors hover:text-brand-cyan dark:text-brand-cyan"
+                    className="agency-brand-link min-h-11 text-xs font-semibold text-brand-cyan-deep transition-colors hover:text-brand-cyan dark:text-brand-cyan"
                   >
                     {useBackupCode ? 'Usar el código de la app' : 'Usar un código de respaldo'}
                   </button>
@@ -423,7 +424,7 @@ const Login = ({ onLogin }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#009EB9] px-4 py-3 font-semibold text-white shadow-lg shadow-[#009EB9]/20 transition hover:bg-[#008CA4] disabled:cursor-not-allowed disabled:opacity-50"
+                className="agency-brand-action mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#009EB9] px-4 py-3 font-semibold text-white shadow-lg shadow-[#009EB9]/20 transition hover:bg-[#008CA4] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading
                   ? 'Verificando...'
@@ -445,7 +446,7 @@ const Login = ({ onLogin }) => {
                     clearMessages();
                     setAuthMode('reset-request');
                   }}
-                  className="text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
+                  className="agency-brand-link text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
                 >
                   Olvidé mi contraseña
                 </button>
@@ -453,7 +454,7 @@ const Login = ({ onLogin }) => {
                 <button
                   type="button"
                   onClick={switchToLogin}
-                  className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
+                  className="agency-brand-link inline-flex items-center gap-2 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Volver al login

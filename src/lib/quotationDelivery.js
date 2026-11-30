@@ -3,6 +3,7 @@
 // PDF»). Hasta ese día «Emitir» solo emitía y Elisa descargaba el PDF y lo mandaba a mano.
 //
 // Lógica pura: la usan el servidor (correo) y la pantalla (WhatsApp), y las pruebas.
+import { agencyAccentForeground, readAgencyBranding } from './agencyBranding.js';
 import { agencyTimeZone } from './agencyTime.js';
 import { LEGAL_ENTITY } from '../components/public/legalEntity.js';
 
@@ -46,8 +47,15 @@ const summaryRow = (label, value) => `
 
 const downloadsHtml = (downloads, paragraph) => downloads.length ? paragraph(`Estos archivos pesan demasiado para ir adjuntos; descárgalos aquí:<br>${downloads.map(file => `<a href="${escapeHtml(file.url)}" target="_blank" style="color:${EMAIL.cyanDeep};">${escapeHtml(file.name)}</a>`).join('<br>')}`) : '';
 
-const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, attachedNames = [], downloads = [], agencyEmail }) => {
+const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, attachedNames = [], downloads = [], agencyEmail, branding }) => {
     const href = escapeHtml(link);
+    const accent = agencyEmail && readAgencyBranding(branding)?.accentColor;
+    const logo = agencyEmail && branding?.logoUrl === '/api/agency-logo'
+        ? new URL('/api/agency-logo', link).href : null;
+    const bannerStart = accent || EMAIL.cyan;
+    const bannerEnd = accent || EMAIL.green;
+    const button = accent || EMAIL.cyanDeep;
+    const buttonText = accent ? agencyAccentForeground(accent) : '#FFFFFF';
     const paragraph = (content, extra = '') => `<p style="margin:0 0 16px;font-family:${EMAIL.font};font-size:16px;line-height:1.55;color:${EMAIL.text};${extra}">${content}</p>`;
     const rows = [
         summaryRow('Propuesta', escapeHtml(code)),
@@ -69,9 +77,10 @@ ${agencyEmail ? '' : '<link href="https://fonts.googleapis.com/css2?family=Robot
   <tr>
     <td align="center" style="padding:32px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:${EMAIL.card};border:1px solid ${EMAIL.border};border-radius:16px;overflow:hidden;">
-        <tr><td height="5" bgcolor="${EMAIL.cyan}" style="height:5px;line-height:5px;font-size:0;background:${EMAIL.cyan};background-image:linear-gradient(90deg,${EMAIL.cyan},${EMAIL.green});">&nbsp;</td></tr>
+        <tr><td height="5" bgcolor="${bannerStart}" style="height:5px;line-height:5px;font-size:0;background:${bannerStart};background-image:linear-gradient(90deg,${bannerStart},${bannerEnd});">&nbsp;</td></tr>
         <tr>
           <td style="padding:28px 40px 8px;">
+            ${logo ? `<img src="${escapeHtml(logo)}" height="40" alt="" style="display:block;height:40px;max-width:100%;width:auto;border:0;margin-bottom:12px;">` : ''}
             ${agencyEmail ? paragraph(escapeHtml(issuerName)) : `<img src="${LOGO_URL}" width="168" alt="Brain Studio" style="display:block;width:168px;max-width:100%;height:auto;border:0;">`}
           </td>
         </tr>
@@ -89,8 +98,8 @@ ${agencyEmail ? '' : '<link href="https://fonts.googleapis.com/css2?family=Robot
             </table>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
               <tr>
-                <td bgcolor="${EMAIL.cyanDeep}" style="border-radius:10px;background:${EMAIL.cyanDeep};">
-                  <a href="${href}" target="_blank" style="display:inline-block;padding:15px 30px;font-family:${EMAIL.font};font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">Ver y aceptar la propuesta</a>
+                <td bgcolor="${button}" style="border-radius:10px;background:${button};">
+                  <a href="${href}" target="_blank" style="display:inline-block;padding:15px 30px;font-family:${EMAIL.font};font-size:16px;font-weight:700;color:${buttonText};text-decoration:none;border-radius:10px;">Ver y aceptar la propuesta</a>
                 </td>
               </tr>
             </table>
@@ -116,7 +125,7 @@ ${agencyEmail ? '' : '<link href="https://fonts.googleapis.com/css2?family=Robot
 };
 
 /** Lo que recibe el cliente: saludo por su nombre, el enlace para ver y aceptar, y el PDF adjunto. */
-export const proposalEmail = ({ consecutive, clientName, clientCompany, link, issuerName = 'Brain Studio', expiresAt = null, attachedNames = [], downloads = [], agencyEmail = null }) => {
+export const proposalEmail = ({ consecutive, clientName, clientCompany, link, issuerName = 'Brain Studio', expiresAt = null, attachedNames = [], downloads = [], agencyEmail = null, branding }) => {
     const code = quotationCode(consecutive);
     const name = firstName(clientName);
     const company = String(clientCompany || '').trim();
@@ -137,7 +146,7 @@ export const proposalEmail = ({ consecutive, clientName, clientCompany, link, is
         '',
         `${issuerName}`
     ].filter((line) => line !== null);
-    const html = proposalEmailHtml({ code, name, recipient: company || String(clientName || '').trim(), link, issuerName, until, attachedNames, downloads, agencyEmail });
+    const html = proposalEmailHtml({ code, name, recipient: company || String(clientName || '').trim(), link, issuerName, until, attachedNames, downloads, agencyEmail, branding });
     return { subject, text: lines.join('\n'), html, attachmentName: `Propuesta_${code}.pdf` };
 };
 

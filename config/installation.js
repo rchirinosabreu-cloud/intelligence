@@ -43,3 +43,8 @@ export const SHARED_MAILBOXES = [QUOTATION_EMISORES.BRAIN_STUDIO.email, 'contact
 export const RESEARCH_WORKSPACE = 'research:' + SHARED_MAILBOXES[0];
 
 export const DEFAULT_TIME_ZONE = 'America/Bogota';
+
+export const ORIGINAL_CLIENT_OPERATORS = {
+  options: [{ value: 'BRAIN', label: 'Brain Studio' }, { value: 'MIO', label: 'MIO Agencia' }],
+  allLabel: 'Brain y MIO', sheetOwner: 'MIO'
+};
