@@ -367,3 +367,17 @@ test('el arqueo de cortes lee cada cuenta medida y no escribe nada', async () =>
   assert.equal(rows[1].limpio, true);
   assert.equal(writes.length, 0);
 });
+
+test('el corte del mes depende de la hora de la agencia y el día civil de la tarea se conserva', async t => {
+  const previous = process.env.AGENCY_TIMEZONE;
+  t.after(() => { if (previous === undefined) delete process.env.AGENCY_TIMEZONE; else process.env.AGENCY_TIMEZONE = previous; });
+  const { db } = fixture();
+  const service = createClientOperationsService({ db, now: () => new Date('2026-09-30T22:10:00Z') });
+  for (const [zone, expectedMonth, overdue] of [['Europe/Madrid', 'Octubre', true], ['America/New_York', 'Septiembre', false]]) {
+    process.env.AGENCY_TIMEZONE = zone;
+    const [client] = await service.listOperations();
+    assert.equal(client.cycles.current.label, expectedMonth);
+    assert.equal(client.openTasks[0].dueDate, '2026-09-30');
+    assert.equal(client.openTasks[0].overdue, overdue);
+  }
+});

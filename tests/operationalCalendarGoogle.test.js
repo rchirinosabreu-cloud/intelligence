@@ -41,10 +41,10 @@ test('operational calendar is ready for central Google Calendar OAuth sync', asy
   assert.match(eventService, /status === 404 \|\| status === 410/);
   assert.match(eventService, /reason === 'deleted'/);
   assert.match(eventService, /extendedProperties\?\.\private\?\.brainOperationalEventId/);
-  assert.match(eventService, /formatGoogleDateTimeInBogota/);
+  assert.match(eventService, /agencyOffsetDateTime/);
   assert.match(eventService, /isAllDayRange/);
   assert.match(eventService, /decodeGoogleDescription/);
-  assert.match(eventService, /timeZone:\s*'America\/Bogota'/);
+  assert.match(eventService, /timeZone:\s*event\.googleTimeZone \|\| agencyTimeZone\(\)/);
   assert.doesNotMatch(eventService, /start:\s*\{\s*dateTime:\s*new Date\(event\.startAt\)\.toISOString\(\)/);
 });
 

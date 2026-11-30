@@ -5,6 +5,7 @@
 //
 // Lógica pura: la usan el reloj que avisa, la lista del CRM y las pruebas.
 import { CRM_ACTIVITY_TYPES, daysBetween } from './crmRules.js';
+import { agencyTimeZone } from './agencyTime.js';
 import { inferAreasFromCargo } from './teamAreas.js';
 
 export const DEFAULT_FOLLOW_UP_ALERT_DAYS = Object.freeze({ reminders: Object.freeze([5, 10, 15, 20]), review: 30 });
@@ -111,7 +112,7 @@ export const proposalReference = (lead, quotationCode = null) => {
     if (quotationCode) return `la ${quotationCode}`;
     const sent = toDate(lead?.proposalSentAt);
     if (!sent) return 'la propuesta';
-    const day = sent.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', year: 'numeric' });
+    const day = sent.toLocaleDateString('es-CO', { timeZone: agencyTimeZone(), day: 'numeric', month: 'long', year: 'numeric' });
     return `la propuesta del ${day} (sin cotización en la plataforma)`;
 };
 

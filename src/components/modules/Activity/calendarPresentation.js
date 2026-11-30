@@ -1,3 +1,6 @@
+import { agencyTimeZone, wallTimeToIso } from '../../../lib/agencyTime.js';
+import { agencyOffsetDateTime, startOfAgencyDay } from '../../../lib/agencyCalendar.js';
+
 export const getDayEventDisplay = (events = [], expanded = false, limit = 4) => ({
   visible: expanded ? events : events.slice(0, limit),
   overflow: expanded ? 0 : Math.max(0, events.length - limit)
@@ -65,13 +68,13 @@ export const formatActivityEventSchedule = (event = {}) => {
   if (!start || !Number.isFinite(start.getTime())) return 'Horario no disponible';
   const validEnd = end && Number.isFinite(end.getTime()) && end > start;
   const dateLabel = date => new Intl.DateTimeFormat('es-CO', {
-    timeZone: 'America/Bogota', day: 'numeric', month: 'short'
+    timeZone: agencyTimeZone(), day: 'numeric', month: 'short'
   }).format(date);
   const dayKey = date => new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'
+    timeZone: agencyTimeZone(), year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(date);
   const timeLabel = date => new Intl.DateTimeFormat('es-CO', {
-    timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    timeZone: agencyTimeZone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   }).format(date);
   if (event.isAllDay) {
     const lastDay = validEnd ? new Date(end.getTime() - 1) : start;
@@ -92,24 +95,19 @@ export const getExternalAttendeeEmails = (attendeeEmails = [], teamMembers = [])
 const padDatePart = value => String(value).padStart(2, '0');
 
 export const toBogotaCalendarFormValue = value => {
-  if (value == null || !Number.isFinite(new Date(value).getTime())) return { date: null, time: '' };
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).formatToParts(new Date(value)).reduce((result, part) => {
-    if (part.type !== 'literal') result[part.type] = part.value;
-    return result;
-  }, {});
-  return {
-    // DatePicker holds only a calendar day. Noon avoids local DST gaps at midnight.
-    date: new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day), 12, 0, 0, 0),
-    time: `${parts.hour === '24' ? '00' : parts.hour}:${parts.minute}`
-  };
+  const wall = agencyOffsetDateTime(value);
+  if (!wall) return { date: null, time: '' };
+  // Keep only the day on the device's DatePicker. Noon avoids local gaps at midnight.
+  return { date: new Date(wall.slice(0, 10) + 'T12:00:00'), time: wall.slice(11, 16) };
 };
 
-export const combineBogotaDateAndTime = (date, time = '00:00') => {
-  if (!(date instanceof Date) || !Number.isFinite(date.getTime()) || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)) return null;
-  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}T${time.length === 5 ? `${time}:00` : time}-05:00`;
+const pickerDay = date => `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`;
+
+export const combineBogotaDateAndTime = (date, time) => {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return null;
+  if (time === undefined) return agencyOffsetDateTime(startOfAgencyDay(pickerDay(date)));
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)) return null;
+  return agencyOffsetDateTime(wallTimeToIso(pickerDay(date), time));
 };
 
 export const parseCalendarDateInput = value => {
@@ -153,27 +151,35 @@ export const getInitialBogotaCalendarRange = (baseDate, now = new Date()) => {
   date.setHours(12, 0, 0, 0);
   if (baseDate && first.time === '00:00' && formatBogotaClock(now).startsWith('23:')) date.setDate(date.getDate() + 1);
   const start = combineBogotaDateAndTime(date, first.time);
+  if (!start) return { startAt: date, startTime: first.time, endAt: date, endTime: first.time };
   return getBogotaCalendarFormRange(start, new Date(new Date(start).getTime() + 60 * 60 * 1000));
 };
 
 export const moveBogotaCalendarStart = (form, date, time = form.startTime) => {
-  const start = combineBogotaDateAndTime(date, form.isAllDay ? '00:00' : time);
-  const previousStart = combineBogotaDateAndTime(form.startAt, form.isAllDay ? '00:00' : form.startTime);
-  const previousEnd = combineBogotaDateAndTime(form.endAt, form.isAllDay ? '00:00' : form.endTime);
-  const duration = previousStart && previousEnd
-    ? Math.max(new Date(previousEnd) - new Date(previousStart), form.isAllDay ? 86400000 : 900000)
-    : form.isAllDay ? 86400000 : 3600000;
+  if (form.isAllDay && date) {
+    const civilNumber = value => Date.parse(pickerDay(value) + 'T00:00:00Z') / 86400000;
+    const days = form.startAt && form.endAt ? Math.max(1, civilNumber(form.endAt) - civilNumber(form.startAt)) : 1;
+    const endAt = new Date(date);
+    endAt.setDate(endAt.getDate() + days);
+    return { startAt: date, startTime: '00:00', endAt, endTime: '00:00' };
+  }
+  const start = combineBogotaDateAndTime(date, time);
+  if (!start) return { ...form, startAt: date, startTime: time };
+  const previousStart = combineBogotaDateAndTime(form.startAt, form.startTime);
+  const previousEnd = combineBogotaDateAndTime(form.endAt, form.endTime);
+  const duration = previousStart && previousEnd ? Math.max(new Date(previousEnd) - new Date(previousStart), 900000) : 3600000;
   return getBogotaCalendarFormRange(start, new Date(new Date(start).getTime() + duration));
 };
 
 export const serializeBogotaCalendarEventDates = (form, original = null) => {
   const serialize = (dateField, timeField) => {
-    const value = combineBogotaDateAndTime(form[dateField], form.isAllDay ? '00:00' : form[timeField]);
+    const value = form.isAllDay && form[dateField] ? agencyOffsetDateTime(startOfAgencyDay(pickerDay(form[dateField])))
+      : combineBogotaDateAndTime(form[dateField], form[timeField]);
     const previous = original?.[dateField];
     if (!previous || Boolean(original.isAllDay) !== Boolean(form.isAllDay)) return value;
     const previousFields = toBogotaCalendarFormValue(previous);
-    const previousValue = combineBogotaDateAndTime(previousFields.date, form.isAllDay ? '00:00' : previousFields.time);
-    return value === previousValue ? previous : value;
+    const sameDay = form[dateField] && previousFields.date && pickerDay(form[dateField]) === pickerDay(previousFields.date);
+    return sameDay && (form.isAllDay || form[timeField] === previousFields.time) ? previous : value;
   };
   let recurrenceEnd = form.recurrence === 'WEEKLY' ? getCalendarRecurrenceEnd(form.recurrenceEnd) : null;
   if (recurrenceEnd && original?.recurrence === form.recurrence && original.recurrenceEnd &&
@@ -184,38 +190,28 @@ export const serializeBogotaCalendarEventDates = (form, original = null) => {
 };
 
 export const getCalendarStartValidationError = (form, original = null, now = new Date()) => {
-  const startAt = serializeBogotaCalendarEventDates(form, original).startAt;
+  const { startAt, endAt } = serializeBogotaCalendarEventDates(form, original);
+  if ((!startAt && form.startAt && (form.startTime || form.isAllDay)) || (!endAt && form.endAt && (form.endTime || form.isAllDay))) {
+    return 'Esa hora no existe en la zona horaria de la agencia. Elige otra.';
+  }
   if (!startAt) return '';
   if (original?.startAt && new Date(startAt).getTime() === new Date(original.startAt).getTime() &&
       Boolean(form.isAllDay) === Boolean(original.isAllDay)) return '';
   if (form.isAllDay) {
-    return combineBogotaDateAndTime(form.startAt) < combineBogotaDateAndTime(toBogotaCalendarDate(now))
+    return pickerDay(form.startAt) < pickerDay(toBogotaCalendarDate(now))
       ? 'No puedes elegir una fecha y hora que ya pasó' : '';
   }
   return new Date(startAt) < now ? 'No puedes elegir una fecha y hora que ya pasó' : '';
 };
 
 export const toBogotaDatePickerValue = value => {
-  if (value == null || !Number.isFinite(new Date(value).getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23'
-  }).formatToParts(new Date(value)).reduce((result, part) => {
-    if (part.type !== 'literal') result[part.type] = Number(part.value);
-    return result;
-  }, {});
-  return new Date(parts.year, parts.month - 1, parts.day, parts.hour === 24 ? 0 : parts.hour, parts.minute, parts.second, 0);
+  const wall = agencyOffsetDateTime(value);
+  return wall ? new Date(wall.slice(0, 19)) : null;
 };
 
 export const fromBogotaDatePickerValue = value => {
   if (!(value instanceof Date) || !Number.isFinite(value.getTime())) return null;
-  return `${value.getFullYear()}-${padDatePart(value.getMonth() + 1)}-${padDatePart(value.getDate())}T${padDatePart(value.getHours())}:${padDatePart(value.getMinutes())}:${padDatePart(value.getSeconds())}-05:00`;
+  return combineBogotaDateAndTime(value, `${padDatePart(value.getHours())}:${padDatePart(value.getMinutes())}:${padDatePart(value.getSeconds())}`);
 };
 
 export const getRoundedBogotaNow = (baseDate, now = new Date()) => {

@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma.js';
 import { activeTaskSourceWhere } from '../lib/taskRetirement.js';
-import { getOperationalEvents } from './operationalEventService.js';
+import { addCivilDays, agencyCalendarDay, startOfAgencyDay } from '../lib/agencyCalendar.js';
+import { expandOperationalEventOccurrences, getOperationalEvents } from './operationalEventService.js';
 import { isVisibleOperationalEvent } from './operationalEventVisibility.js';
 import { taskForMember, taskParticipationSelect } from '../lib/taskParticipationMetrics.js';
 
@@ -36,13 +37,11 @@ where: { task: activeTaskSourceWhere, OR: [{ status: 'EN_CURSO' }, { status: nul
     }
   });
 
-  // Unified agency time (America/Bogota) as absolute Source of Truth (UTC-5)
-
-  // Robust calculation of Bogota 'today' boundaries in UTC
-  // Bogota Day starts when UTC is 05:00:00 (since UTC = Bog + 5)
-  const bogotaNow = new Date(now.getTime() - (5 * 3600000));
-  const startOfToday = new Date(Date.UTC(bogotaNow.getUTCFullYear(), bogotaNow.getUTCMonth(), bogotaNow.getUTCDate(), 5, 0, 0, 0));
-  const endOfToday = new Date(startOfToday.getTime() + (24 * 3600000) - 1);
+  const today = agencyCalendarDay(now);
+  const startOfToday = new Date(startOfAgencyDay(today));
+  const tomorrow = addCivilDays(today, 1);
+  const nextDay = startOfAgencyDay(tomorrow) || startOfAgencyDay(addCivilDays(today, 2));
+  const endOfToday = new Date(Date.parse(nextDay) - 1);
 
   // Share the calendar's recurrence expansion, moved instances and exclusions.
   const todayEvents = await readEvents(startOfToday, endOfToday);
@@ -65,27 +64,7 @@ export function calculateMemberStatus(member, todayEvents, now) {
       return (checkTime >= eventStart.getTime() - currentBuffer) && (checkTime <= eventEnd.getTime() + currentBuffer);
     }
     if (event.recurrence === 'WEEKLY') {
-      if (checkTime < eventStart.getTime() - currentBuffer) return false;
-      if (event.recurrenceEnd && checkTime > new Date(event.recurrenceEnd).getTime() + currentBuffer) return false;
-
-      // Use absolute UTC offsets to avoid local server time interference
-      const getBogotaDayAndMinutes = (d) => {
-          const bogotaTime = new Date(d.getTime() - (5 * 3600000));
-          return {
-              day: bogotaTime.getUTCDay(),
-              minutes: bogotaTime.getUTCHours() * 60 + bogotaTime.getUTCMinutes()
-          };
-      };
-
-      const eventTime = getBogotaDayAndMinutes(eventStart);
-      const currentTime = getBogotaDayAndMinutes(time);
-
-      if (eventTime.day !== currentTime.day) return false;
-
-      const bufferMin = currentBuffer / 60000;
-      const eventEndMin = getBogotaDayAndMinutes(eventEnd).minutes;
-
-      return currentTime.minutes >= eventTime.minutes - bufferMin && currentTime.minutes <= eventEndMin + bufferMin;
+      return expandOperationalEventOccurrences([event], new Date(checkTime - currentBuffer), new Date(checkTime + currentBuffer)).length > 0;
     }
     return false;
   };

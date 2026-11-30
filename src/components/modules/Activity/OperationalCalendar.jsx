@@ -109,7 +109,7 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
     const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
     deepLinkRef.current = { eventId: params.get('evento') || '', date: /^\d{4}-\d{2}-\d{2}$/.test(params.get('fecha') || '') ? params.get('fecha') : '' };
   }
-  const [currentDate, setCurrentDate] = useState(() => toBogotaCalendarDate(deepLinkRef.current.date ? new Date(`${deepLinkRef.current.date}T12:00:00-05:00`) : new Date()));
+  const [currentDate, setCurrentDate] = useState(() => deepLinkRef.current.date ? new Date(`${deepLinkRef.current.date}T12:00:00`) : toBogotaCalendarDate(new Date()));
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEventId, setEditingEventId] = useState(null);
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);
@@ -603,7 +603,7 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
     if (!createRequest || embeddedOpenedRef.current) return;
     if (!googleCalendarStatus && !googleStatusLoadFailed) return;
     embeddedOpenedRef.current = true;
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(createRequest.date || '') ? toBogotaCalendarDate(new Date(`${createRequest.date}T12:00:00-05:00`)) : currentDate;
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(createRequest.date || '') ? new Date(`${createRequest.date}T12:00:00`) : currentDate;
     openCreateModal(day, 'PRODUCTION', {
       title: createRequest.clientName ? `Jornada de producción ${createRequest.clientName}` : 'Jornada de producción',
       productionClientId: createRequest.clientId || ''
