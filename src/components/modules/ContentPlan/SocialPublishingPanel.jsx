@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, Info, Loader2, Send } from '@/components/ui/icons';
+import { agencyTimeZone } from '@/lib/agencyTime';
 import { SOCIAL_BRAND_LOGOS } from '@/components/ui/SocialBrandLogos';
 import {
   SOCIAL_PLATFORMS, SOCIAL_PLATFORM_LABELS, pieceSocialPageIds, publishAtIso, schedulingNotices, schedulingProblems, socialPagesOf, standaloneAccountsOf
@@ -28,10 +29,10 @@ import TikTokPostOptions from './TikTokPostOptions';
  */
 const PLATFORM_ICON = SOCIAL_BRAND_LOGOS;
 
-const bogotaStamp = (value) => {
+const localStamp = (value) => {
   if (!value) return '';
   try {
-    return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+    return new Intl.DateTimeFormat('es-CO', { timeZone: agencyTimeZone(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
   } catch {
     return '';
   }
@@ -41,9 +42,9 @@ const bogotaStamp = (value) => {
 const audienceOf = (row) => (row.options?.privacyLevel ? ` · visible para: ${TIKTOK_PRIVACY_LABELS[row.options.privacyLevel]}` : '');
 
 const STATUS_TEXT = {
-  SCHEDULED: (row) => `Programada · ${bogotaStamp(row.scheduledAt)}${row.attempts ? ` · reintento ${row.attempts}` : ''}${audienceOf(row)}`,
+  SCHEDULED: (row) => `Programada · ${localStamp(row.scheduledAt)}${row.attempts ? ` · reintento ${row.attempts}` : ''}${audienceOf(row)}`,
   PUBLISHING: () => 'Publicando…',
-  PUBLISHED: (row) => `Publicada · ${bogotaStamp(row.publishedAt)}`,
+  PUBLISHED: (row) => `Publicada · ${localStamp(row.publishedAt)}`,
   FAILED: (row) => row.error || 'No se pudo publicar.',
   // El motivo se dice: «Cancelada» a secas no distingue lo que canceló una persona de lo que la
   // plataforma soltó por un cambio de hora o de lo que se reabrió para publicar de nuevo.
@@ -137,7 +138,7 @@ export default function SocialPublishingPanel({ item, accounts = [], onSchedule,
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Publicación en redes</span>
           <span className="text-sm text-zinc-700 dark:text-zinc-300">
-            {publishAt ? <>Sale el <strong>{bogotaStamp(publishAt)}</strong> (hora de Bogotá).</> : 'Elige la hora en la ficha para poder programarla.'}
+            {publishAt ? <>Sale el <strong>{localStamp(publishAt)}</strong> ({agencyTimeZone()}).</> : 'Elige la hora en la ficha para poder programarla.'}
           </span>
         </div>
         {selectable.length > 0 && (

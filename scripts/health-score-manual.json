@@ -4,5 +4,15 @@
     "fecha": "2026-11-15",
     "quien": "Claude, con el visto bueno de Rodny",
     "nota": "Puesto en los ajustes del servicio en Railway (/api/health, 5 minutos) en producción y en la demo. El despliegue de producción del 15 de noviembre pasó por él: «Healthcheck succeeded»."
+  },
+  "restauracion-probada": {
+    "fecha": "2026-11-30",
+    "quien": "Claude, ensayo comunicado por Rodny",
+    "nota": "Ensayo 4 del PR #1465 sobre una restauración nueva de PostgreSQL 17. Los 76 pasos terminaron, se compararon 213 tablas por huella y la repetición aplicó cero pasos."
+  },
+  "despliegue-automatico": {
+    "fecha": "2026-11-30",
+    "quien": "Codex, verificado en GitHub y Railway",
+    "nota": "Al fusionar el PR #1465 Railway publicó automáticamente el commit daafbcbd en Brainstudio Lab / production. El despliegue 8173057403 terminó con éxito."
   }
 }

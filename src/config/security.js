@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
+import { isAgencyInstallation } from './agencyProfile.js';
 import path from 'node:path';
 import { hasModuleAccess } from '../lib/platformModules.js';
 import { isManagerRole, canUpdateTask } from '../lib/taskEditPermissions.js';
@@ -50,6 +51,7 @@ export const isAllowedOrigin = (origin, env = process.env) => {
     .split(',')
     .map(normalizeOrigin)
     .filter(Boolean);
+  if (isAgencyInstallation(env)) return configuredOrigins.includes(normalizedOrigin);
   const allowedOrigins = new Set([...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins]);
 
   return allowedOrigins.has(normalizedOrigin)

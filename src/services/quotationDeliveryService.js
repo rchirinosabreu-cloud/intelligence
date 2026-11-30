@@ -3,6 +3,7 @@
 // quedan como gestión «Propuesta enviada» en la oportunidad del CRM, que es lo que reinicia la cuenta de días sin
 // respuesta. Un envío que falla nunca deshace la emisión: se dice y se puede reenviar.
 import prisma from '../lib/prisma.js';
+import { isAgencyInstallation } from '../config/agencyProfile.js';
 import { sendEmail } from './transactionalEmailService.js';
 import { generateQuotationPdfBuffer } from './quotationPdfService.js';
 import { addActivity } from './crmService.js';
@@ -38,6 +39,8 @@ export const recordProposalSent = async (db, quotation, channel, actor = {}, now
  * motivo por el que no salió. Nunca lanza: la emisión ya ocurrió.
  */
 export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, pdf = generateQuotationPdfBuffer, files = listQuotationFiles, readFiles = readQuotationFileBuffers, actor = {}, now = new Date(), baseUrl } = {}) => {
+    // La plantilla piloto aún no configura un emisor legal, una firma y un buzón para las propuestas.
+    if (isAgencyInstallation()) return { sent: false, reason: 'issuer-not-configured', message: 'La agencia aún debe configurar el emisor de sus propuestas.' };
     const to = String(quotation?.client_email || '').trim();
     if (!to) return { sent: false, reason: 'sin-correo', message: 'La cotización no tiene correo del cliente.' };
     const link = quotationPublicUrl(quotation.uuid_slug, baseUrl);
