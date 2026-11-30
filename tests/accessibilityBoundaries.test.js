@@ -8,7 +8,7 @@ test('authenticated header and sidebar icon controls have accessible names and t
   const source = await read('src/components/layout/AppLayout.jsx');
   const sidebar = await read('src/components/layout/Sidebar.jsx');
 
-  assert.match(source, /aria-label="Buscar en Brainstudio"/);
+  assert.match(source, /aria-label=\{\x60Buscar en \$\{agency\.name\}\x60\}/);
   assert.match(sidebar, /aria-label="Cambiar tema"/);
   assert.match(sidebar, /h-11 w-11/);
   assert.match(source, /aria-label="Abrir notificaciones"/);

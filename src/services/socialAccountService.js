@@ -1,7 +1,7 @@
 /**
  * Cuentas de Instagram y Facebook conectadas por cliente (29 de septiembre de 2026).
  *
- * El «robot» que publica es el usuario del sistema del Business Manager de Brain Studio; su token vive
+ * En el flujo asistido, el «robot» que publica es el usuario del sistema del Business Manager de Brain Studio; su token vive
  * en `META_SYSTEM_USER_TOKEN` y nunca pasa por la pantalla. Un administrador elige, por cliente, qué
  * página administra ese usuario: se guardan la página (Facebook) y su Instagram profesional, con el
  * token de página cifrado. Desconectar no borra la fila —es historial— sino que la apaga.
@@ -46,21 +46,27 @@ export const createSocialAccountService = ({
     if (!client) throw httpError(404, 'El cliente no existe.');
     const page = (await meta.listManagedPages(token)).find((candidate) => candidate.pageId === String(pageId));
     if (!page) throw httpError(404, 'La cuenta de Meta de la agencia no administra esa página. Dale acceso a la página y vuelve a intentarlo.');
+    return db.$transaction(tx => savePage(tx, { clientId, page, actorUserId }));
+  };
+
+  // Both the interactive authorization and the assisted flow persist the verified provider asset here.
+  const savePage = async (tx, { clientId, page, actorUserId }) => {
+    await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${clientId} FOR UPDATE`;
     if (!page.pageToken) throw httpError(422, 'Meta no entregó un token para esa página.');
 
     // Un cliente puede tener varias cuentas (Rodny, 2 de octubre de 2026): conectar otra página **añade**,
     // no reemplaza. Antes se guardaba «la cuenta de Facebook del cliente» y una segunda página pisaba la
     // primera, con lo que lo programado para Endova habría salido en la página nueva.
-    const existing = await db.clientSocialAccount.findMany({ where: { clientId } });
+    const existing = await tx.clientSocialAccount.findMany({ where: { clientId } });
     // La primera página que se conectó va primero en las listas. Es solo orden: ninguna sale por defecto.
     const becomesPrimary = !existing.some((row) => row.isPrimary);
     const shared = { encryptedToken: encryptToken(page.pageToken), pageId: page.pageId, isActive: true, connectedById: actorUserId, connectedAt: now(), lastError: null, lastCheckedAt: now() };
     const save = async ({ platform, externalId, displayName }) => {
       const current = existing.find((row) => row.platform === platform && row.externalId === externalId);
       if (current) {
-        return db.clientSocialAccount.update({ where: { id: current.id }, data: { displayName, ...shared, ...(becomesPrimary ? { isPrimary: true } : {}) } });
+        return tx.clientSocialAccount.update({ where: { id: current.id }, data: { displayName, ...shared, ...(becomesPrimary ? { isPrimary: true } : {}) } });
       }
-      return db.clientSocialAccount.create({ data: { clientId, platform, externalId, displayName, isPrimary: becomesPrimary, ...shared } });
+      return tx.clientSocialAccount.create({ data: { clientId, platform, externalId, displayName, isPrimary: becomesPrimary, ...shared } });
     };
 
     // El cliente tenía una sola cuenta y ahora va a tener dos. Con una sola, las piezas no nombran
@@ -70,7 +76,7 @@ export const createSocialAccountService = ({
     const metaRows = existing.filter((row) => META_PLATFORMS.includes(row.platform));
     const priorPages = Array.from(new Set(metaRows.map((row) => row.pageId)));
     if (priorPages.length === 1 && priorPages[0] && priorPages[0] !== page.pageId) {
-      await db.contentItem.updateMany({
+      await tx.contentItem.updateMany({
         where: {
           socialPageIds: { isEmpty: true },
           publications: { some: { socialAccountId: { in: metaRows.map((row) => row.id) }, status: { in: ['SCHEDULED', 'PUBLISHING'] } } }
@@ -89,30 +95,30 @@ export const createSocialAccountService = ({
     // y se cancela lo suyo. Solo el de **esta** página: el de otra cuenta del cliente no se toca.
     const stale = existing.filter((row) => row.platform === 'INSTAGRAM' && row.pageId === page.pageId && row.externalId !== instagramId && row.isActive !== false);
     for (const row of stale) {
-      await db.socialPublication.updateMany({
+      await tx.socialPublication.updateMany({
         where: { socialAccountId: row.id, status: 'SCHEDULED' },
         data: { status: 'CANCELLED', cancelledAt: now(), error: 'La página conectada cambió y ya no tiene Instagram vinculado.', leaseToken: null, leaseAt: null }
       });
-      rows.push(await db.clientSocialAccount.update({
+      rows.push(await tx.clientSocialAccount.update({
         where: { id: row.id },
-        data: { isActive: false, lastError: 'La página conectada ya no tiene Instagram vinculado.', lastCheckedAt: now() }
+        data: { isActive: false, encryptedToken: '', lastError: 'La página conectada ya no tiene Instagram vinculado.', lastCheckedAt: now() }
       }));
     }
     return rows.map(publicSocialAccount);
   };
 
-  const disconnectAccount = async ({ accountId }) => {
-    const row = await db.clientSocialAccount.findUnique({ where: { id: accountId } });
+  const disconnectAccount = async ({ accountId }) => db.$transaction(async tx => {
+    const row = await tx.clientSocialAccount.findUnique({ where: { id: accountId } });
     if (!row) throw httpError(404, 'La cuenta conectada no existe.');
-    await db.socialPublication.updateMany({
+    await tx.socialPublication.updateMany({
       where: { socialAccountId: row.id, status: 'SCHEDULED' },
       data: { status: 'CANCELLED', cancelledAt: now(), error: 'La cuenta se desconectó antes de la hora de publicación.', leaseToken: null, leaseAt: null }
     });
-    const updated = await db.clientSocialAccount.update({ where: { id: row.id }, data: { isActive: false, lastCheckedAt: now() } });
+    const updated = await tx.clientSocialAccount.update({ where: { id: row.id }, data: { isActive: false, encryptedToken: '', metadata: {}, lastCheckedAt: now() } });
     return publicSocialAccount(updated);
-  };
+  });
 
-  return { isConfigured, listAvailablePages, listClientAccounts, linkPage, disconnectAccount };
+  return { isConfigured, listAvailablePages, listClientAccounts, linkPage, savePage, disconnectAccount };
 };
 
 export const socialAccountService = createSocialAccountService();

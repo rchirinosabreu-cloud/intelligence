@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useAgency } from '@/context/AgencyContext';
 import { useAuth } from '@/context/AuthContext';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
@@ -48,6 +49,7 @@ const CardContent = ({ children, className }) => (
 );
 
 const Profile = () => {
+    const { partial } = useAgency();
     const confirm = useConfirmDialog();
     const { currentUser } = useAuth();
     const { userId } = useParams();
@@ -498,8 +500,8 @@ const Profile = () => {
                         {isOwnProfile && (
                             <div className="min-w-0 space-y-6" data-profile-security-column>
                                 <MfaSettings />
-                                <NotificationSettings />
-                                <WhatsAppLink />
+                                {!partial && <NotificationSettings />}
+                                {!partial && <WhatsAppLink />}
                             </div>
                         )}
                     </div>

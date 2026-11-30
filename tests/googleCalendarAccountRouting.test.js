@@ -176,7 +176,7 @@ for (const type of ['PRODUCTION', 'PROJECT', 'MEETING', 'ABSENCE', 'BREAK']) {
   for (const id of ['social', 'coordinator']) {
     test(`create-to-insert pipeline routes ${type} through ${id} without a default account`, async () => {
       let saved;
-      const requests = [], authorizations = [];
+      const requests = [], authorizations = [], captures = [];
       const selected = { ...connection, id, email: `${id}@example.com` };
       const oauth2Client = { account: id };
       const db = {
@@ -207,9 +207,13 @@ for (const type of ['PRODUCTION', 'PROJECT', 'MEETING', 'ABSENCE', 'BREAK']) {
         resolveCreationTarget: auth => oauth.resolveGoogleCalendarCreationTarget(auth, {
           createCalendar: () => ({ calendarList: { get: async () => ({ data: { ...calendar, id: selected.email } }) } })
         }),
-        syncToGoogle: event => events.syncOperationalEventToGoogle(event, { db, authorize, createCalendar, lock: task => task() })
+        syncToGoogle: event => events.syncOperationalEventToGoogle(event, {
+          db, authorize, createCalendar, lock: task => task(), governance: { assertEgress: async context => { captures.push(context); } }
+        })
       });
       assert.deepEqual(authorizations, [id, id]);
+      assert.deepEqual(captures, type === 'MEETING'
+        ? [{ provider: 'fireflies', model: 'meeting-bot', useCase: 'meetings.capture' }] : []);
       assert.equal(requests.length, 1);
       assert.equal(requests[0].calendarId, 'primary');
       assert.equal(result.googleConnectionId, id);

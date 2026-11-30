@@ -29,6 +29,7 @@ import { fetchOfficialUsdCopRate } from '../services/exchangeRateService.js';
 import { syncLeadStageFromQuotation, supersedeSiblingDrafts } from '../services/quotationDraftService.js';
 import { linkQuotationParty, readQuotationParty } from '../services/quotationPartyService.js';
 import { emailQuotation, sendQuotationByChannel } from '../services/quotationDeliveryService.js';
+import { AgencyQuotationError, quotationIssuer } from '../services/quotationAgencyIssuer.js';
 import { QUOTATION_EMISORES } from '../components/public/legalEntity.js';
 import { assertQuotationFilesAttachable, listQuotationFiles, publicQuotationFile, setQuotationFiles } from '../services/quotationFileService.js';
 
@@ -88,6 +89,15 @@ const afterAcceptance = async (quotation, actor) => {
 };
 
 const EMISORES_DATA = QUOTATION_EMISORES;
+
+export const getCorporateQuotationIssuer = (_req, res) => {
+    try {
+        return res.json(quotationIssuer({ emisor_type: 'BRAIN_STUDIO' }, EMISORES_DATA.BRAIN_STUDIO));
+    } catch (error) {
+        if (error instanceof AgencyQuotationError) return res.status(error.statusCode).json({ error: error.message });
+        throw error;
+    }
+};
 
 const VALID_EMISORES = new Set(['BRAIN_STUDIO', 'FRANCISCO_VILLA']);
 const VALID_CURRENCIES = new Set(['COP', 'USD']);
@@ -429,7 +439,7 @@ export const getPublicQuotation = async (req, res) => {
         const now = new Date();
         const isExpired = quotation.status === 'ACTIVA' && now > quotation.expires_at;
 
-        const emisor_data = EMISORES_DATA[quotation.emisor_type] || {};
+        const emisor_data = quotationIssuer(quotation, EMISORES_DATA[quotation.emisor_type] || {});
         const attachments = (await listQuotationFiles(prisma, quotation.id)).map(row => publicQuotationFile(row, { slug: quotation.uuid_slug }));
 
         res.json({
@@ -440,6 +450,7 @@ export const getPublicQuotation = async (req, res) => {
             isExpired
         });
     } catch (error) {
+        if (error instanceof AgencyQuotationError) return res.status(error.statusCode).json({ error: 'La agencia debe revisar esta propuesta antes de compartirla.' });
         console.error("[QuotationController] Fetch public failed:", error);
         res.status(500).json({ error: "Error al obtener la cotización" });
     }
@@ -456,7 +467,7 @@ export const acceptPublicQuotation = async (req, res) => {
         });
         if (!alreadyAccepted) await afterAcceptance(quotation, null);
         const publicQuotation = serializePublicQuotation(quotation);
-        const emisor_data = EMISORES_DATA[quotation.emisor_type] || {};
+        const emisor_data = quotationIssuer(quotation, EMISORES_DATA[quotation.emisor_type] || {});
         const attachments = (await listQuotationFiles(prisma, quotation.id)).map(row => publicQuotationFile(row, { slug: quotation.uuid_slug }));
 
         res.json({
@@ -469,7 +480,7 @@ export const acceptPublicQuotation = async (req, res) => {
         });
     } catch (error) {
         console.error("[QuotationController] Public acceptance failed:", error);
-        if (error instanceof QuotationAcceptanceError) {
+        if (error instanceof AgencyQuotationError || error instanceof QuotationAcceptanceError) {
             return res.status(error.statusCode).json({ error: error.message });
         }
         return res.status(500).json({ error: "Error al aprobar la cotización" });
@@ -504,7 +515,7 @@ export const acceptQuotationInternally = async (req, res) => {
         return res.json({ id: quotation.id, status: quotation.status, accepted_at: quotation.accepted_at });
     } catch (error) {
         console.error('[QuotationController] Internal acceptance failed:', error?.message || error);
-        if (error instanceof QuotationAcceptanceError) return res.status(error.statusCode).json({ error: error.message });
+        if (error instanceof AgencyQuotationError || error instanceof QuotationAcceptanceError) return res.status(error.statusCode).json({ error: error.message });
         return res.status(500).json({ error: 'No fue posible registrar la aprobación' });
     }
 };
@@ -599,7 +610,7 @@ export const generateQuotationPDF = async (req, res) => {
         if (!storedQuotation) return res.status(404).json({ error: "Cotización no encontrada" });
         const quotation = normalizeQuotationTaxForCurrency(storedQuotation);
 
-        const emisor = EMISORES_DATA[quotation.emisor_type];
+        const emisor = quotationIssuer(quotation, EMISORES_DATA[quotation.emisor_type]);
         const consecutive = `COT-${String(quotation.consecutive).padStart(4, '0')}`;
         const buffer = generateQuotationPdfBuffer(quotation, emisor);
 
@@ -613,6 +624,7 @@ export const generateQuotationPDF = async (req, res) => {
         res.end(buffer);
 
     } catch (error) {
+        if (error instanceof AgencyQuotationError) return res.status(error.statusCode).json({ error: error.message });
         console.error("[QuotationController] PDF gen failed:", error);
         res.status(500).json({ error: "Error al generar el PDF" });
     }

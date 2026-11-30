@@ -19,7 +19,7 @@ test('el perfil monta la tarjeta solo en el perfil propio, en la tercera columna
   assert.doesNotMatch(profile.slice(profile.indexOf('data-profile-general-grid'), profile.indexOf('data-profile-security-column')), /lg:col-span-2/);
   // La columna la comparte con los avisos desde el 26 de octubre de 2026: verificación,
   // avisos y Bria en WhatsApp, en ese orden y solo en el perfil propio.
-  assert.match(profile, /\{isOwnProfile && \(\s*<div className="min-w-0 space-y-6" data-profile-security-column>\s*<MfaSettings \/>\s*<NotificationSettings \/>\s*<WhatsAppLink \/>\s*<\/div>\s*\)\}/);
+  assert.match(profile, /\{isOwnProfile && \(\s*<div className="min-w-0 space-y-6" data-profile-security-column>\s*<MfaSettings \/>\s*\{!partial && <NotificationSettings \/>\}\s*\{!partial && <WhatsAppLink \/>\}\s*<\/div>\s*\)\}/);
 });
 
 test('solo quien tiene Bria la ve, y el vínculo nace de la plataforma: código, número de Bria y enlace a WhatsApp', () => {

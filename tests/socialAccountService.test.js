@@ -35,6 +35,8 @@ const memoryDb = () => {
     },
     client: { findUnique: async ({ where }) => (where.id === 'client-1' ? { id: 'client-1', name: 'Titanes' } : null) }
   };
+  db.$queryRaw = async () => [];
+  db.$transaction = work => work(db);
   return { db, accounts, publications, log };
 };
 
@@ -138,6 +140,12 @@ test('disconnecting keeps the row (history) but deactivates it and cancels what 
   await service.linkPage({ clientId: 'client-1', pageId: '5555', actorUserId: 'u' });
   const result = await service.disconnectAccount({ accountId: accounts[1].id, actorUserId: 'u' });
   assert.equal(result.isActive, false);
+  assert.equal(accounts[1].encryptedToken, '');
+  assert.deepEqual(accounts[1].metadata, {});
+  const previousId = accounts[1].id;
+  await service.linkPage({ clientId: 'client-1', pageId: '5555', actorUserId: 'u' });
+  assert.equal(accounts[1].id, previousId);
+  assert.equal(accounts[1].isActive, true);
   assert.equal(accounts.length, 2);
   const cancelled = log.find(([kind]) => kind === 'publications.updateMany');
   assert.deepEqual(cancelled[1], { socialAccountId: accounts[1].id, status: 'SCHEDULED' });

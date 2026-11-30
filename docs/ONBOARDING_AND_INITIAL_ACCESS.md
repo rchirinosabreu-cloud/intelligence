@@ -1,5 +1,15 @@
 # Acceso inicial y bienvenida
 
+## Primera persona administradora de una agencia
+
+Ejecuta `npm run db:release` sobre la base nueva. Desde la raíz de la misma instalación, con `DATABASE_URL` asignada explícitamente, usa el nombre y el correo reales de quien administrará la agencia. Suministra una clave temporal aleatoria y exclusiva de esa instalación mediante un archivo privado o un gestor de secretos.
+
+```bash
+node scripts/bootstrap-agency-admin.mjs --name "Nombre de la persona" --email "correo@tu-agencia.com" < /ruta/privada/clave-temporal
+```
+
+El comando crea una cuenta administradora y su ficha activa en Equipo en una sola transacción. Si ya hay usuarios, miembros o clientes, termina con error. Un segundo intento conserva la contraseña y la cuenta originales. La consola solo confirma el resultado. Comparte la clave por un canal privado con la persona, que elegirá su contraseña personal al iniciar sesión. El alta inicial funciona sin correo saliente. Las siguientes altas se hacen desde Equipo.
+
 ## Comportamiento
 
 - Al crear un miembro **con correo** desde Equipo, solo un admin recibe su correo y una contraseña temporal única junto con «Copiar acceso», después de confirmar la transacción. Sin correo se crea el miembro, no una cuenta.

@@ -9,7 +9,6 @@ import { isTrustedApiRequest } from '@/lib/trustedRequest';
 import { authBlockKind } from '@/lib/mfaClient';
 import { ConfirmDialogProvider } from '@/components/ui/ConfirmDialog';
 import ApplicationErrorBoundary from '@/components/errors/ApplicationErrorBoundary';
-import { registerBrainstudioServiceWorker } from '@/pwa/registerServiceWorker';
 import { installVitePreloadRecovery } from '@/pwa/preloadRecovery';
 
 installVitePreloadRecovery();
@@ -157,5 +156,3 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </ConfirmDialogProvider>
   </ApplicationErrorBoundary>
 );
-
-registerBrainstudioServiceWorker();

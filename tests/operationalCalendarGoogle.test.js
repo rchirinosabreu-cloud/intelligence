@@ -20,7 +20,8 @@ test('operational calendar is ready for central Google Calendar OAuth sync', asy
   assert.match(schema, /@@index\(\[googleCalendarId, googleEventId\]\)/);
 
   assert.match(oauthService, /google\.auth\.OAuth2/);
-  assert.match(oauthService, /coordinadorbrainstudio@gmail\.com/);
+  assert.match(oauthService, /GOOGLE_CALENDAR_ACCOUNT_EMAIL \|\| COORDINATOR_EMAIL/);
+  assert.equal((await import('../config/installation.js')).COORDINATOR_EMAIL, 'coordinadorbrainstudio@gmail.com');
   assert.match(oauthService, /encrypt\(JSON\.stringify\(mergedTokens\)\)/);
   assert.match(oauthService, /decryptTokens\(connection\.encryptedTokens\)/);
   assert.match(oauthService, /listAccessibleGoogleCalendars/);
@@ -40,10 +41,10 @@ test('operational calendar is ready for central Google Calendar OAuth sync', asy
   assert.match(eventService, /status === 404 \|\| status === 410/);
   assert.match(eventService, /reason === 'deleted'/);
   assert.match(eventService, /extendedProperties\?\.\private\?\.brainOperationalEventId/);
-  assert.match(eventService, /formatGoogleDateTimeInBogota/);
+  assert.match(eventService, /agencyOffsetDateTime/);
   assert.match(eventService, /isAllDayRange/);
   assert.match(eventService, /decodeGoogleDescription/);
-  assert.match(eventService, /timeZone:\s*'America\/Bogota'/);
+  assert.match(eventService, /timeZone:\s*event\.googleTimeZone \|\| agencyTimeZone\(\)/);
   assert.doesNotMatch(eventService, /start:\s*\{\s*dateTime:\s*new Date\(event\.startAt\)\.toISOString\(\)/);
 });
 

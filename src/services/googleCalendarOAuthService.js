@@ -1,10 +1,11 @@
+import { COORDINATOR_EMAIL } from '../../config/installation.js';
 import { google } from 'googleapis';
 import crypto from 'crypto';
 import prisma from '../lib/prisma.js';
 import { encrypt, decrypt } from '../utils/encryption.js';
 import { withCalendarSyncLock, googleCalendarRequestOptions } from './calendarSyncLock.js';
 
-export const CENTRAL_GOOGLE_CALENDAR_EMAIL = process.env.GOOGLE_CALENDAR_ACCOUNT_EMAIL || 'coordinadorbrainstudio@gmail.com';
+export const CENTRAL_GOOGLE_CALENDAR_EMAIL = process.env.GOOGLE_CALENDAR_ACCOUNT_EMAIL || COORDINATOR_EMAIL;
 const DEFAULT_SCOPES = [
   'openid',
   'email',

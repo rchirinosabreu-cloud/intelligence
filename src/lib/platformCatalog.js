@@ -15,6 +15,7 @@
 //   su frase rompe CI, así Bria crece con la plataforma sin que nadie se acuerde de avisarle.
 
 export const PLATFORM_EXCLUDED = [
+  { match: /^\w+ \/social\/meta\/(status|start|exchange|link)$/, reason: 'autorización de Meta vinculada a la sesión del administrador en pantalla' },
   { match: /^POST \/dashboard\/announcements\/:id\/response$/, reason: 'apertura o cierre personal del anuncio: solo se registra al actuar en su pantalla; Bria no puede declarar que alguien lo abrió ni cerrar su aviso por él' },
   { match: /^\w+ \/drive\/folders\/[^/]+\/(password|unlock|lock)$/, reason: 'las contraseñas y el desbloqueo de carpetas se gestionan solo en Drive; las claves nunca se solicitan ni pasan por Bria' },
   { match: /^\w+ \/(public|quotations\/public|login|password-reset|services-catalog)(\/|$)/, reason: 'puerta pública o de inicio de sesión' },
@@ -76,6 +77,7 @@ export const isExcludedOperation = (key) => PLATFORM_EXCLUDED.find((rule) => rul
 // method path → { que, campos?, archivo? }. Las rutas con parámetro llevan `:nombre` como en el servidor.
 export const PLATFORM_OPERATIONS = {
   // Cotizaciones y catálogo
+  'GET /quotations/issuer': { que: 'La identidad pública del emisor jurídico de las propuestas de esta instalación.' },
   'GET /quotations/catalog': { que: 'El catálogo de servicios con sus precios, para armar cotizaciones.' },
   'GET /quotations/exchange-rate': { que: 'La TRM oficial del día (Superfinanciera).' },
   'POST /quotations': { que: 'Crea una cotización en borrador.', campos: 'clientName, items[{serviceId, quantity, billingType}], durationMonths, notes' },

@@ -9,6 +9,8 @@ import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { cn } from '../../lib/utils';
 import { effectiveFinancialRole } from '../../utils/financialPermissions';
+import { installationHasModule } from '@/lib/agencyModules';
+import { useAgency } from '@/context/AgencyContext';
 import { PLATFORM_MODULES, extraPermissionsFor, presetPermissions, readModulePermissions } from '../../lib/platformModules';
 import InitialAccessDialog from '@/components/team/InitialAccessDialog';
 import { TEAM_AREAS, memberAreas, normalizeTeamAreas } from '../../lib/teamAreas';
@@ -22,6 +24,7 @@ const EXTRA_TONES = {
 };
 
 export default function Team() {
+  const agency = useAgency();
   const navigate = useNavigate();
   const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
   const isAdmin = currentUser.role === 'ADMIN';
@@ -374,7 +377,7 @@ export default function Team() {
                 <div>
                   <label className="block text-xs font-medium text-zinc-500 mb-2">Permisos por Módulo</label>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                    {PLATFORM_MODULES.map(({ key: module, label }) => {
+                    {PLATFORM_MODULES.filter(({key}) => installationHasModule(agency.modules, key)).map(({ key: module, label }) => {
                       return (
                         <label key={module} className="flex items-center gap-2 p-2 bg-white dark:bg-zinc-900 border border-zinc-150 dark:border-zinc-800/60 rounded-xl cursor-pointer hover:bg-zinc-100/50 transition-colors select-none">
                           <input
@@ -401,7 +404,7 @@ export default function Team() {
                   </div>
                   {/* Las casillas sueltas (Bria, la liga, editar pautas, la operación de clientes) salen de
                       `EXTRA_PERMISSIONS`: a quién se le ofrece cada una lo dice la lista, no esta pantalla. */}
-                  {extraPermissionsFor(systemRole, modulePermissions).map((extra) => (
+                  {extraPermissionsFor(systemRole, modulePermissions).filter(extra => extra.requiresModule ? installationHasModule(agency.modules, extra.requiresModule) : !agency.partial).map((extra) => (
                     <label key={extra.key}
                       className={`mt-3 flex min-h-11 items-start gap-3 rounded-xl border p-3 text-sm text-zinc-700 dark:text-zinc-200 ${EXTRA_TONES[extra.tone] || EXTRA_TONES.neutral}`}>
                       <input type="checkbox" {...(extra.testId ? { [extra.testId]: true } : {})} checked={modulePermissions[extra.key] === true}
@@ -414,7 +417,7 @@ export default function Team() {
                     </label>
                   ))}
                 </div>
-                {(systemRole === 'ADMIN' || modulePermissions.financiero) && (
+                {installationHasModule(agency.modules, 'financiero') && (systemRole === 'ADMIN' || modulePermissions.financiero) && (
                   <div>
                     <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1.5">Nivel financiero</label>
                     <Select

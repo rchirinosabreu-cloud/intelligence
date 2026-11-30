@@ -7,7 +7,7 @@
 import { syncClientPlanOwners } from './planOwnerService.js';
 import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
-import { bogotaDate } from '../lib/colombiaBusinessDays.js';
+import { agencyCalendarDay } from '../lib/agencyCalendar.js';
 import { CONTRACT_ORDER, orderedContracts, contractAt, selectedContract } from '../lib/clientContractSelection.js';
 import {
   cycleForDate, cycleOf, nextCycle, previousCycle, summarizeCycle, evaluateClientOperation, isMeasured,
@@ -98,7 +98,7 @@ const person = (member) => (member ? { id: member.id, name: member.name, avatarU
 // PM y CM llevan además su cargo y su «acción destacada», que la pestaña Equipo muestra.
 const teamPerson = (member) => (member ? { ...person(member), role: member.role ?? null, highlightedAction: member.highlightedAction ?? null } : null);
 const publicObservation = (row, names) => ({
-  id: row.id, text: row.text, date: bogotaDate(row.createdAt), by: names.get(row.authorId) || null,
+  id: row.id, text: row.text, date: agencyCalendarDay(row.createdAt), by: names.get(row.authorId) || null,
   source: row.source, label: row.sourceLabel ?? null, authorId: row.authorId ?? null,
 });
 
@@ -143,7 +143,7 @@ function cycleSummary(client, cycle, contract, today, reporters) {
   const summary = summarizeCycle(cycle, items, { quota: contractQuota(contract), today });
   summary.contractId = contract.id;
   summary.monthlyReport = Boolean(contract.monthlyReport);
-  if (external) summary.source = { kind: 'HOJA_MIO', tab: external.tabName || null, readAt: external.okAt ? bogotaDate(external.okAt) : null, problem: external.problem || null };
+  if (external) summary.source = { kind: 'HOJA_MIO', tab: external.tabName || null, readAt: external.okAt ? agencyCalendarDay(external.okAt) : null, problem: external.problem || null };
   const report = client.monthlyReports.find((r) => r.year === cycle.year && r.month === cycle.month);
   // Solo «enviado» es entregado: `deliveredAt` sigue diciendo cuándo se envió, como antes de los estados.
   const sent = report && (report.status || 'ENVIADO') === 'ENVIADO';
@@ -153,10 +153,10 @@ function cycleSummary(client, cycle, contract, today, reporters) {
     by: reporters.get(sent ? report.deliveredById : (report.updatedById || report.deliveredById)) || null,
     link: report.link ?? null,
     note: report.note ?? null,
-    updatedAt: report.updatedAt ? bogotaDate(report.updatedAt) : dayKey(report.deliveredAt),
+    updatedAt: report.updatedAt ? agencyCalendarDay(report.updatedAt) : dayKey(report.deliveredAt),
   } : null;
   const close = (client.monthlyCloses || []).find((row) => row.year === cycle.year && row.month === cycle.month);
-  summary.close = close ? { closedAt: bogotaDate(close.closedAt), by: reporters.get(close.closedById) || null, note: close.note ?? null, snapshot: close.snapshot || null } : null;
+  summary.close = close ? { closedAt: agencyCalendarDay(close.closedAt), by: reporters.get(close.closedById) || null, note: close.note ?? null, snapshot: close.snapshot || null } : null;
   return summary;
 }
 
@@ -184,7 +184,7 @@ function externalPlanMonths(client, today) {
       tab: row?.tabName ?? null,
       summary: row?.summary && typeof row.summary === 'object' ? row.summary : null,
       problem: row?.problem ?? null,
-      readAt: row?.okAt ? bogotaDate(row.okAt) : null,
+      readAt: row?.okAt ? agencyCalendarDay(row.okAt) : null,
     };
   });
 }
@@ -198,7 +198,7 @@ function productionOf(client, contract, today) {
     id: row.id, eventId: row.eventId ?? null, taskId: row.taskId ?? null, date: row.date, title: row.title,
     hasDeliverables: (row.task?._count?.deliverables || 0) > 0,
     evidenceUrl: row.evidenceUrl ?? null, evidenceNote: row.evidenceNote ?? null,
-    evidenceAt: row.evidenceAt ? bogotaDate(row.evidenceAt) : null, evidenceBy: row.evidenceByName ?? null,
+    evidenceAt: row.evidenceAt ? agencyCalendarDay(row.evidenceAt) : null, evidenceBy: row.evidenceByName ?? null,
     memberIds: row.event?.memberIds || [],
   }));
   const contracted = Number(contract?.productionDays) || 0;
@@ -216,7 +216,7 @@ function productionOf(client, contract, today) {
 }
 
 const publicAuthorization = (row) => (row ? {
-  until: row.until, reason: row.reason, byName: row.authorizedByName ?? null, at: row.createdAt ? bogotaDate(row.createdAt) : null,
+  until: row.until, reason: row.reason, byName: row.authorizedByName ?? null, at: row.createdAt ? agencyCalendarDay(row.createdAt) : null,
 } : null);
 
 function buildOperation(client, { today, reporters, detail }) {
@@ -230,7 +230,7 @@ function buildOperation(client, { today, reporters, detail }) {
     projectManager: teamPerson(client.projectManager), communityManager: teamPerson(client.responsible),
     contract,
     openTasks: (client.nativeTasks || []).map((task) => {
-      const due = task.dueDate ? bogotaDate(task.dueDate) : null;
+      const due = dayKey(task.dueDate);
       return { id: task.id, title: task.title, dueDate: due, overdue: Boolean(due && due < today), assignee: person(task.assignee) };
     }),
     cycles: {},
@@ -294,7 +294,7 @@ export const createClientOperationsService = ({
   // Atado a la misma base que el resto del servicio: con un doble en las pruebas, la suspensión también es del doble.
   suspensions = db === prisma ? clientSuspensionService : createClientSuspensionService({ db }),
 } = {}) => {
-  const todayKey = () => bogotaDate(now());
+  const todayKey = () => agencyCalendarDay(now());
 
   const reporterNames = async (clients) => {
     const ids = [...new Set([

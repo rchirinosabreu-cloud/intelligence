@@ -1,6 +1,16 @@
 import { normalizeServiceSearchText } from '../utils/serviceCatalogSearch.js';
 
-const term = (id, group, title, text) => ({ id, group, title, text });
+import { LEGAL_ENTITY } from '../components/public/legalEntity.js';
+import { isAgencyInstallation } from '../config/agencyProfile.js';
+
+const agencyTerms = LEGAL_ENTITY.agencyInstallation || isAgencyInstallation(globalThis.process?.env || {});
+
+const term = (id, group, title, text) => ({
+  id, group, title,
+  text: agencyTerms
+    ? text.replace(/Brain Studio/g, (_, offset) => offset === 0 || text[offset - 2] === '.' ? 'La agencia' : 'la agencia')
+    : text
+});
 
 export const CONTRACT_TERM_LIBRARY = [
   term('general-contact', 'General', 'Delegado del cliente', 'El cliente tendrá un delegado que será el contacto directo con Brain Studio y se encargará de brindar la información necesaria para el desarrollo de los servicios.'),

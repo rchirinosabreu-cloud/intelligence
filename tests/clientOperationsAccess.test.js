@@ -67,7 +67,7 @@ test('con la casilla se ve y se edita; lo que tiene su propia regla no se abre',
 
 test('la pantalla esconde lo que el servidor va a negar, nunca lo ofrece para fallar', () => {
     // Ver la operación y poder cambiar clientes son dos cosas distintas.
-    assert.match(clientsSource, /const canManage = canSeeClientOperations\(currentUser\)/);
+    assert.match(clientsSource, /const canManage = !partial && canSeeClientOperations\(currentUser\)/);
     assert.match(clientsSource, /const canEditClients = isManagerRole\(currentUser\?\.role\)/);
     // «Nuevo cliente», el menú de cada fila y el filtro por CM son del cargo.
     assert.match(sectionSource, /\{canEdit && <Button onClick=\{onNewClient\}/);

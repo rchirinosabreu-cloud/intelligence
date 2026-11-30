@@ -2,10 +2,11 @@
  * Publicación automática en Instagram y Facebook (Rodny, 29 de septiembre de 2026).
  *
  * Meta no puede guardar una publicación programada: la API publica en el momento en que se le pide.
- * Por eso la hora vive aquí —`ContentItem.publishTime`, reloj de Bogotá— y un trabajo del servidor
+ * Por eso la hora vive aquí —`ContentItem.publishTime`, reloj de la agencia— y un trabajo del servidor
  * publica cuando llega. Este módulo es lógica pura, compartida por el servicio, las rutas y la pantalla:
  * no toca la base ni la red.
  */
+import { wallTimeToIso } from './agencyTime.js';
 import { isDriveAsset } from './finalAssetShape.js';
 import { LINKEDIN_TEXT_MAX_CHARS, linkedinMedia } from './linkedinPublishing.js';
 import { tiktokMedia, tiktokOptionProblems } from './tiktokPublishing.js';
@@ -205,13 +206,12 @@ export const splitPublishTime = (time) => {
 
 /**
  * El día de la pieza (guardado a medianoche UTC, se lee en UTC como en el calendario) más la hora en
- * reloj de Bogotá, que no tiene horario de verano: siempre -05:00.
+ * reloj de la agencia.
  */
-export const publishAtIso = (publishDate, publishTime) => {
+export const publishAtIso = (publishDate, publishTime, timeZone) => {
   const dayKey = dayKeyOf(publishDate);
   if (!dayKey || !splitPublishTime(publishTime)) return null;
-  const date = new Date(`${dayKey}T${publishTime}:00-05:00`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return wallTimeToIso(dayKey, publishTime, timeZone);
 };
 
 const mediaFileProblem = (asset, { kind }) => {

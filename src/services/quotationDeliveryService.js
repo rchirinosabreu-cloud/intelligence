@@ -3,6 +3,7 @@
 // quedan como gestión «Propuesta enviada» en la oportunidad del CRM, que es lo que reinicia la cuenta de días sin
 // respuesta. Un envío que falla nunca deshace la emisión: se dice y se puede reenviar.
 import prisma from '../lib/prisma.js';
+import { AgencyQuotationError, isQuotationMailbox, quotationIssuer, quotationMailOrigin } from './quotationAgencyIssuer.js';
 import { sendEmail } from './transactionalEmailService.js';
 import { generateQuotationPdfBuffer } from './quotationPdfService.js';
 import { addActivity } from './crmService.js';
@@ -37,9 +38,23 @@ export const recordProposalSent = async (db, quotation, channel, actor = {}, now
  * El correo al cliente con el enlace y el PDF. Devuelve qué pasó en palabras: enviado, sin correo del cliente, o el
  * motivo por el que no salió. Nunca lanza: la emisión ya ocurrió.
  */
-export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, pdf = generateQuotationPdfBuffer, files = listQuotationFiles, readFiles = readQuotationFileBuffers, actor = {}, now = new Date(), baseUrl } = {}) => {
+export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, pdf = generateQuotationPdfBuffer, files = listQuotationFiles, readFiles = readQuotationFileBuffers, actor = {}, now = new Date(), baseUrl, env = process.env } = {}) => {
+    let sender;
+    try {
+        issuer = quotationIssuer(quotation, issuer, env);
+        if (issuer?.agencyIssuer) {
+            baseUrl = quotationMailOrigin(env);
+            sender = { from: { name: issuer.razonSocial, address: issuer.email }, replyTo: issuer.email };
+        } else {
+            sender = { from: QUOTATION_SENDER, replyTo: QUOTATION_SENDER_ADDRESS, bcc: QUOTATION_SENDER_ADDRESS };
+        }
+    } catch (error) {
+        if (error instanceof AgencyQuotationError) return { sent: false, reason: error.reason, message: error.message };
+        throw error;
+    }
     const to = String(quotation?.client_email || '').trim();
     if (!to) return { sent: false, reason: 'sin-correo', message: 'La cotización no tiene correo del cliente.' };
+    if (issuer?.agencyIssuer && !isQuotationMailbox(to)) return { sent: false, reason: 'invalid-recipient', message: 'Revisa la dirección de correo del cliente.' };
     const link = quotationPublicUrl(quotation.uuid_slug, baseUrl);
     let linkedNames = [];
     try {
@@ -54,12 +69,9 @@ export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, 
         const email = proposalEmail({
             consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company,
             link, issuerName: issuerName(quotation, issuer), expiresAt: quotation.expires_at,
-            attachedNames: attached.map(row => row.name), downloads
+            attachedNames: attached.map(row => row.name), downloads, agencyEmail: issuer?.agencyIssuer ? issuer.email : null
         });
-        // Copia oculta a contacto@: el correo sale por la cuenta del SMTP y su «Enviados» no es el de contacto@ ni el
-        // de social; así el equipo ve en contacto@ cada propuesta que salió y le hace seguimiento (Francys, 30 de
-        // noviembre de 2026).
-        const result = await send({ to, from: QUOTATION_SENDER, replyTo: QUOTATION_SENDER_ADDRESS, bcc: QUOTATION_SENDER_ADDRESS, subject: email.subject, text: email.text, html: email.html, attachments: [{ filename: email.attachmentName, content: buffer, contentType: 'application/pdf' }, ...extra] });
+        const result = await send({ to, ...sender, subject: email.subject, text: email.text, html: email.html, attachments: [{ filename: email.attachmentName, content: buffer, contentType: 'application/pdf' }, ...extra] });
         if (!result?.sent) {
             // En la demo no hay correo: se dice con calma que depende de una conexión real (13 de noviembre de 2026).
             const notConfigured = result?.reason === 'smtp-not-configured';
@@ -67,7 +79,7 @@ export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, 
         }
     } catch (error) {
         console.error('[Cotizaciones] Correo de la propuesta no enviado:', error?.message || error);
-        return { sent: false, reason: 'error', message: `El correo no salió: ${String(error?.message || error).slice(0, 160)}` };
+        return { sent: false, reason: 'error', message: issuer?.agencyIssuer ? 'El correo no salió. Revisa el SMTP y los adjuntos de esta agencia.' : `El correo no salió: ${String(error?.message || error).slice(0, 160)}` };
     }
     await recordProposalSent(db, quotation, 'CORREO', actor, now);
     const asLinks = linkedNames.length ? ` ${linkedNames.length === 1 ? `«${linkedNames[0]}» fue` : `${linkedNames.length} archivos fueron`} como enlace de descarga.` : '';
