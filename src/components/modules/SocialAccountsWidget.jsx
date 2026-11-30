@@ -171,6 +171,25 @@ const SocialAccountsWidget = ({ clientId, canManage = false }) => {
   const standalone = standaloneAccountsOf(accounts);
   const connectLabel = accounts.length ? 'Conectar otra página' : 'Conectar página';
 
+  const connectMeta = useMutation({
+    mutationFn: async () => {
+      const { data } = await queryClient.fetchQuery({
+        queryKey: ['social-meta-status'],
+        staleTime: 30_000,
+        queryFn: () => axios.get(`${getApiBaseUrl()}/api/social/meta/status`, { headers: authHeaders() })
+      });
+      if (data.configured) {
+        const result = await axios.post(`${getApiBaseUrl()}/api/social/meta/start`, { clientId }, { headers: authHeaders() });
+        window.location.assign(result.data.url);
+      } else if (data.assisted) {
+        setDialogOpen(true);
+      } else {
+        toast.error('Configura la aplicación de Meta en esta instalación para conectar las páginas.');
+      }
+    },
+    onError: err => toast.error(err.response?.data?.error || 'No se pudo iniciar la conexión con Meta.')
+  });
+
   // LinkedIn se conecta saliendo a LinkedIn: su administrador inicia sesión, autoriza y vuelve a esta ficha.
   const connectLinkedIn = useMutation({
     mutationFn: async () => (await axios.post(`${getApiBaseUrl()}/api/social/linkedin/start`, { clientId }, { headers: authHeaders() })).data,
@@ -229,6 +248,13 @@ const SocialAccountsWidget = ({ clientId, canManage = false }) => {
                           {note && <span className="mt-0.5 block break-words text-xs text-amber-700 dark:text-amber-400" data-social-authorization-note>{note}</span>}
                         </span>
                         {!account.isActive && <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />}
+                        {canManage && !account.isActive && (
+                          <Button type="button" variant="ghost" size="sm" onClick={() => {
+                            if (account.platform === 'LINKEDIN') connectLinkedIn.mutate();
+                            else if (account.platform === 'TIKTOK') connectTikTok.mutate();
+                            else connectMeta.mutate();
+                          }}>Reconectar</Button>
+                        )}
                         {canManage && account.isActive && (
                           <button
                             type="button"
@@ -274,7 +300,7 @@ const SocialAccountsWidget = ({ clientId, canManage = false }) => {
             {/* Dos redes, dos maneras de conectar (23 de noviembre de 2026): en Meta se elige la página de
                 una lista; en LinkedIn su administrador inicia sesión y autoriza. */}
             <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem onSelect={() => setDialogOpen(true)} className="gap-2" data-social-connect-meta>
+              <DropdownMenuItem onSelect={() => connectMeta.mutate()} className="gap-2" data-social-connect-meta>
                 <FacebookLogo className="h-4 w-4 shrink-0" aria-hidden="true" /><InstagramLogo className="h-4 w-4 shrink-0" aria-hidden="true" /> Facebook e Instagram
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => connectLinkedIn.mutate()} className="gap-2" data-social-connect-linkedin>

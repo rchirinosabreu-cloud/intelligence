@@ -30,6 +30,7 @@ const TalentRadar = lazyWithRecovery(() => import('./components/modules/TalentRa
 const ManagerTaskAnalytics = lazyWithRecovery(() => import('./components/modules/ManagerTaskAnalytics'));
 const Activity = lazyWithRecovery(() => import('./components/modules/Activity'));
 const GoogleCalendarCallback = lazyWithRecovery(() => import('./components/modules/Activity/GoogleCalendarCallback'));
+const MetaPageCallback = lazyWithRecovery(() => import('./components/modules/MetaPageCallback'));
 const LinkedInCallback = lazyWithRecovery(() => import('./components/modules/LinkedInCallback'));
 const TikTokCallback = lazyWithRecovery(() => import('./components/modules/TikTokCallback'));
 const Reports = lazyWithRecovery(() => import('./components/modules/Reports'));
@@ -353,6 +354,7 @@ function AppContent() {
                         </ModuleGuard>
                       }
                     />
+                    <Route path="/meta/callback" element={<ModuleGuard module="clientes"><MetaPageCallback /></ModuleGuard>} />
                     <Route
                       path="/linkedin/callback"
                       element={

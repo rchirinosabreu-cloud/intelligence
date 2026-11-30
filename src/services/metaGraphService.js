@@ -83,9 +83,9 @@ export const createMetaGraphClient = ({
     return parse(response);
   };
 
-  const get = async (path, params) => {
+  const get = async (path, { access_token: token, ...params }) => {
     const query = formBody(params).toString();
-    const response = await fetchImpl(`${base}/${path}?${query}`, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+    const response = await fetchImpl(`${base}/${path}?${query}`, { method: 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {}, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
     return parse(response);
   };
 
