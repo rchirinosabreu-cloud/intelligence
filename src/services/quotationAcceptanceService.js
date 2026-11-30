@@ -1,6 +1,8 @@
 import { calculateQuotationTotals } from './quotationDomainService.js';
 import { activeTeamUserWhere } from './teamRosterService.js';
 
+import { quotationIssuer } from './quotationAgencyIssuer.js';
+
 export class QuotationAcceptanceError extends Error {
   constructor(message, statusCode) {
     super(message);
@@ -27,6 +29,7 @@ export const acceptQuotationBySlug = async ({ db, slug, scenarioId, expectedUpda
   db.$transaction(async (tx) => {
     const quotation = await tx.quotation.findUnique({ where: { uuid_slug: slug } });
     const acceptanceState = ensureAcceptableQuotation(quotation, now);
+    quotationIssuer(quotation);
     if (acceptanceState === 'ALREADY_ACCEPTED') {
       return { quotation, alreadyAccepted: true };
     }
