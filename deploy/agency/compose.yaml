@@ -29,6 +29,13 @@ services:
     env_file:
       - path: agency.env
         format: raw
+    volumes:
+      - type: bind
+        source: ./branding
+        target: /app/branding
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:${AGENCY_PORT:?Indica el puerto local}:3000"
     depends_on:
