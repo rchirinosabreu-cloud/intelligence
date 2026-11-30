@@ -13,7 +13,7 @@ test('Dashboard loads own personal dashboard and keeps team selection admin-only
   assert.match(source, /selectedUserId/, 'Admins should be able to select a team member dashboard.');
 });
 
-test('Dashboard greets the person and shows the task summary as brand gradient tiles', () => {
+test('Dashboard greets the person and shows the task summary as brand glass tiles', () => {
   const source = readFileSync('src/components/modules/Dashboard.jsx', 'utf8');
 
   assert.match(source, /Hola, \{/, 'The dashboard greets the person by first name.');
@@ -21,8 +21,10 @@ test('Dashboard greets the person and shows the task summary as brand gradient t
   for (const label of ['Activas', 'Para hoy', 'Vencidas', 'Devueltas', 'Logros hoy']) {
     assert.match(source, new RegExp(label), `The task summary keeps the ${label} tile.`);
   }
-  assert.match(source, /brain-gradient-primary/, 'Tiles use the official brand gradients.');
-  assert.match(source, /brain-gradient-energy/, 'Tiles use more than the cyan gradient.');
+  // Tinted brand glass since 30 November 2026 (Rodny chose «B, Vidrio de color»); solid gradients before.
+  assert.match(source, /brain-stat-glass /, 'Tiles are the shared tinted glass.');
+  assert.match(source, /brain-stat-glass-primary/, 'Tiles keep the cyan-green gradient.');
+  assert.match(source, /brain-stat-glass-energy/, 'Tiles use more than the cyan gradient.');
   assert.doesNotMatch(source, /(bg|text|border|from|to|via)-(violet|indigo|purple|fuchsia|sky|emerald|amber|rose|orange)-\d/, 'No legacy Tailwind hues: only brand tokens (decision of 18 September 2026).');
   assert.doesNotMatch(source, /surface: '[^']*(yellow|sunrise|spectrum)/, 'No yellow on the summary tiles (Rodny, 18 September 2026).');
   assert.doesNotMatch(source, /#[0-9a-fA-F]{6}\b/, 'No local hexadecimal colors.');
