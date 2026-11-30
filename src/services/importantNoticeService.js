@@ -48,8 +48,15 @@ const serialize = (notice, receivableIds, operation, sourceRevision) => ({
     ...(receivableIds ? { receivableIds } : {}),
     ...(sourceRevision ? { sourceRevision } : {}),
     ...(operation?.continuity ? { continuity: { ...operation.continuity, clientId: operation.clientId } } : {}),
-    ...(isOperationalNotice(notice) ? { operational: true, acknowledge: operationalNoticeAcknowledges(notice), actionLabel: 'Revisar operación' } : {})
+    ...(isOperationalNotice(notice) ? { operational: true, acknowledge: operationalNoticeAcknowledges(notice), actionLabel: 'Revisar operación' } : {}),
+    // El ciclo del aviso del cierre, para que su botón abra la confirmación de ese cierre en la ficha.
+    ...(cycleStartOf(notice) ? { cycleStart: cycleStartOf(notice) } : {})
 });
+const cycleStartOf = (notice) => {
+    if (notice?.kind !== 'OPERACION_CICLO') return null;
+    const start = String(notice.subjectId || '').split(':')[4];
+    return /^\d{4}-\d{2}-\d{2}$/.test(start || '') ? start : null;
+};
 
 const leadName = (lead) => lead?.company || lead?.contactName || null;
 // Los avisos de cartera (28 de octubre de 2026) son de un cliente de fee mensual o de una cuenta de un servicio puntual.

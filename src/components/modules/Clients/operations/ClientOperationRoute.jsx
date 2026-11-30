@@ -60,6 +60,9 @@ export default function ClientOperationRoute() {
   const [editing, setEditing] = useState(false);
   const renewing = searchParams.get('action') === 'renew-contract';
   const closeEditing = () => { setEditing(false); if (renewing) { const next = new URLSearchParams(searchParams); next.delete('action'); setSearchParams(next, { replace: true }); } };
+  // El botón del aviso del cierre llega con el ciclo a confirmar; se abre su diálogo una vez y se limpia la dirección.
+  const confirmCloseStart = searchParams.get('action') === 'confirm-close' ? searchParams.get('ciclo') : null;
+  const clearConfirmClose = () => { const next = new URLSearchParams(searchParams); next.delete('action'); next.delete('ciclo'); setSearchParams(next, { replace: true }); };
   const [creatingTask, setCreatingTask] = useState(false);
   // El día se fija una vez por visita, nunca un `new Date()` en cada render (incidente del 18 de septiembre).
   const [today] = useState(() => bogotaDate());
@@ -80,6 +83,7 @@ export default function ClientOperationRoute() {
     <>
       {/* Quien llega hasta aquí pasó `canSeeClientOperations`, y eso incluye editar la ficha. */}
       <ClientOperationPage client={client} evaluation={client.evaluation} today={today} canManage
+        confirmCloseStart={confirmCloseStart} onConfirmCloseRequested={clearConfirmClose}
         currentUserId={currentUser?.id} isAdmin={String(currentUser?.role || '').toUpperCase() === 'ADMIN'}
         adBudgetsSection={<ClientAdBudgets clientId={client.id} className="mt-4 border-t border-zinc-100 dark:border-white/5 pt-3" />}
         projectsSection={<ClientProjects key={`${client.id}:${viewerId}`} projects={projectQuery.data || []} team={team}

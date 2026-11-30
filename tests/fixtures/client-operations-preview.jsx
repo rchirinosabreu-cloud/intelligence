@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { Toaster, toast } from 'react-hot-toast';
@@ -96,6 +96,7 @@ function ClientPage() {
   const { slug } = useParams();
   const { evaluated, update } = useContext(ClientsContext);
   const [editing, setEditing] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigateFrom = useNavigateFrom();
   const found = evaluated.find(({ client }) => client.slug === slug);
   usePageLabel(found ? `Operación · ${found.client.name}` : null);
@@ -128,6 +129,8 @@ function ClientPage() {
   return (
     <>
       <ClientOperationPage client={client} evaluation={evaluation} today={TODAY} canManage
+        confirmCloseStart={searchParams.get('action') === 'confirm-close' ? searchParams.get('ciclo') : null}
+        onConfirmCloseRequested={() => setSearchParams({}, { replace: true })}
         currentUserId={dashboardDemoUser.id} isAdmin
         onAddObservation={async (text) => {
           const note = { id: `nota-${Date.now()}`, text, date: TODAY, by: dashboardDemoUser.name, source: 'MANUAL', label: null, authorId: dashboardDemoUser.id };
