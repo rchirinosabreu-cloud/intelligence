@@ -11,8 +11,12 @@ export function agencyModuleDenied(res, module) {
   });
 }
 
-export const requireAgencyModule = module => (_req, res, next) =>
-  installationHasModule(configuredAgencyModules(), module) ? next() : agencyModuleDenied(res, module);
+export const requireAgencyModule = module => {
+  const guard = (_req, res, next) =>
+    installationHasModule(configuredAgencyModules(), module) ? next() : agencyModuleDenied(res, module);
+  guard.agencyModule = module;
+  return guard;
+};
 
 export const requireFullAgencyCatalog = (_req, res, next) =>
   hasFullAgencyCatalog(configuredAgencyModules()) ? next() : agencyModuleDenied(res);

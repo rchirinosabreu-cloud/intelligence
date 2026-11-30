@@ -29,12 +29,14 @@ export function registerAgencyRoutes(router) {
 
 // These older directory handlers also serve users who only need a name for a selector.
 function requireDirectoryPermission(module) {
-  return [requireAgencyModule(module), (req, res, next) => {
+  const guard = (req, res, next) => {
     if (!hasFullAgencyCatalog(configuredAgencyModules()) && !hasModuleAccess(req.user, module)) {
       return res.status(403).json({ error: 'Tu cuenta no tiene acceso a este módulo.' });
     }
     return next();
-  }];
+  };
+  guard.directoryPermission = module;
+  return [requireAgencyModule(module), guard];
 }
 
 // The other modules need names to select clients and assignees even when the

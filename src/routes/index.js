@@ -42,6 +42,7 @@ import { reportClientErrorHandler } from '../controllers/clientErrorController.j
 import { createRateLimiter } from '../config/security.js';
 
 const guardTask = requireTaskAccess();
+guardTask.resourcePolicy = 'visibilidad de la tarea';
 const clientErrorRateLimiter = createRateLimiter({
     windowMs: 15 * 60 * 1000,
     max: 30,

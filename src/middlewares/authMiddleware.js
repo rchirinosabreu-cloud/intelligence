@@ -19,10 +19,11 @@ export const authenticateToken = async (req, res, next) => {
   }
 
   // Public media paths resolve their storage object from database records.
-  if (
-    req.originalUrl.includes('/avatar-image') ||
-    /\/api\/clients\/.*\/logo-image/.test(req.originalUrl)
-  ) {
+  const pathname = req.originalUrl.split('?', 1)[0];
+  if (['GET', 'HEAD'].includes(req.method) && (
+    /^\/api\/talent-radar\/member\/[^/]+\/avatar-image\/?$/i.test(pathname) ||
+    /^\/api\/clients\/[^/]+\/logo-image\/?$/i.test(pathname)
+  )) {
     return next();
   }
 
