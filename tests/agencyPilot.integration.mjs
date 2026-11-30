@@ -33,6 +33,26 @@ async function withDb(url, callback) {
   }
 }
 
+// A fresh release may ship only these system records. Cross-agency data must never be seeded,
+// including data in a new table that a narrow list of provider or financial tables would miss.
+async function verifyEmptyInstallation(db) {
+  const tables = await db.query(`
+    SELECT schemaname || '.' || tablename AS name, format('%I.%I', schemaname, tablename) AS relation
+    FROM pg_tables WHERE schemaname !~ '^pg_' AND schemaname <> 'information_schema'
+  `);
+  const populated = [];
+  for (const { name, relation } of tables.rows) {
+    if ((await db.query(`SELECT 1 FROM ${relation} LIMIT 1`)).rowCount) populated.push(name);
+  }
+  assert.deepEqual(populated.sort(), ['bria_memory.league_runs', 'public.TeamChatChannel', 'public._IntelligenceRelease']);
+  const systemSeeds = await db.query(`
+    SELECT (SELECT count(*) = 1 AND bool_and(id = 'general' AND name = 'General' AND "createdById" IS NULL)
+              FROM "TeamChatChannel") AS channel,
+           (SELECT count(*) = 1 AND bool_and(id = 'fresh-start-2026-11') FROM bria_memory.league_runs) AS league
+  `);
+  assert.deepEqual(systemSeeds.rows[0], { channel: true, league: true });
+}
+
 async function withAgency(control, admin, profile, run) {
   const name = 'agency_pilot_' + randomBytes(8).toString('hex');
   const dbPassword = randomBytes(24).toString('hex');
@@ -55,6 +75,7 @@ async function withAgency(control, admin, profile, run) {
       await withDb(new URL('/' + name, control), db => db.query('CREATE EXTENSION vector WITH SCHEMA public'));
       await exec('npm', ['run', '--silent', 'db:release'], { cwd: root, env, maxBuffer: 4 * 1024 * 1024 });
       await exec('npm', ['run', '--silent', 'db:release', '--', '--check'], { cwd: root, env });
+      await withDb(dbUrl, verifyEmptyInstallation);
       const email = name + '@example.test';
       const initialPassword = randomBytes(24).toString('hex');
       const bootstrap = exec(process.execPath, ['scripts/bootstrap-agency-admin.mjs', '--name', profile.name, '--email', email], { cwd: root, env });
