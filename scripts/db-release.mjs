@@ -51,13 +51,16 @@ async function runLegacy(file, { url, signal }) {
 }
 
 async function releases() {
-  // Version 45a77504 used the same SQL and stricter catalog comparisons for these two
-  // checkpoints. Keep hashing the SQL on disk, even when checking its older receipts.
+  // Both previous verifiers used the same SQL. Keep hashing the SQL on disk when
+  // validating receipts, including the 74-step prefix produced by the third rehearsal.
+  const verifierDigests = [
+    '83a64f98a9ce801bb2c7602a3676df88a34ce7f325c286d1a2413fd6e5d9f183', // 45a77504
+    '78c23ea5ebadc24cd83629861b1c23b9533fda011fde37315c8b5518f2fb19dc'  // 68f2c35e
+  ];
   const baseline = {
     files: baselineFiles,
-    previousChecksums: [await checksum(baselineFiles, {
-      'scripts/db-release-baseline.mjs': '83a64f98a9ce801bb2c7602a3676df88a34ce7f325c286d1a2413fd6e5d9f183'
-    })]
+    previousChecksums: await Promise.all(verifierDigests.map(digest =>
+      checksum(baselineFiles, { 'scripts/db-release-baseline.mjs': digest })))
   };
   const steps = [{ id: '0001-baseline', ...baseline, apply: prepareBaseline }];
   const scripts = JSON.parse(await read('scripts/db-releases/0001-legacy.json'));

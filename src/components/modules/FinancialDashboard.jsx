@@ -495,11 +495,24 @@ const FinancialDashboard = () => {
         try {
             const baseUrl = getApiBaseUrl();
             const token = localStorage.getItem('authToken');
-            const { data: result } = await axios.post(`${baseUrl}/api/financials/loans`, payload, { headers: { Authorization: `Bearer ${token}` } });
+            const { file, ...loanPayload } = payload;
+            const { data: result } = await axios.post(`${baseUrl}/api/financials/loans`, loanPayload, { headers: { Authorization: `Bearer ${token}` } });
             onCommitted?.();
+            // El comprobante de la transferencia va al egreso del préstamo. Si falla, el préstamo ya quedó: se dice y
+            // se sube desde su tarjeta en Cartera.
+            let message = result?.message || 'Préstamo registrado en Cuentas por cobrar.';
+            if (file) {
+                try {
+                    await uploadRecordDocument(result?.financialRecord?.id || result?.receivable?.loanRecordId, file);
+                    message = 'Préstamo registrado con el comprobante de la transferencia.';
+                } catch (uploadError) {
+                    console.error('Error uploading loan document:', uploadError.response?.data || uploadError);
+                    message = 'Préstamo registrado, pero el comprobante no se subió. Súbelo desde su tarjeta en Cartera.';
+                }
+            }
             await invalidateFinancialQueries(queryClient);
             setIsLoanDialogOpen(false);
-            setNoticeSuccess(result?.message || 'Préstamo registrado en Cuentas por cobrar.');
+            setNoticeSuccess(message);
         } catch (error) {
             console.error('Error creating loan:', error.response?.data || error);
             setNoticeError(error.response?.data?.message || 'No fue posible registrar el préstamo.');
@@ -1459,6 +1472,16 @@ await invalidateFinancialQueries(queryClient);
                                                                     </span>
                                                                     {savingReceivableId === debt.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />}
                                                                 </div>
+                                                                {/* El comprobante de la transferencia del préstamo, en su egreso (Rodny, 30 de noviembre de 2026:
+                                                                    «en la parte de préstamos no se puede cargar los comprobantes de las transferencias»). */}
+                                                                {isLoanReceivable(debt) && debt.loanRecordId && debt.loanRecord && (
+                                                                    <div data-loan-documents className="-mt-2">
+                                                                        <RecordDocumentsInline recordId={debt.loanRecordId} documents={debt.loanRecord.documents || []}
+                                                                            canWrite={canWriteFinancials}
+                                                                            onChanged={async (message) => { setNoticeError(''); await invalidateFinancialQueries(queryClient); setNoticeSuccess(message); }}
+                                                                            onError={(message) => { setNoticeSuccess(''); setNoticeError(message); }} />
+                                                                    </div>
+                                                                )}
                                                                 {!isLoanReceivable(debt) && debt.kind !== 'BENEFICIARIO' && (
                                                                     <div data-receivable-mode>
                                                                         {canWriteFinancials && !debt.collectionModeLocked ? (

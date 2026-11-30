@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 
 export const baselineFiles = ['prisma/releases/0001-public-baseline.sql', 'scripts/db-release-baseline.mjs'];
 const baselineUrl = new URL('../prisma/releases/0001-public-baseline.sql', import.meta.url);
@@ -27,8 +28,18 @@ async function inventory(client, namespace) {
     FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid
     WHERE t.typnamespace = $1::regnamespace GROUP BY t.typname`, params);
   const constraints = await client.query(`
-    SELECT c.relname AS tab, k.conname AS name, pg_get_constraintdef(k.oid) AS definition
+    SELECT c.relname AS tab, k.conname AS name, pg_get_constraintdef(k.oid) AS definition,
+      k.confupdtype AS "onUpdate", k.confdeltype AS "onDelete",
+      CASE WHEN k.contype='f' AND target.relnamespace=c.relnamespace AND k.confmatchtype='s'
+             AND NOT k.condeferrable AND NOT k.condeferred AND k.confdelsetcols IS NULL
+        THEN jsonb_build_array(target.relname,
+          ARRAY(SELECT a.attname FROM unnest(k.conkey) WITH ORDINALITY col(num, pos)
+            JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=col.num ORDER BY col.pos),
+          ARRAY(SELECT a.attname FROM unnest(k.confkey) WITH ORDINALITY col(num, pos)
+            JOIN pg_attribute a ON a.attrelid=k.confrelid AND a.attnum=col.num ORDER BY col.pos))::text
+      END AS "localForeignKey"
     FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
+    LEFT JOIN pg_class target ON target.oid=k.confrelid
     WHERE c.relnamespace = $1::regnamespace AND k.contype IN ('p','u','f') AND k.convalidated`, params);
   const indexes = await client.query(`
     SELECT c.relname AS tab, i.relname AS name, x.indisunique::text ||
@@ -99,6 +110,74 @@ const historicalIdentities = new Map([
   ['TeamChatEvent.seq', 'a']    // GENERATED ALWAYS AS IDENTITY
 ]);
 
+// The 59 historical foreign keys use NO ACTION on update. Only the listed delete
+// action is admitted. The names are from the baseline; live names may differ.
+const historicalForeignKeysByDelete = {
+  n: new Set([
+    'Client_projectManagerId_fkey', 'ProductionDay_eventId_fkey', 'ProductionDay_taskId_fkey',
+    'AnnouncementEvent_actorId_fkey'
+  ]),
+  c: new Set([
+    'ImportantNotice_userId_fkey', 'ClientContract_clientId_fkey', 'ClientMonthlyReport_clientId_fkey',
+    'ClientWorkAuthorization_clientId_fkey', 'ProductionDay_clientId_fkey', 'ClientSuspension_clientId_fkey',
+    'ExternalPlanSnapshot_clientId_fkey', 'ClientMonthlyClose_clientId_fkey', 'ClientObservation_clientId_fkey',
+    'ContentItemDeliveryUpload_contentItemId_fkey', 'ClientSocialAccount_clientId_fkey',
+    'ClientAdAccount_clientId_fkey', 'SocialPublication_contentItemId_fkey',
+    'SocialPublication_socialAccountId_fkey', 'TaskDeliverable_taskId_fkey', 'TaskCollaborator_memberId_fkey',
+    'TaskCollaborator_taskId_fkey', 'TaskViewer_taskId_fkey', 'TaskViewer_userId_fkey',
+    'FinancialRecordAllocation_recordId_fkey', 'ReceivableItem_receivableId_fkey'
+  ]),
+  a: new Set([
+    'GeneralChatMessage_channelId_fkey', 'GeneralChatMessage_replyToId_fkey', 'TeamChatChannel_createdById_fkey',
+    'TeamChatMember_channelId_fkey', 'TeamChatMember_userId_fkey', 'TeamChatUpload_channelId_fkey',
+    'TeamChatUpload_ownerId_fkey', 'TeamChatAttachment_messageId_fkey', 'TeamChatAttachment_uploadId_fkey',
+    'TeamChatReaction_messageId_fkey', 'TeamChatReaction_userId_fkey', 'TeamChatEvent_channelId_fkey',
+    'TeamChatEvent_messageId_fkey', 'TeamChatRequest_actorId_fkey', 'TeamChatPushDelivery_notificationId_fkey',
+    'FinancialRecordDocument_recordId_fkey', 'CrmLead_clientId_fkey', 'CrmLead_createdById_fkey',
+    'CrmLead_ownerId_fkey', 'CrmLead_quotationId_fkey', 'Quotation_lead_id_fkey', 'CrmFollowUpAlert_leadId_fkey',
+    'CrmActivity_authorId_fkey', 'CrmActivity_leadId_fkey', 'CrmWhatsAppContact_leadId_fkey',
+    'CrmWhatsAppMessage_contactId_fkey', 'CrmWhatsAppMessage_leadId_fkey', 'CrmRequest_leadId_fkey'
+  ]),
+  r: new Set([
+    'AnnouncementDelivery_announcementId_fkey', 'AnnouncementDelivery_userId_fkey',
+    'AnnouncementEvent_announcementId_fkey', 'ThirdParty_mergedIntoId_fkey',
+    'FinancialCollaborator_thirdPartyId_fkey', 'AccountsReceivable_thirdPartyId_fkey'
+  ])
+};
+
+function hasHistoricalForeignKey(want, constraints) {
+  return want.localForeignKey && want.onUpdate === 'c' && constraints.some(got =>
+    got.tab === want.tab && got.localForeignKey === want.localForeignKey && got.onUpdate === 'a'
+    && historicalForeignKeysByDelete[got.onDelete]?.has(want.name));
+}
+
+const historicalRequiredLists = new Set([
+  'ClientCriterionDiscovery.seenKeys', 'ContentItem.socialPageIds', 'ContentPlanReviewFinding.evidenceIds',
+  'CrmSetting.followUpReminderDays', 'OperationalEvent.googleRecurrence', 'RecognitionDebtState.taskIds',
+  'RecognitionPlanState.approvedIds', 'TeamMember.areas', 'ThirdParty.roles'
+]);
+const historicalEmptyDefaults = new Set([
+  'ContentItem.mediaUrl', 'ContentItem.assetsLinks', 'RecognitionDebtState.taskIds',
+  'RecognitionPlanState.approvedIds', 'TeamMember.areas'
+]);
+
+// Parse only a JSONB string literal emitted by PostgreSQL. Never evaluate a default expression.
+function jsonbLiteral(expression) {
+  const literal = /^'([^']*)'::jsonb$/.exec(expression);
+  return literal ? JSON.parse(literal[1]) : null;
+}
+
+function sameDefault(key, want, got) {
+  if (normalizedDefault(want) === normalizedDefault(got)) return true;
+  if (historicalEmptyDefaults.has(key)) return want === 'ARRAY[]::text[]' && got === "'{}'::text[]";
+  if (key !== 'User.modulePermissions') return false;
+  const permissions = jsonbLiteral(want);
+  if (permissions?.crm !== false || Object.hasOwn(permissions, 'crecimiento')) return false;
+  const historical = { ...permissions, crecimiento: false };
+  delete historical.crm;
+  return isDeepStrictEqual(jsonbLiteral(got), historical);
+}
+
 function compare(expected, actual, { beforeLegacy = false } = {}) {
   const issues = [];
   for (const [key, want] of expected.columns) {
@@ -118,9 +197,12 @@ function compare(expected, actual, { beforeLegacy = false } = {}) {
       issues.push(`identidad o generación incompatible en ${key}`);
     }
     if (want.collation !== got.collation) issues.push(`intercalación incompatible en ${key}`);
-    if (!beforeLegacy && want.required !== got.required) issues.push(`nulabilidad incompatible en ${key}`);
-    if (!beforeLegacy && !historicalIdentity && want.fallback !== null
-        && normalizedDefault(want.fallback) !== normalizedDefault(got.fallback)) {
+    if (beforeLegacy) continue;
+    const defaultMatches = sameDefault(key, want.fallback, got.fallback);
+    const historicalRequired = !want.required && got.required && historicalRequiredLists.has(key)
+      && defaultMatches && want.fallback !== null;
+    if (want.required !== got.required && !historicalRequired) issues.push(`nulabilidad incompatible en ${key}`);
+    if (!historicalIdentity && want.fallback !== null && !defaultMatches) {
       issues.push(`valor predeterminado incompatible en ${key}`);
     }
   }
@@ -140,7 +222,12 @@ function compare(expected, actual, { beforeLegacy = false } = {}) {
   for (const [kind, label] of [['constraints', 'restricción'], ['indexes', 'índice']]) {
     const actualDefs = new Set(actual[kind].map(row => row.tab + ':' + row.definition));
     for (const row of expected[kind]) {
-      if (!actualDefs.has(row.tab + ':' + row.definition)) issues.push(`falta ${label} equivalente a ${row.name} en ${row.tab}`);
+      if (actualDefs.has(row.tab + ':' + row.definition)) continue;
+      if (kind === 'constraints' && hasHistoricalForeignKey(row, actual.constraints)) continue;
+      // The required UNIQUE btree on this same nullable column also serves the plain lookup.
+      if (kind === 'indexes' && row.tab === 'AccountsReceivable' && row.name === 'AccountsReceivable_number_idx'
+          && row.definition === 'false USING btree (number)' && actualDefs.has('AccountsReceivable:true USING btree (number)')) continue;
+      issues.push(`falta ${label} equivalente a ${row.name} en ${row.tab}`);
     }
   }
   return issues;
