@@ -1,3 +1,4 @@
+import { registerAgencyRoutes, registerAgencyDirectories } from './agencyModuleRoutes.js';
 import express from 'express';
 import { serveAnnouncementFile } from '../services/announcementFileService.js';
 import { receivesFiles } from '../lib/uploadMarker.js';
@@ -99,6 +100,8 @@ const commentUpload = multer({
     limits: { fileSize: MAX_COMMENT_FILE_BYTES, files: MAX_COMMENT_FILES }
 });
 
+registerAgencyRoutes(router);
+
 // --- Public Routes (No Auth) ---
 router.get('/public/parrilla/:token', publicController.getPublicPlan);
 router.get('/public/parrilla/:token/items/:id/final-assets/:assetId', publicController.getPublicFinalAssetById);
@@ -160,6 +163,7 @@ router.get('/announcement-files/:id', (req, res) => serveAnnouncementFile(req, r
     if (!res.headersSent) res.status(error?.$metadata?.httpStatusCode === 404 || error?.name === 'NoSuchKey' ? 404 : 500).json({ error: 'No se pudo abrir el archivo.' });
 }));
 router.use(authenticateToken);
+registerAgencyDirectories(router, prisma);
 // Quién y desde qué módulo, para el registro de uso de IA del control de salida.
 router.use(aiRequestContextMiddleware);
 router.use('/team-chat', createTeamChatRouter());
