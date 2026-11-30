@@ -1,13 +1,27 @@
 name: Continuous Integration (CI)
 
-on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+on: [push, pull_request]
 
 jobs:
+  agency-browser:
+    name: Agency browser journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install the Chromium revision specified by the Playwright lockfile
+        run: npx --no-install playwright-core install --with-deps --only-shell chromium
+      - name: Verify login, mobile navigation and module restrictions
+        run: node tests/browser/agencyWorkspace.mjs
+
   validate:
+    # Keep the existing full database and build suite on the release branches.
+    if: contains(fromJSON('["main","master"]'), github.base_ref || github.ref_name)
     name: Build and Test
     runs-on: ubuntu-latest
 

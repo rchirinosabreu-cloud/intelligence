@@ -98,7 +98,8 @@ export const collectFacts = (root = ROOT) => {
     versionedRelease,
     apiChecksRelease,
     testsInCi: /npm run test:ci/.test(ci),
-    browserTestsInCi: /tests\/browser/.test(ci),
+    browserTestsInCi: [...ci.matchAll(/^[ \t]*(?:- )?run:[ \t]+node[ \t]+(tests\/browser\/[\w.-]+\.mjs)[ \t]*$/gm)]
+      .some(([, journey]) => has(journey)),
     coverage: Number.isFinite(coverage?.porcentaje) ? coverage.porcentaje : null,
     permissionMatrix: fs.existsSync(path.join(root, 'docs', 'MATRIZ_DE_PERMISOS.md')),
     moduleList: fs.existsSync(path.join(root, 'src', 'lib', 'platformModules.js')) && fs.existsSync(path.join(root, 'tests', 'platformModules.test.js')),
