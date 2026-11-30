@@ -41,3 +41,5 @@ export const ORIGINAL_ISSUER = {
 export const COORDINATOR_EMAIL = 'coordinadorbrainstudio@gmail.com';
 export const SHARED_MAILBOXES = [QUOTATION_EMISORES.BRAIN_STUDIO.email, 'contacto@brainstudioagencia.com'];
 export const RESEARCH_WORKSPACE = 'research:' + SHARED_MAILBOXES[0];
+
+export const DEFAULT_TIME_ZONE = 'America/Bogota';

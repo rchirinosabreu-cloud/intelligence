@@ -7,6 +7,7 @@ import { publishAtIso } from '../src/lib/socialPublishing.js';
 
 test('el perfil de cada instalación expone solo la marca, la zona y los módulos', () => {
   assert.equal(isAgencyInstallation({}), false);
+  assert.throws(() => publicAgencyConfig({ AGENCY_DISTRIBUTION: 'true' }), /AGENCY_NAME/);
   const pilot = { AGENCY_NAME: ' Agencia Faro ', AGENCY_TIMEZONE: 'Europe/Madrid', AGENCY_MODULES: 'clientes,parrillas', JWT_SECRET: 'fixture' };
   assert.equal(isAgencyInstallation(pilot), true);
   const { modules, ...brand } = publicAgencyConfig(pilot);

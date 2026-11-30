@@ -14,3 +14,5 @@ export const ORIGINAL_ISSUER = { city: '', name: '', documentLabel: '', role: ''
 export const COORDINATOR_EMAIL = '';
 export const SHARED_MAILBOXES = [];
 export const RESEARCH_WORKSPACE = 'research:agency';
+
+export const DEFAULT_TIME_ZONE = 'UTC';

@@ -1,8 +1,8 @@
-import { CRM_TIMEZONE as defaultTimeZone } from './crmRules.js';
+import { DEFAULT_TIME_ZONE } from '../../config/installation.js';
 
 let browserZone;
 export const setBrowserAgencyTimeZone = timeZone => { browserZone = timeZone; };
-export const agencyTimeZone = () => browserZone || (typeof process !== 'undefined' && process.env?.AGENCY_TIMEZONE) || defaultTimeZone;
+export const agencyTimeZone = () => browserZone || (typeof process !== 'undefined' && process.env?.AGENCY_TIMEZONE) || DEFAULT_TIME_ZONE;
 
 // A wall-clock time can occur twice (fall back) or never (spring forward).
 // Verify the possible offsets against the actual civil date; choose the first occurrence.
