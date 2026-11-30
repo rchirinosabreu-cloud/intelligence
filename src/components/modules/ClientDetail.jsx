@@ -6,11 +6,15 @@ import DigitalIdentityWidget from './DigitalIdentityWidget';
 import ClientTasksWidget from './ClientTasksWidget';
 import KeyLinksWidget from './KeyLinksWidget';
 import SocialAccountsWidget from './SocialAccountsWidget';
+import { useAgency } from '@/context/AgencyContext';
+import { installationHasModule } from '@/lib/agencyModules';
 import { useAuth } from '@/context/AuthContext';
 import { usePageLabel } from '@/components/layout/BackToOrigin';
 
 const ClientDetail = ({ client, onBack }) => {
   const { currentUser } = useAuth();
+  const agency = useAgency();
+  const showTasks = installationHasModule(agency.modules, 'gestion');
   const canManageSocial = ['ADMIN', 'PROJECT_MANAGER'].includes(String(currentUser?.role || '').toUpperCase());
   usePageLabel(client?.name ? `Espacio · ${client.name}` : null);
 
@@ -39,16 +43,16 @@ const ClientDetail = ({ client, onBack }) => {
         {/* Anuncios, Entregables y Chat Flow salieron del espacio del cliente (Rodny, 24 de noviembre de 2026:
             «esas funciones ya no me sirven para nada»). No reponerlos; sus datos no se borraron. */}
         {/* Left Column (Main Content) */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
+        {showTasks && <div className="lg:col-span-2 flex flex-col gap-6">
             <ClientTasksWidget clientId={client.id} />
-        </div>
+        </div>}
 
         {/* Right Column (Sidebar). `lg:self-start`: la rejilla estiraba esta columna a la altura de la
             izquierda y dos widgets con `h-full` (Identidad Digital, Enlaces clave) reclamaban cada uno
             esa altura entera, así que el flex aplastaba a Redes conectadas hasta dejar
             solo la cabecera (30 de septiembre de 2026). Con la columna a su altura natural, `h-full`
             deja de significar nada y cada tarjeta mide lo que contiene. */}
-        <div className="lg:col-span-1 lg:self-start flex flex-col gap-6">
+        <div className={showTasks ? "lg:col-span-1 lg:self-start flex flex-col gap-6" : "lg:col-span-3 grid gap-6 lg:grid-cols-2 lg:items-start"}>
             <SocialAccountsWidget clientId={client.id} canManage={canManageSocial} />
             <DigitalIdentityWidget client={client} />
             <KeyLinksWidget clientId={client.id} />
