@@ -3565,6 +3565,11 @@ model ProjectOperation {
   revision           Int      @default(1)
   reviewedAt         DateTime? @db.Timestamptz()
   reviewedById       String?
+  // Entregado (Rodny, 30 de noviembre de 2026: «debía avisarle cuando fue entregado ese servicio para poder cobrarlo»).
+  // Marcarlo le avisa a Administrativa para emitir la cuenta de cobro; se puede deshacer.
+  deliveredAt        DateTime? @db.Timestamptz()
+  deliveredById      String?
+  deliveredByName    String?
   createdAt          DateTime @default(now()) @db.Timestamptz()
   updatedAt          DateTime @default(now()) @updatedAt @db.Timestamptz()
 

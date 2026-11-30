@@ -50,6 +50,18 @@ export function useSaveClientProject(clientId, userId) {
   });
 }
 
+// Marcar un proyecto como entregado le avisa a Administrativa para cobrarlo (30 de noviembre de 2026).
+export function useSetProjectDelivered(clientId, userId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, delivered }) => request(`/${encodeURIComponent(clientId)}/projects/${encodeURIComponent(projectId)}/delivery`, { method: 'POST', body: JSON.stringify({ delivered }) }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(projectsKey(clientId, userId), (rows) => (rows || []).map((row) => row.id === saved.id ? saved : row));
+      queryClient.invalidateQueries({ queryKey: projectsKey(clientId, userId) });
+    },
+  });
+}
+
 function useRefresh() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: BOARD_KEY });

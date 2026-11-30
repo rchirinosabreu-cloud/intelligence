@@ -12,7 +12,7 @@ import ClientProjects from './ClientProjects';
 import ClientAdBudgets from '@/components/modules/AdBudgets/ClientAdBudgets';
 import {
   useAddObservation, useAuthorizeWork, useClientOperation, useConfirmMonthlyClose, useLiftSuspension, useRefreshExternalPlan, useReopenMonthlyClose, useDeleteObservation, useMarkPiecePublished, useSaveOperationProfile, useSetMonthlyReport, useSuspendClient,
-  useUndoPiecePublished, useClientProjects, useSaveClientProject,
+  useUndoPiecePublished, useClientProjects, useSaveClientProject, useSetProjectDelivered,
 } from './clientOperationsApi';
 import { bogotaDate } from '@/lib/colombiaBusinessDays';
 import { clientOperationPlanPath } from '@/lib/clientOperationAlerts';
@@ -35,6 +35,7 @@ export default function ClientOperationRoute() {
   const viewerId = currentUser?.id || currentUser?.userId;
   const projectQuery = useClientProjects(canManage ? client?.id : null, viewerId);
   const saveProject = useSaveClientProject(client?.id, viewerId);
+  const deliverProject = useSetProjectDelivered(client?.id, viewerId);
   const { data: team = [] } = useQuery({
     queryKey: ['team-active'],
     enabled: canManage,
@@ -96,6 +97,11 @@ export default function ClientOperationRoute() {
           onSave={async (project, input) => {
             const saved = await saveProject.mutateAsync({ projectId: project.id, input });
             toast.success(input.review ? 'Ficha del proyecto revisada.' : 'Borrador del proyecto guardado.');
+            return saved;
+          }}
+          onDeliver={async (project, delivered) => {
+            const saved = await deliverProject.mutateAsync({ projectId: project.id, delivered });
+            toast.success(delivered ? 'Proyecto entregado. Administrativa ya tiene el aviso para cobrarlo.' : 'Entrega deshecha.');
             return saved;
           }} />}
         onAddObservation={async (text) => {

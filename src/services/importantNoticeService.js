@@ -19,7 +19,8 @@ import { collectionStillDue, collectionNoticeReceivableIds } from './collectionS
 import { hasCollectionActivitySince, recordCollectionActivity } from './collectionActivityService.js';
 import { NOTICE_ARCHIVE_OUTCOME, isFollowUpChannel, isReviewOutcome, pickCurrentNotice, snoozeUntil } from '../lib/importantNotices.js';
 import { isPlanNotice, parsePlanSubject, planNoticeText, isClosing } from '../lib/planCloseNotices.js';
-import { isCycleNotice, parseCycleSubject } from '../lib/contractCycleAlerts.js';
+import { isCycleNotice, parseCycleSubject, billingPendingNotice } from '../lib/contractCycleAlerts.js';
+import { issuedMonthsByClient, clientCycleBilled } from './cycleBillingState.js';
 import { isAdNotice } from '../lib/adBudgetNotices.js';
 import { clientOperationPlanPath } from '../lib/clientOperationAlerts.js';
 import { NOTICE_TRACE_EVENTS, noticeTraceDescription, noticeTraceMetadata } from '../lib/importantNoticeTrace.js';
@@ -177,11 +178,52 @@ export const plannedFollowUpStartedAt = async (db, leadId, fallback) => {
  * registró el contrato siguiente o se confirmó que no renueva. Nada de eso se infiere de la cartera: emitir la cuenta
  * de cobro es decisión de Administrativa. Un resumen lo decide la persona.
  */
+// La facturación se cae sola cuando sale la cuenta de cobro del mes (Rodny, 30 de noviembre de 2026). El aviso de una
+// cuenta lee su último paso de facturación; el resumen, los pasos que salieron en el mismo pase que lo creó, y se
+// actualiza con las que siguen sin emitir.
+const BILLING_PASS_MS = 10 * 60 * 1000;
+const billingStillPending = async (db, notice) => {
+    if (typeof db.contractCycleAlert?.findMany !== 'function' || typeof db.clientContract?.findMany !== 'function') return null;
+    const subject = parseCycleSubject(notice.subjectId);
+    const created = new Date(notice.createdAt).getTime();
+    const steps = (await db.contractCycleAlert.findMany({
+        where: subject ? { contractId: subject.contractId, step: 'FACTURACION' } : { step: 'FACTURACION', sentAt: { gte: new Date(created - BILLING_PASS_MS) } },
+        orderBy: { sentAt: 'desc' }, select: { contractId: true, cycleKey: true, sentAt: true }
+    })).filter(row => subject || Math.abs(new Date(row.sentAt).getTime() - created) <= BILLING_PASS_MS);
+    const rows = subject ? steps.slice(0, 1) : steps;
+    if (!rows.length) return null;
+    const contracts = await db.clientContract.findMany({ where: { id: { in: rows.map(row => row.contractId) } }, select: { id: true, clientId: true, client: { select: { name: true } } } });
+    const byId = new Map(contracts.map(contract => [contract.id, contract]));
+    const today = new Date(created - 5 * 3600 * 1000).toISOString().slice(0, 10);
+    const issued = await issuedMonthsByClient(db, contracts.map(contract => contract.clientId), today);
+    const pending = rows.filter(row => byId.has(row.contractId) && !clientCycleBilled(issued, byId.get(row.contractId).clientId, row.cycleKey));
+    if (!pending.length) return { reason: 'FACTURADO', subject: subject ? byId.get(rows[0].contractId)?.client?.name || null : null };
+    if (subject || pending.length === rows.length) return null;
+    const next = billingPendingNotice(pending.map(row => byId.get(row.contractId).client?.name || 'un cliente'), today);
+    return next.label === notice.label && next.message === notice.message ? null : { refresh: next };
+};
+
+// Un proyecto entregado (30 de noviembre de 2026): se cae al deshacer la entrega o al emitir después una cuenta de
+// cobro de ese cliente.
+const deliveryStillPending = async (db, notice) => {
+    const projectId = /^ENTREGA:(.+)$/.exec(String(notice.subjectId || ''))?.[1];
+    if (!projectId || typeof db.projectOperation?.findUnique !== 'function') return null;
+    const project = await db.projectOperation.findUnique({ where: { id: projectId }, select: { id: true, clientId: true, title: true, deliveredAt: true } });
+    if (!project?.deliveredAt) return { reason: 'ENTREGA_DESHECHA', subject: project?.title || null };
+    const issued = await db.accountsReceivable.findFirst({ where: { clientId: project.clientId, kind: 'CLIENTE', issuedAt: { gte: new Date(project.deliveredAt) } }, select: { id: true } });
+    return issued ? { reason: 'FACTURADO', subject: project.title } : null;
+};
+
 const cycleStillNeeded = async (db, notice) => {
     if (db.user?.findUnique) {
         const user = await db.user.findUnique({ where: { id: notice.userId }, select: { isActive: true, role: true, modulePermissions: true, teamMember: { select: { isActive: true } } } });
         if (!user?.isActive || !user.teamMember?.isActive || !hasModulePermission(user, 'financiero')) return { reason: 'ACCESO_ACTUALIZADO' };
     }
+    if (notice.kind === 'CICLO_FACTURACION') {
+        const billing = await billingStillPending(db, notice);
+        if (billing) return billing;
+    }
+    if (notice.kind === 'CICLO_ENTREGA') return deliveryStillPending(db, notice);
     const subject = parseCycleSubject(notice.subjectId);
     if (!subject || typeof db.clientContract?.findUnique !== 'function') return null;
     const contract = await db.clientContract.findUnique({

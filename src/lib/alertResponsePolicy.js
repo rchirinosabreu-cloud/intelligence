@@ -25,6 +25,8 @@ export const NOTICE_RESPONSE_POLICIES = Object.freeze({
   OPERACION_CICLO: operation('ClientMonthlyClose / ClientMonthlyReport / ContentItem', 'Revisar cierre y avance', 'Al abrirla queda anotada como revisada por ti. El cierre y el informe se confirman en sus registros.', ['open', 'acknowledge', 'snooze']),
   // Cierre de mes para Administrativa (Elisa, 13 de noviembre de 2026): lo que antes iba solo a la campana.
   CICLO_FACTURACION: policy('CYCLE', 'ClientContract / ContractCycleAlert / AccountsReceivable', ['open', 'acknowledge', 'snooze'], 'Abrir Cuentas por cobrar', '«Ya la revisé» es un acuse personal: no emite la cuenta de cobro ni cierra el mes.'),
+  // Un proyecto marcado como entregado (30 de noviembre de 2026): se cae solo al emitir una cuenta de cobro del cliente.
+  CICLO_ENTREGA: policy('CYCLE', 'ProjectOperation / AccountsReceivable', ['open', 'acknowledge', 'snooze'], 'Abrir Cuentas por cobrar', '«Ya la revisé» es un acuse personal: no emite la cuenta de cobro.'),
   CICLO_RENOVACION: policy('CYCLE', 'ClientContract / ContractCycleAlert', ['open', 'acknowledge', 'snooze'], 'Abrir el cliente', '«Ya la revisé» es un acuse personal: la renovación se registra en la ficha del cliente.'),
 });
 export const noticeResponsePolicy = notice => NOTICE_RESPONSE_POLICIES[notice?.kind] || null;
