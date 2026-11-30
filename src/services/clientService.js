@@ -1,3 +1,5 @@
+import { configuredAgencyModules } from '../config/agencyModules.js';
+import { installationHasModule } from '../lib/agencyModules.js';
 import prisma from '../lib/prisma.js';
 import { normalizeClientProfile } from '../lib/clientProfile.js';
 
@@ -31,7 +33,7 @@ export async function getClientByIdentifier(identifier) {
             select: {
               clientFiles: true,
               links: true,
-              tasks: true
+              tasks: installationHasModule(configuredAgencyModules(), 'gestion')
             }
         }
       }
@@ -71,7 +73,7 @@ export async function getClients(filters = {}) {
             select: {
               clientFiles: true,
               links: true,
-              tasks: true
+              tasks: installationHasModule(configuredAgencyModules(), 'gestion')
             }
         },
         responsible: {

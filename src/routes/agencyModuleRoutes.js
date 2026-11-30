@@ -1,5 +1,5 @@
 import { agencyModuleDenied, configuredAgencyModules, requireAgencyModule, requireFullAgencyCatalog } from '../config/agencyModules.js';
-import { installationHasModule } from '../lib/agencyModules.js';
+import { hasFullAgencyCatalog } from '../lib/agencyModules.js';
 import { hasModuleAccess } from '../lib/platformModules.js';
 
 // Some entry points serve public links, provider callbacks or role-only operations. Register
@@ -23,7 +23,8 @@ export function registerAgencyRoutes(router) {
     '/dashboard/personal', '/dashboard/operational-health', '/dashboard/operational-trace',
     '/bria', '/whatsapp', '/league', '/recognitions', '/important-notices', '/notifications', '/push',
     '/manager/bria-memory', '/manager/observer-signals', '/manager/decisions', '/manager/rhythm/reading',
-    '/ai-governance', '/service-health', '/platform-health', '/vault'
+    '/ai-governance', '/service-health', '/platform-health', '/vault', '/openai',
+    '/client-profitability', '/client-operations'
   ], requireFullAgencyCatalog);
 }
 
@@ -31,9 +32,10 @@ export function registerAgencyRoutes(router) {
 // agency hasn't purchased the full client directory or staff administration.
 export function registerAgencyDirectories(router, db) {
   for (const [module, paths] of [['clientes', ['/clients', '/db/clients']], ['equipo', ['/team']]]) {
-    router.get(paths, async (req, res, next) => {
+    router.use(paths, async (req, res, next) => {
+      if (!['GET', 'HEAD'].includes(req.method) || req.path !== '/') return next();
       const modules = configuredAgencyModules();
-      if (installationHasModule(modules, module)) return next();
+      if (hasFullAgencyCatalog(modules) || (modules.includes(module) && hasModuleAccess(req.user, module))) return next();
       if (!modules.some(key => hasModuleAccess(req.user, key))) return agencyModuleDenied(res, module);
       try {
         if (module === 'equipo') {
@@ -52,7 +54,12 @@ export function registerAgencyDirectories(router, db) {
         return next(error);
       }
     });
-    router.use(paths, requireAgencyModule(module));
+    router.use(paths, requireAgencyModule(module), (req, res, next) => {
+      if (!hasFullAgencyCatalog(configuredAgencyModules()) && !hasModuleAccess(req.user, module)) {
+        return res.status(403).json({ error: 'Tu cuenta no tiene acceso a este módulo.' });
+      }
+      return next();
+    });
   }
   router.use(['/db/links', '/dashboard/clients'], requireAgencyModule('clientes'));
   router.use('/user/profile/:userId', requireAgencyModule('equipo'));
