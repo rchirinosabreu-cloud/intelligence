@@ -2,7 +2,7 @@
   "$comentario": "Lo que ya existía cuando se creó el medidor (14 de noviembre de 2026). Lo lee scripts/health-score.mjs: un archivo que no esté aquí no puede pasar del límite de líneas, ni escribir la marca o la zona horaria a mano. Solo se encoge, con npm run health:update; nunca se le añade a mano para que un cambio pase.",
   "oversized": {
     "src/components/chat/TeamChat.jsx": 1568,
-    "src/components/modules/Activity/OperationalCalendar.jsx": 1602,
+    "src/components/modules/Activity/OperationalCalendar.jsx": 1601,
     "src/components/modules/ContentPlanDetail.jsx": 1870,
     "src/components/modules/financial/FinancialLedger.jsx": 1178,
     "src/components/modules/FinancialDashboard.jsx": 2276,
@@ -65,7 +65,6 @@
     "src/lib/briaAssistant.js",
     "src/lib/briaKnowledge.js",
     "src/lib/briaPulse.js",
-    "src/lib/clientOperations.js",
     "src/lib/commercialRequestForm.js",
     "src/lib/conversationLearning.js",
     "src/lib/dailyReading.js",
