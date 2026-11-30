@@ -14,6 +14,19 @@ export const RECEIVABLE_CONCEPT_MAX = 4000;
 export const RECEIVABLE_ITEM_DESCRIPTION_MAX = 20000;
 export const RECEIVABLE_SERVICE_PERIOD_MAX = 120;
 
+// Un descuento debajo de los conceptos (Elisa, 30 de noviembre de 2026, cuenta de Mio): cada cliente va con su valor
+// real y la comisión se resta al final, así el documento dice subtotal, descuento y total a pagar. Se guarda en
+// `metadata.documentDiscount` con su valor en la moneda del documento; la cartera vale el total ya descontado.
+export const RECEIVABLE_DISCOUNT_LABEL_DEFAULT = 'Comisión';
+export const RECEIVABLE_DISCOUNT_LABEL_MAX = 200;
+/** El descuento de una cuenta emitida, o `null`: `{ label, amount }` en la moneda del documento. */
+export const receivableDocumentDiscount = (receivable) => {
+    const raw = receivable?.metadata?.documentDiscount;
+    const amount = Number(raw?.amount);
+    if (!raw || !Number.isFinite(amount) || amount <= 0) return null;
+    return { label: String(raw.label || '').trim() || RECEIVABLE_DISCOUNT_LABEL_DEFAULT, amount };
+};
+
 /**
  * Quien cobra. Brain Studio como empresa no emite cuentas de cobro (Rodny, 22 de
  * septiembre de 2026): las firma Francisco Villa como persona natural, y eso es lo

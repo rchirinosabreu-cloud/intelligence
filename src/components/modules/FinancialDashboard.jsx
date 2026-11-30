@@ -59,7 +59,7 @@ import { hasFinancialPermission } from '@/utils/financialPermissions';
 import { invalidateFinancialQueries } from '@/utils/financialQueryCache';
 import { groupFinancialReceivables, financialDebtStatus, formatFinancialPeriod } from '@/utils/financialReceivables';
 import { clientOptions } from '@/utils/financialClients';
-import { RECEIVABLE_CONCEPT_DEFAULT, RECEIVABLE_ITEM_MAX, formatReceivableNumber, receivableConceptToHtml, receivableDocumentFilename } from '@/lib/receivableDocument';
+import { RECEIVABLE_CONCEPT_DEFAULT, RECEIVABLE_DISCOUNT_LABEL_DEFAULT, RECEIVABLE_ITEM_MAX, formatReceivableNumber, receivableConceptToHtml, receivableDocumentFilename } from '@/lib/receivableDocument';
 import { formatExchangeRate, formatReceivableMoney, pesosFromRate } from '@/lib/receivableCurrency';
 import CurrencyToggle from '@/components/ui/CurrencyToggle';
 import MoneyInput from '@/components/ui/MoneyInput';
@@ -636,6 +636,10 @@ const FinancialDashboard = () => {
             items: debt.items?.length
                 ? debt.items.map((item) => ({ description: item.description || '', amount: String(item.amount ?? '') }))
                 : [{ description: '', amount: String(debt.amount || '') }],
+            // El descuento que ya tenía el documento (Elisa, 30 de noviembre de 2026).
+            discount: debt.documentDiscount
+                ? { open: true, label: debt.documentDiscount.label || '', amount: String(debt.documentDiscount.amount ?? '') }
+                : { open: false, label: '', amount: '' },
             reason: '',
             client: { legalName: '', documentType: '', documentNumber: '' },
             ...issueMoneyFrom(debt)
@@ -715,6 +719,7 @@ const FinancialDashboard = () => {
             // y añadir líneas es la excepción de un mes con adicionales.
             // Una cuenta registrada en dólares arranca en dólares, con su valor y su TRM.
             items: [{ description: '', amount: String((debt.currency === 'USD' ? debt.foreignAmount : (debt.outstanding || debt.amount)) || '') }],
+            discount: { open: false, label: '', amount: '' },
             // Quién es el deudor en el documento. Solo se pide cuando su ficha todavía
             // no lo tiene, y al emitir queda guardado ahí: se escribe una sola vez.
             client: {
@@ -733,7 +738,15 @@ const FinancialDashboard = () => {
 
     const setIssueClient = (patch) => setIssueForm((current) => ({ ...current, client: { ...current.client, ...patch } }));
 
-    const issueTotal = (issueForm?.items || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const issueSubtotal = (issueForm?.items || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    // Un descuento debajo de los conceptos, como la comisión de Mio (Elisa, 30 de noviembre de 2026): cada concepto
+    // conserva su valor y lo que se cobra es la suma menos el descuento.
+    const issueDiscount = issueForm?.discount?.open ? Math.max(Number(issueForm.discount.amount) || 0, 0) : 0;
+    const issueTotal = Math.round((issueSubtotal - issueDiscount) * 100) / 100;
+    const issueDiscountPayload = () => (issueDiscount > 0
+        ? { label: String(issueForm.discount.label || '').trim() || RECEIVABLE_DISCOUNT_LABEL_DEFAULT, amount: issueDiscount }
+        : null);
+    const setIssueDiscount = (patch) => setIssueForm((current) => ({ ...current, discount: { label: '', amount: '', ...current.discount, open: true, ...patch } }));
     const issueIsUsd = issueForm?.currency === 'USD';
     // Lo que la obligación valdrá en cartera: en pesos es el total; en dólares, el total por
     // la TRM salvo que se haya escrito a mano el valor que de verdad entró.
@@ -781,6 +794,7 @@ const FinancialDashboard = () => {
                     issuedAt: issueForm.issuedAt,
                     reason: issueForm.reason,
                     items: issueForm.items.map((item) => ({ description: item.description, amount: Number(item.amount) })),
+                    discount: issueDiscountPayload(),
                     ...issueMoneyPayload()
                 }, { headers: { Authorization: `Bearer ${token}` } });
                 clearReceivableDraft(draftStorage, draftUserId, issueDraftSlot);
@@ -796,6 +810,7 @@ const FinancialDashboard = () => {
                 servicePeriod: issueForm.servicePeriod,
                 issuedAt: issueForm.issuedAt,
                 items: issueForm.items.map((item) => ({ description: item.description, amount: Number(item.amount) })),
+                    discount: issueDiscountPayload(),
                 ...issueMoneyPayload(),
                 // Solo se manda si la ficha no lo tenía; el servidor tampoco la
                 // reescribe cuando ya está identificada.
@@ -2190,11 +2205,43 @@ await invalidateFinancialQueries(queryClient);
                                     </li>
                                 ))}
                             </ul>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                {issueForm.items.length < RECEIVABLE_ITEM_MAX && <button type="button"
-                                    onClick={() => setIssueForm((current) => ({ ...current, items: [...current.items, { description: '', amount: '' }] }))}
-                                    className="min-h-11 text-sm font-medium text-primary underline underline-offset-2">Añadir concepto</button>}
-                                <p className="text-sm text-zinc-700 dark:text-zinc-200">Total del documento <strong className="text-zinc-900 dark:text-white">{formatReceivableMoney(issueTotal, issueForm.currency)}</strong></p>
+                            {issueForm.discount?.open && (
+                                <div data-issue-discount className="space-y-1.5 rounded-lg border border-dashed border-zinc-300 p-3 dark:border-white/15">
+                                    <p className="text-sm text-zinc-700 dark:text-zinc-200">Descuento</p>
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto]">
+                                        <input value={issueForm.discount.label} maxLength={200} aria-label="Motivo del descuento"
+                                            onChange={(event) => setIssueDiscount({ label: event.target.value })}
+                                            placeholder={RECEIVABLE_DISCOUNT_LABEL_DEFAULT}
+                                            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
+                                        <MoneyInput value={issueForm.discount.amount} aria-label="Valor del descuento"
+                                            onChange={(amount) => setIssueDiscount({ amount })}
+                                            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
+                                        <button type="button" aria-label="Quitar el descuento"
+                                            onClick={() => setIssueForm((current) => ({ ...current, discount: { open: false, label: '', amount: '' } }))}
+                                            className="min-h-11 rounded-lg border border-zinc-200 px-3 text-sm text-zinc-600 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5">Quitar</button>
+                                    </div>
+                                    <p className="text-xs text-zinc-500">Los conceptos conservan su valor. El documento muestra el subtotal, el descuento y el total a pagar.</p>
+                                    {issueDiscount > 0 && issueTotal <= 0 && <p role="alert" className="text-sm text-destructive brain-destructive-text">El descuento tiene que ser menor que la suma de los conceptos.</p>}
+                                </div>
+                            )}
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="flex flex-wrap gap-x-4">
+                                    {issueForm.items.length < RECEIVABLE_ITEM_MAX && <button type="button"
+                                        onClick={() => setIssueForm((current) => ({ ...current, items: [...current.items, { description: '', amount: '' }] }))}
+                                        className="min-h-11 text-sm font-medium text-primary underline underline-offset-2">Añadir concepto</button>}
+                                    {!issueForm.discount?.open && <button type="button" data-add-discount
+                                        onClick={() => setIssueDiscount({ open: true })}
+                                        className="min-h-11 text-sm font-medium text-primary underline underline-offset-2">Añadir descuento</button>}
+                                </div>
+                                <div className="text-right text-sm text-zinc-700 dark:text-zinc-200" data-issue-totals>
+                                    {issueDiscount > 0 && (
+                                        <>
+                                            <p>Subtotal {formatReceivableMoney(issueSubtotal, issueForm.currency)}</p>
+                                            <p>Descuento -{formatReceivableMoney(issueDiscount, issueForm.currency)}</p>
+                                        </>
+                                    )}
+                                    <p className={issueDiscount > 0 ? "mt-1" : "leading-[2.75rem]"}>{issueDiscount > 0 ? 'Total a pagar' : 'Total del documento'} <strong className="text-zinc-900 dark:text-white">{formatReceivableMoney(issueTotal, issueForm.currency)}</strong></p>
+                                </div>
                             </div>
                         </div>
                         {/* El financiero se lleva en pesos (Rodny, 30 de septiembre de 2026): una
