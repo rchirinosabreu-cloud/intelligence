@@ -10,6 +10,18 @@ export const ThemeProvider = ({ children }) => {
     return savedTheme || 'light';
   });
 
+  // Modo navideño (Rodny, 30 de noviembre de 2026): cada persona lo enciende o lo apaga, como el claro y el oscuro, y
+  // se combina con los dos. Va apagado por defecto y se recuerda en este navegador.
+  const [festive, setFestive] = useState(() => localStorage.getItem('festive') === 'navidad');
+
+  useEffect(() => {
+    const root = window.document.documentElement;
+    const on = festive && !window.location.pathname.startsWith('/compartir/');
+    root.classList.toggle('navidad', on);
+    if (festive) localStorage.setItem('festive', 'navidad');
+    else localStorage.removeItem('festive');
+  }, [festive]);
+
   useEffect(() => {
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
@@ -37,8 +49,10 @@ export const ThemeProvider = ({ children }) => {
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   };
 
+  const toggleFestive = () => setFestive(prev => !prev);
+
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, festive, toggleFestive }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -29,8 +29,11 @@ import RecognitionRuntime from '@/components/recognitions/RecognitionRuntime';
 import { canUseLeague } from '@/lib/leagueVisibility';
 import { OnboardingProvider } from '@/components/onboarding/OnboardingProvider';
 import BackToOrigin, { useNavigateFrom, useScrollMemory } from './BackToOrigin';
+import { ChristmasLights, ChristmasSnow } from './ChristmasDecor';
+import { useTheme } from '@/context/ThemeContext';
 
 const AppLayout = ({ children }) => {
+  const { festive } = useTheme();
   const recognitionExperience = useRecognitionExperience();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   // Desktop only: the person can collapse the sidebar to a narrow rail (icons and photo stay visible,
@@ -644,7 +647,9 @@ const AppLayout = ({ children }) => {
             {/* The account menu (Perfil, Ajustes, Cerrar sesión) lives in the sidebar profile block. */}
           </div>
         </div>
+        {festive && <ChristmasLights className={isSidebarCollapsed ? 'lg:left-20' : 'lg:left-64'} />}
       </header>
+      {festive && <ChristmasSnow />}
 
       {/* Overlay for mobile sidebar */}
       {isSidebarOpen && (

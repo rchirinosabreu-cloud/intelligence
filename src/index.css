@@ -233,6 +233,83 @@
       radial-gradient(56rem 36rem at 60% 100%, rgb(var(--brand-coral) / 0.07), transparent 62%),
       radial-gradient(48rem 34rem at 18% 96%, rgb(var(--brand-green) / 0.09), transparent 62%);
   }
+  /* Modo navideño (30 Nov 2026): see ChristmasDecor.jsx. Snow under the header (z-50) and every dialog, over the page;
+     it only moves with transform, so it never makes the page lay out again. */
+  .christmas-snow {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .christmas-snow > i {
+    position: absolute;
+    top: -12px;
+    border-radius: 9999px;
+    background: white;
+    box-shadow: 0 0 4px rgb(255 255 255 / 0.8);
+    animation-name: christmas-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    will-change: transform;
+  }
+  :root:not(.dark) .christmas-snow > i {
+    background: rgb(var(--brand-cyan) / 0.35);
+    box-shadow: none;
+  }
+  @keyframes christmas-fall {
+    from { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(var(--christmas-drift, 0px), 55vh, 0); }
+    to { transform: translate3d(0, calc(100vh + 24px), 0); }
+  }
+  @media (max-width: 767px) {
+    .christmas-snow > i:nth-child(2n) { display: none; }
+  }
+  .christmas-lights {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -7px;
+    height: 14px;
+    display: flex;
+    justify-content: space-around;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .christmas-lights > i {
+    flex: none;
+    width: 7px;
+    height: 10px;
+    margin-top: 2px;
+    border-radius: 50% 50% 45% 45%;
+    background: currentColor;
+    animation: christmas-twinkle 3s ease-in-out infinite;
+  }
+  @media (max-width: 767px) {
+    .christmas-lights > i:nth-child(n + 31) { display: none; }
+  }
+  .christmas-light-coral { color: rgb(var(--brand-coral)); }
+  .christmas-light-green { color: rgb(var(--brand-green)); }
+  .christmas-light-yellow { color: rgb(var(--brand-yellow)); }
+  .christmas-light-cyan { color: rgb(var(--brand-cyan)); }
+  .christmas-light-magenta { color: rgb(var(--brand-magenta)); }
+  @keyframes christmas-twinkle {
+    0%, 100% { opacity: 1; box-shadow: 0 0 6px 1px currentColor; }
+    50% { opacity: 0.45; box-shadow: none; }
+  }
+  .christmas-hat {
+    position: absolute;
+    left: -7px;
+    top: -12px;
+    z-index: 1;
+    transform: rotate(-18deg);
+    pointer-events: none;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.2));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .christmas-snow { display: none; }
+    .christmas-lights > i { animation: none; }
+  }
   /* Avisos importantes: la cúpula (Rodny, 13 de noviembre de 2026; Elisa: «me gustaba más el difuminado de antes, este
      cuadro blanco pierde la esencia de Brain»). Sustituye a la tarjeta blanca con halo del 6 de noviembre. Un degradado
      radial del tono de la marca —verde para el seguimiento, coral solo para lo importante— que sube desde el centro del

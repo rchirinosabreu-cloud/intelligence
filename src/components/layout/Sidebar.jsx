@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { LayoutDashboard, Activity, CheckSquare, LayoutGrid, FileText, FolderOpen, Users, UserCheck, X, Zap, Map, FileBarChart, Brain, Palette, DollarSign, Wallet, Target, ShieldCheck, Sun, Moon, Megaphone } from '@/components/ui/icons';
+import { LayoutDashboard, Activity, CheckSquare, LayoutGrid, FileText, FolderOpen, Users, UserCheck, X, Zap, Map, FileBarChart, Brain, Palette, DollarSign, Wallet, Target, ShieldCheck, Sun, Moon, Megaphone, Snowflake } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { hasBriaAccess, hasModuleAccess } from '@/lib/platformModules';
 import { motion } from 'framer-motion';
@@ -10,6 +10,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui/button';
 import { NavLink } from 'react-router-dom';
 import ChaosMeter from './ChaosMeter';
+import { ChristmasHat } from './ChristmasDecor';
 import SidebarProfile from './SidebarProfile';
 import ServiceHealthIcon from './ServiceHealthIcon';
 import ManagerDecisionsBadge from './ManagerDecisionsBadge';
@@ -24,7 +25,7 @@ import { isManagerRole } from '@/lib/taskEditPermissions';
 const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
   const { currentUser } = useAuth();
   const agency = useAgency();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, festive, toggleFestive } = useTheme();
 
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/', moduleKey: 'dashboard' },
@@ -73,7 +74,8 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
     )}>
       {/* Header */}
       <div className={cn("flex shrink-0 items-center justify-between gap-1 px-4 py-3 sm:px-5 sm:py-4", collapsed && "lg:justify-center lg:px-0")}>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="relative flex min-w-0 items-center gap-2">
+          {festive && <ChristmasHat />}
           {agency.originalBrand
             ? <img src="/brainstudio-logo.png" alt={agency.name} className="w-8 h-8 object-contain" />
             : <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-semibold">{agency.name.slice(0, 1)}</span>}
@@ -85,6 +87,9 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
           </span>
         </div>
         <div className={cn("flex shrink-0 items-center", collapsed && "lg:hidden")}>
+          <Button type="button" variant="ghost" size="icon" onClick={toggleFestive} aria-pressed={festive} aria-label="Modo navideño" title={festive ? 'Apagar el modo navideño' : 'Encender el modo navideño'} data-sidebar-festive-toggle className={cn("h-11 w-11 rounded-full text-zinc-600 dark:text-zinc-300", festive && "text-brand-coral dark:text-brand-coral")}>
+            <Snowflake className="h-4 w-4" />
+          </Button>
           <Button type="button" variant="ghost" size="icon" onClick={toggleTheme} aria-label="Cambiar tema" title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} data-sidebar-theme-toggle className="h-11 w-11 rounded-full text-zinc-600 dark:text-zinc-300">
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
