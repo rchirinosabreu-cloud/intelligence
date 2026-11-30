@@ -59,10 +59,11 @@ import { hasFinancialPermission } from '@/utils/financialPermissions';
 import { invalidateFinancialQueries } from '@/utils/financialQueryCache';
 import { groupFinancialReceivables, financialDebtStatus, formatFinancialPeriod } from '@/utils/financialReceivables';
 import { clientOptions } from '@/utils/financialClients';
-import { RECEIVABLE_CONCEPT_DEFAULT, RECEIVABLE_DISCOUNT_LABEL_DEFAULT, RECEIVABLE_ITEM_MAX, formatReceivableNumber, receivableConceptToHtml, receivableDocumentFilename } from '@/lib/receivableDocument';
+import { RECEIVABLE_CONCEPT_DEFAULT, formatReceivableNumber, receivableConceptToHtml, receivableDocumentFilename } from '@/lib/receivableDocument';
 import { formatExchangeRate, formatReceivableMoney, pesosFromRate } from '@/lib/receivableCurrency';
 import CurrencyToggle from '@/components/ui/CurrencyToggle';
 import MoneyInput from '@/components/ui/MoneyInput';
+import ReceivableIssueItems, { receivableIssueTotals } from './financial/ReceivableIssueItems';
 import FinancialPartiesDirectory from '@/components/modules/financial/FinancialPartiesDirectory';
 import UsdToPesosFields from '@/components/modules/financial/UsdToPesosFields';
 import { PayrollPaymentDialog, PayrollPaymentList } from '@/components/modules/financial/PayrollPayments';
@@ -93,13 +94,6 @@ import { clearReceivableDraft, readReceivableDraft, receivableDraftFingerprint, 
 // Un clic fuera de un formulario de cartera no lo cierra (Rodny, 30 de septiembre de 2026:
 // «hice click afuera, y se me borró todo»). Se cierra con Cancelar, la X o Escape.
 const keepOpenOnOutsideClick = (event) => event.preventDefault();
-
-// El concepto de una cuenta de cobro crece con su texto, sin límite de caracteres (Rodny, 27 de noviembre de 2026).
-const growToFit = (element) => {
-    if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight + 2}px`;
-};
 
 const draftSavedTime = (savedAt) => {
     const date = new Date(savedAt);
@@ -731,22 +725,9 @@ const FinancialDashboard = () => {
         });
     };
 
-    const setIssueItem = (index, patch) => setIssueForm((current) => ({
-        ...current,
-        items: current.items.map((item, position) => (position === index ? { ...item, ...patch } : item))
-    }));
-
     const setIssueClient = (patch) => setIssueForm((current) => ({ ...current, client: { ...current.client, ...patch } }));
 
-    const issueSubtotal = (issueForm?.items || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    // Un descuento debajo de los conceptos, como la comisión de Mio (Elisa, 30 de noviembre de 2026): cada concepto
-    // conserva su valor y lo que se cobra es la suma menos el descuento.
-    const issueDiscount = issueForm?.discount?.open ? Math.max(Number(issueForm.discount.amount) || 0, 0) : 0;
-    const issueTotal = Math.round((issueSubtotal - issueDiscount) * 100) / 100;
-    const issueDiscountPayload = () => (issueDiscount > 0
-        ? { label: String(issueForm.discount.label || '').trim() || RECEIVABLE_DISCOUNT_LABEL_DEFAULT, amount: issueDiscount }
-        : null);
-    const setIssueDiscount = (patch) => setIssueForm((current) => ({ ...current, discount: { label: '', amount: '', ...current.discount, open: true, ...patch } }));
+    const { total: issueTotal, discountPayload: issueDiscountPayload } = receivableIssueTotals(issueForm);
     const issueIsUsd = issueForm?.currency === 'USD';
     // Lo que la obligación valdrá en cartera: en pesos es el total; en dólares, el total por
     // la TRM salvo que se haya escrito a mano el valor que de verdad entró.
@@ -794,7 +775,7 @@ const FinancialDashboard = () => {
                     issuedAt: issueForm.issuedAt,
                     reason: issueForm.reason,
                     items: issueForm.items.map((item) => ({ description: item.description, amount: Number(item.amount) })),
-                    discount: issueDiscountPayload(),
+                    discount: issueDiscountPayload,
                     ...issueMoneyPayload()
                 }, { headers: { Authorization: `Bearer ${token}` } });
                 clearReceivableDraft(draftStorage, draftUserId, issueDraftSlot);
@@ -810,7 +791,7 @@ const FinancialDashboard = () => {
                 servicePeriod: issueForm.servicePeriod,
                 issuedAt: issueForm.issuedAt,
                 items: issueForm.items.map((item) => ({ description: item.description, amount: Number(item.amount) })),
-                    discount: issueDiscountPayload(),
+                    discount: issueDiscountPayload,
                 ...issueMoneyPayload(),
                 // Solo se manda si la ficha no lo tenía; el servidor tampoco la
                 // reescribe cuando ya está identificada.
@@ -2188,61 +2169,7 @@ await invalidateFinancialQueries(queryClient);
                                 <CurrencyToggle bordered value={issueForm.currency || 'COP'} onChange={setIssueCurrency} ariaLabel="Moneda de la cuenta de cobro" />
                             </div>
                             <p className="text-xs text-zinc-500">El fee mensual y, si lo pidieron, lo adicional. Con un solo concepto el documento no lleva tabla.</p>
-                            <ul className="space-y-2">
-                                {issueForm.items.map((item, index) => (
-                                    <li key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto]">
-                                        <textarea required rows={1} value={item.description} aria-label={`Descripción del concepto ${index + 1}`}
-                                            ref={growToFit}
-                                            onChange={(event) => { growToFit(event.target); setIssueItem(index, { description: event.target.value }); }}
-                                            placeholder="Fee mensual"
-                                            className="block max-h-72 min-h-[2.75rem] w-full resize-y rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm leading-5 dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
-                                        <MoneyInput required min="0.01" value={item.amount} aria-label={`Valor del concepto ${index + 1}`}
-                                            onChange={(amount) => setIssueItem(index, { amount })}
-                                            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
-                                        {issueForm.items.length > 1 && <button type="button" aria-label={`Quitar el concepto ${index + 1}`}
-                                            onClick={() => setIssueForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}
-                                            className="min-h-11 rounded-lg border border-zinc-200 px-3 text-sm text-zinc-600 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5">Quitar</button>}
-                                    </li>
-                                ))}
-                            </ul>
-                            {issueForm.discount?.open && (
-                                <div data-issue-discount className="space-y-1.5 rounded-lg border border-dashed border-zinc-300 p-3 dark:border-white/15">
-                                    <p className="text-sm text-zinc-700 dark:text-zinc-200">Descuento</p>
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto]">
-                                        <input value={issueForm.discount.label} maxLength={200} aria-label="Motivo del descuento"
-                                            onChange={(event) => setIssueDiscount({ label: event.target.value })}
-                                            placeholder={RECEIVABLE_DISCOUNT_LABEL_DEFAULT}
-                                            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
-                                        <MoneyInput value={issueForm.discount.amount} aria-label="Valor del descuento"
-                                            onChange={(amount) => setIssueDiscount({ amount })}
-                                            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
-                                        <button type="button" aria-label="Quitar el descuento"
-                                            onClick={() => setIssueForm((current) => ({ ...current, discount: { open: false, label: '', amount: '' } }))}
-                                            className="min-h-11 rounded-lg border border-zinc-200 px-3 text-sm text-zinc-600 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5">Quitar</button>
-                                    </div>
-                                    <p className="text-xs text-zinc-500">Los conceptos conservan su valor. El documento muestra el subtotal, el descuento y el total a pagar.</p>
-                                    {issueDiscount > 0 && issueTotal <= 0 && <p role="alert" className="text-sm text-destructive brain-destructive-text">El descuento tiene que ser menor que la suma de los conceptos.</p>}
-                                </div>
-                            )}
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="flex flex-wrap gap-x-4">
-                                    {issueForm.items.length < RECEIVABLE_ITEM_MAX && <button type="button"
-                                        onClick={() => setIssueForm((current) => ({ ...current, items: [...current.items, { description: '', amount: '' }] }))}
-                                        className="min-h-11 text-sm font-medium text-primary underline underline-offset-2">Añadir concepto</button>}
-                                    {!issueForm.discount?.open && <button type="button" data-add-discount
-                                        onClick={() => setIssueDiscount({ open: true })}
-                                        className="min-h-11 text-sm font-medium text-primary underline underline-offset-2">Añadir descuento</button>}
-                                </div>
-                                <div className="text-right text-sm text-zinc-700 dark:text-zinc-200" data-issue-totals>
-                                    {issueDiscount > 0 && (
-                                        <>
-                                            <p>Subtotal {formatReceivableMoney(issueSubtotal, issueForm.currency)}</p>
-                                            <p>Descuento -{formatReceivableMoney(issueDiscount, issueForm.currency)}</p>
-                                        </>
-                                    )}
-                                    <p className={issueDiscount > 0 ? "mt-1" : "leading-[2.75rem]"}>{issueDiscount > 0 ? 'Total a pagar' : 'Total del documento'} <strong className="text-zinc-900 dark:text-white">{formatReceivableMoney(issueTotal, issueForm.currency)}</strong></p>
-                                </div>
-                            </div>
+                            <ReceivableIssueItems form={issueForm} setForm={setIssueForm} />
                         </div>
                         {/* El financiero se lleva en pesos (Rodny, 30 de septiembre de 2026): una
                             cuenta en dólares entra a cartera con su valor en pesos, por la TRM

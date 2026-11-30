@@ -28,6 +28,19 @@ export const receivableDocumentDiscount = (receivable) => {
 };
 
 /**
+ * El total del documento y su descuento para la cartera. Emitida: la suma de sus conceptos menos el descuento. Sin
+ * emitir, en dólares: el valor en dólares con que se registró (30 de septiembre de 2026). Redondeado al centavo.
+ */
+export const receivableDocumentSummary = (receivable) => {
+    const documentDiscount = receivableDocumentDiscount(receivable);
+    const items = receivable?.items || [];
+    const total = items.length
+        ? items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) - (documentDiscount?.amount || 0)
+        : Number(receivable?.foreignAmount) || 0;
+    return { documentTotal: Math.round((total + Number.EPSILON) * 100) / 100, documentDiscount };
+};
+
+/**
  * Quien cobra. Brain Studio como empresa no emite cuentas de cobro (Rodny, 22 de
  * septiembre de 2026): las firma Francisco Villa como persona natural, y eso es lo
  * que las hace cuenta de cobro y no factura — por eso nunca llevan IVA.

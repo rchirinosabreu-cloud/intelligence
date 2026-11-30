@@ -1,6 +1,6 @@
 import { withReceivablePeople } from '../services/financialPersonService.js';
 import prisma from '../lib/prisma.js';
-import { receivableDocumentDiscount } from '../lib/receivableDocument.js';
+import { receivableDocumentSummary } from '../lib/receivableDocument.js';
 import { withPayrollMonthlyBasis } from '../services/payrollMonthlyBasis.js';
 import { withFinancialSearch, financialMonthFilter, ACTIVE_RECEIVABLE_PAYMENT, LIVE_PAYROLL_CONTRACT } from '../services/financialQueryFilters.js';
 import { setReceivableCollectionArchive, updateReceivable } from '../services/financialReceivableService.js';
@@ -124,13 +124,8 @@ const serializeReceivable = (receivable) => {
         exchangeRate: receivable.exchangeRate === null || receivable.exchangeRate === undefined ? null : toNum(receivable.exchangeRate),
         exchangeRateSource: receivable.exchangeRateSource || null,
         exchangeRateDate: receivable.exchangeRateDate || null,
-        // Emitida: la suma de sus conceptos. Sin emitir, en dólares: el valor en dólares con
-        // que se registró (30 de septiembre de 2026).
-        // Con descuento (Elisa, 30 de noviembre de 2026) el total del documento es lo que queda después de restarlo.
-        documentTotal: (receivable.items || []).length
-            ? roundFloat(receivable.items.reduce((sum, item) => sum + toNum(item.amount), 0) - (receivableDocumentDiscount(receivable)?.amount || 0))
-            : roundFloat(toNum(receivable.foreignAmount)),
-        documentDiscount: receivableDocumentDiscount(receivable),
+        // Emitida: la suma de sus conceptos menos su descuento. Sin emitir, en dólares: el valor en dólares con que se registró.
+        ...receivableDocumentSummary(receivable),
         foreignAmount: receivable.foreignAmount === null || receivable.foreignAmount === undefined ? null : toNum(receivable.foreignAmount),
         // En dólares, las veces que la cartera en pesos se ajustó a lo que de verdad entró
         // (20 de octubre de 2026): la tarjeta lo dice en vez de dejar un valor que no cuadra.
