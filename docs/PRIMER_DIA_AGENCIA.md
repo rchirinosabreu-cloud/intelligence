@@ -20,11 +20,14 @@ Con correo se crea una cuenta. Sin correo solo se crea la ficha en el directorio
 - **Parrillas.** Pulsa **Nueva parrilla**, elige el cliente, mes y año y pulsa **Crear Parrilla**. Ábrela, elige **Nueva pieza**, completa los datos y pulsa **Crear Pieza**. Vuelve a abrir la parrilla para comprobar que se guardó.
 - **Cotizaciones**, si está contratado. Pulsa **Nueva Cotización**, elige el cliente y agrega un servicio con nombre, cantidad y precio. Revisa el emisor y el total en **Ver como el cliente**. Pulsa **Guardar como Borrador** y localiza el borrador en el listado. [Ejemplo de propuesta en móvil](piloto-agencia/cotizacion-movil.png)
 
-## Ensaya Facebook e Instagram con cuentas simuladas
+## Reconoce el recorrido simulado de Facebook e Instagram
 
-Pide al operador la sesión local con el proveedor simulado. Para esta tarea usa un administrador o project manager con acceso a **Clientes** y **Parrillas**. Si se abre el proveedor real, vuelve a la ficha y comprueba con el operador la dirección del ensayo.
+Haz esta parte con las capturas del ensayo técnico. La pantalla de autorización simulada se preparó para esa prueba puntual. Deja **Conectar página** sin pulsar en la instalación de la agencia.
 
-En la ficha del cliente, abre **Redes conectadas → Conectar página → Facebook e Instagram**. Autoriza en el simulador. Al regresar, busca la página o su usuario de Instagram, selecciónala y pulsa **Conectar página**. Recarga la ficha y comprueba que aparezcan Facebook y su Instagram profesional vinculado. Desconecta Instagram y verifica que muestre **Reconectar** y que Facebook siga activo. [Ubicación de Redes conectadas](piloto-agencia/redes.png)
+1. Ubica **Redes conectadas** en la ficha del cliente. En el ensayo, una administradora eligió **Conectar página → Facebook e Instagram** y autorizó en un proveedor local. [Ubicación en la ficha](piloto-agencia/redes.png)
+2. En la primera captura, identifica la página de Facebook «Librería Faro» y su Instagram profesional `@libreria.faro`. En la segunda, comprueba que las dos cuentas figuran conectadas. En la tercera, señala cuál muestra **Reconectar** y cuál sigue activa. [Selección](https://github.com/rchirinosabreu-cloud/intelligence/blob/d0c0962be621040db4f97e96d637b1c13c4108e0/docs/piloto-agencia/meta-simulado/seleccion-390.png) · [Cuentas conectadas](https://github.com/rchirinosabreu-cloud/intelligence/blob/d0c0962be621040db4f97e96d637b1c13c4108e0/docs/piloto-agencia/meta-simulado/cuentas-conectadas-390.png) · [Tras desconectar Instagram](https://github.com/rchirinosabreu-cloud/intelligence/blob/d0c0962be621040db4f97e96d637b1c13c4108e0/docs/piloto-agencia/meta-simulado/instagram-desconectado-390.png)
+
+El operador puede repetir la parte de servidor con `node --test tests/metaPageAuthorization.test.js tests/socialAccountService.test.js` desde un checkout con las dependencias instaladas. Estas pruebas usan un proveedor simulado.
 
 ## Quién configura qué
 
@@ -48,7 +51,7 @@ Marca cada tarea como **solo**, **con ayuda**, **pendiente** o **fuera del plan*
 | Crear una cuenta y comprobar sus permisos | | | |
 | Crear un cliente y encontrar su ficha | | | |
 | Crear la parrilla y recuperar la pieza | | | |
-| Conectar y desconectar cuentas de prueba | | | |
+| Identificar en las capturas qué cuenta sigue conectada | | | |
 | Recuperar el borrador de cotización | | | |
 
 Tiempo total __________ · Minutos de apoyo __________ · Mejora para la próxima agencia __________
