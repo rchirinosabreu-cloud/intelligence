@@ -4,7 +4,8 @@ import { dropIncompleteDocument, hasPartyIdentity, normalizePartialPartyIdentity
 import {
     RECEIVABLE_ITEM_MAX, RECEIVABLE_CONCEPT_MAX, RECEIVABLE_ITEM_DESCRIPTION_MAX,
     RECEIVABLE_SERVICE_PERIOD_MAX, formatReceivableNumber, isReceivableConceptHtml,
-    isExternalReceivableDocument, externalDocumentProblem
+    isExternalReceivableDocument, externalDocumentProblem,
+    RECEIVABLE_DISCOUNT_LABEL_DEFAULT, RECEIVABLE_DISCOUNT_LABEL_MAX
 } from '../lib/receivableDocument.js';
 import { isLoanReceivable } from '../lib/receivableLoans.js';
 import { normalizeReceivableCurrency, pesosFromRate, DEFAULT_RECEIVABLE_CURRENCY } from '../lib/receivableCurrency.js';
@@ -115,7 +116,7 @@ export const resolveDocumentMoney = (input, document, fallbackCurrency = DEFAULT
  * Las líneas suman exactamente el total. Todo en centavos: una cuenta de cobro que no
  * cuadra al céntimo con lo que se le manda al cliente no sirve para cobrar.
  */
-export const calculateReceivableDocument = (items) => {
+export const calculateReceivableDocument = (items, discount = null) => {
     if (!Array.isArray(items) || items.length === 0) {
         throw new FinancialDomainError('RECEIVABLE_ITEMS_REQUIRED', 'La cuenta de cobro necesita al menos un concepto.');
     }
@@ -142,7 +143,34 @@ export const calculateReceivableDocument = (items) => {
         return { description, amount: financialAmountFromCents(cents), sortOrder: index };
     });
 
-    return { lines, totalCents, total: financialAmountFromCents(totalCents) };
+    // El descuento opcional (Elisa, 30 de noviembre de 2026): se resta de la suma de los conceptos, que siguen con
+    // su valor real. Lo que se cobra —y lo que vale la cartera— es lo que queda.
+    const discountCents = discount === null || discount === undefined || discount.amount === '' || discount.amount === null || discount.amount === undefined
+        ? 0
+        : financialCents(discount.amount);
+    if (discountCents === null || discountCents < 0) {
+        throw new FinancialDomainError('RECEIVABLE_DISCOUNT_INVALID', 'El descuento debe ser un valor positivo con como máximo dos decimales.');
+    }
+    if (discountCents >= totalCents && discountCents > 0) {
+        throw new FinancialDomainError('RECEIVABLE_DISCOUNT_TOO_HIGH', 'El descuento tiene que ser menor que la suma de los conceptos.');
+    }
+    const discountLabel = String(discount?.label ?? '').trim().slice(0, RECEIVABLE_DISCOUNT_LABEL_MAX) || RECEIVABLE_DISCOUNT_LABEL_DEFAULT;
+    const netCents = totalCents - discountCents;
+    // Sin descuento el documento son solo sus líneas y su total: nada de «subtotal» que invite a sumarle impuestos.
+    const withDiscount = discountCents > 0
+        ? { itemsTotal: financialAmountFromCents(totalCents), discount: { label: discountLabel, amount: financialAmountFromCents(discountCents) } }
+        : {};
+    return { lines, totalCents: netCents, total: financialAmountFromCents(netCents), ...withDiscount };
+};
+
+/** La metadata de la cuenta con el descuento del documento puesto o quitado; lo demás que guardaba sigue igual. */
+const metadataWithDiscount = (metadata, discount) => {
+    const next = { ...(metadata && typeof metadata === 'object' ? metadata : {}) };
+    if (discount) next.documentDiscount = discount;
+    else delete next.documentDiscount;
+    // Sin nada que guardar ni que quitar no se escribe: un Json nulo en Prisma pide DbNull, no `null`.
+    const had = metadata && typeof metadata === 'object' && Object.keys(metadata).length > 0;
+    return Object.keys(next).length || had ? next : undefined;
 };
 
 // La última cuenta de cobro que Elisa hizo en Word es la 392 (Rodny, 22 de septiembre
@@ -257,7 +285,7 @@ export const recordExternalReceivableDocument = async (prismaClient, receivableI
 export const issueReceivableDocument = async (prismaClient, receivableId, input = {}, actor, options = {}) => {
     const concept = normalizeReceivableConcept(input.concept);
     const servicePeriod = text(input.servicePeriod, RECEIVABLE_SERVICE_PERIOD_MAX, 'RECEIVABLE_SERVICE_PERIOD_REQUIRED', 'Escribe el periodo del servicio, como «20 de agosto al 19 de septiembre».');
-    const document = calculateReceivableDocument(input.items);
+    const document = calculateReceivableDocument(input.items, input.discount);
     // Con moneda elegida se valida antes de abrir la transacción; sin ella se conserva la
     // que ya tenía la obligación, que solo se sabe dentro.
     const chosenMoney = input.currency === undefined ? null : resolveDocumentMoney(input, document);
@@ -379,6 +407,7 @@ export const issueReceivableDocument = async (prismaClient, receivableId, input 
                     exchangeRateDate: money.exchangeRateDate,
                     // En dólares, el valor en dólares pasa a ser el del documento.
                     foreignAmount: money.currency === 'USD' ? document.total : null,
+                    metadata: metadataWithDiscount(receivable.metadata, document.discount),
                     status: receivableStatusAfter({ outstandingCents: money.amountCents - paidCents, payments: receivable.payments, currentStatus: receivable.status })
                 },
                 include: {
@@ -453,7 +482,7 @@ export const correctReceivableDocument = async (prismaClient, receivableId, inpu
     }
     const concept = normalizeReceivableConcept(input.concept);
     const servicePeriod = text(input.servicePeriod, RECEIVABLE_SERVICE_PERIOD_MAX, 'RECEIVABLE_SERVICE_PERIOD_REQUIRED', 'Escribe el periodo del servicio, como «20 de agosto al 19 de septiembre».');
-    const document = calculateReceivableDocument(input.items);
+    const document = calculateReceivableDocument(input.items, input.discount);
     const chosenMoney = input.currency === undefined ? null : resolveDocumentMoney(input, document);
     const issuedAt = input.issuedAt ? parseFinancialDateInput(input.issuedAt).date : undefined;
     const actorId = actor?.id || actor?.userId || null;
@@ -523,6 +552,7 @@ export const correctReceivableDocument = async (prismaClient, receivableId, inpu
                 exchangeRateSource: money.exchangeRateSource,
                 exchangeRateDate: money.exchangeRateDate,
                 foreignAmount: money.currency === 'USD' ? document.total : null,
+                metadata: metadataWithDiscount(receivable.metadata, document.discount),
                 status,
                 pdfStorageKey: null
             };

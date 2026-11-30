@@ -399,7 +399,8 @@ axios.defaults.adapter = async config => {
   } else if (path.includes('/receivables/') && path.endsWith('/issue')) {
     // Como el servidor: le pone número, congela conceptos y el total del documento
     // pasa a ser el de la obligación.
-    const total = body.items.reduce((sum, item) => sum + Number(item.amount), 0);
+    // Con descuento (Elisa, 30 de noviembre de 2026) el total es la suma menos el descuento.
+    const total = body.items.reduce((sum, item) => sum + Number(item.amount), 0) - (Number(body.discount?.amount) || 0);
     // Como el servidor: la identidad ya no es obligatoria para emitir (30 de septiembre de
     // 2026); la que se escribe aquí queda guardada en la ficha.
     if (body.client?.legalName) {
@@ -407,7 +408,7 @@ axios.defaults.adapter = async config => {
     }
     // Como el servidor: en dólares la cartera guarda el valor en pesos y el documento, dólares.
     const cartera = body.currency === 'USD' ? Number(body.amountCop) : total;
-    debt = { ...debt, number: 393, formattedNumber: 'No. 0393', issuedAt: `${body.issuedAt}T00:00:00Z`, concept: body.concept, servicePeriod: body.servicePeriod, items: body.items, amount: cartera, outstanding: cartera - debt.paidAmount, documentTotal: total, currency: body.currency || 'COP', exchangeRate: body.currency === 'USD' ? body.exchangeRate : null, exchangeRateSource: body.exchangeRateSource || null, exchangeRateDate: body.exchangeRateDate || null };
+    debt = { ...debt, number: 393, formattedNumber: 'No. 0393', issuedAt: `${body.issuedAt}T00:00:00Z`, concept: body.concept, servicePeriod: body.servicePeriod, items: body.items, amount: cartera, outstanding: cartera - debt.paidAmount, documentTotal: total, documentDiscount: body.discount || null, currency: body.currency || 'COP', exchangeRate: body.currency === 'USD' ? body.exchangeRate : null, exchangeRateSource: body.exchangeRateSource || null, exchangeRateDate: body.exchangeRateDate || null };
     data = { message: 'Cuenta de cobro No. 0393 emitida.', receivable: debt, document: { number: 393, formattedNumber: 'No. 0393', total } };
   } else if (path.includes('/receivables/') && path.endsWith('/document') && config.method === 'put') {
     // Como el servidor: corregir conserva el número, ajusta conceptos y valor, y rehace el PDF.
