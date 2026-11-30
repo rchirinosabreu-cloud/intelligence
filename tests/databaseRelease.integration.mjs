@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import pg from 'pg';
+import {
+  createThirdRehearsal, thirdRehearsalDefinitions, thirdRehearsalRejections,
+  verifyThirdRehearsalData, verifyThirdRehearsalRules
+} from './support/agencyThirdRehearsal.mjs';
 
 const run = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -367,6 +371,75 @@ test('adopta las 27 variantes históricas conservando los tipos, los instantes y
       const event = await db.query('INSERT INTO "TeamChatEvent"("channelId",type) VALUES ($1,$2) RETURNING seq', ['pilot','después']);
       assert.equal(lead.rows[0].consecutive, 74);
       assert.equal(event.rows[0].seq, '4000000002');
+    });
+  } finally {
+    await admin.end();
+  }
+});
+
+test('tercer ensayo: conserva los 59 vínculos, 12 columnas, índice único y datos de la agencia', async () => {
+  const control = controlUrl();
+  const admin = new pg.Client({ connectionString: control.href });
+  await admin.connect();
+  try {
+    await withDatabase(admin, control, async (db, url) => {
+      await createThirdRehearsal(db);
+      await createHistoricalColumns(db);
+      const definitions = thirdRehearsalDefinitions(await schema(db));
+      await verifyThirdRehearsalData(db);
+      await verifyThirdRehearsalRules(db);
+      await release(url);
+      await release(url, '--check');
+      const complete = await receipts(db);
+      assert.ok(complete.some(row => row.id === '0003-verify-baseline'));
+      await release(url);
+      assert.deepEqual(await receipts(db), complete);
+      assert.deepEqual(thirdRehearsalDefinitions(await schema(db)), definitions);
+      await verifyThirdRehearsalData(db);
+      await verifyThirdRehearsalRules(db);
+    });
+  } finally {
+    await admin.end();
+  }
+});
+
+test('tercer ensayo: detiene relaciones, permisos, arreglos e índices incompatibles', async () => {
+  const control = controlUrl();
+  const admin = new pg.Client({ connectionString: control.href });
+  await admin.connect();
+  try {
+    await withDatabase(admin, control, async (db, url) => {
+      await createThirdRehearsal(db);
+      await db.query('CREATE SCHEMA rehearsal_other; CREATE TABLE rehearsal_other."GeneralChatMessage"(id text PRIMARY KEY)');
+      let thirdTrialReceipts;
+      for (const { label, change, restore, diagnostic } of thirdRehearsalRejections) {
+        await db.query(change);
+        await assert.rejects(release(url), error => {
+          assert.match(error.stderr, diagnostic, label);
+          return true;
+        }, label);
+        if (!thirdTrialReceipts) {
+          // Recreate the receipt signed by the previous candidate when it stopped at 0003.
+          await db.query('UPDATE public."_IntelligenceRelease" SET checksum=$1 WHERE id=$2',
+            ['b0d758bc47ebaf223e0f9d250efd3af4e973e452c6f132ecb1e16112babc8010', '0001-baseline']);
+          thirdTrialReceipts = await receipts(db);
+          assert.equal(thirdTrialReceipts.length, 74);
+        }
+        assert.deepEqual(await receipts(db), thirdTrialReceipts);
+        await verifyThirdRehearsalData(db);
+        await assert.rejects(release(url, '--check'), undefined, label);
+        await db.query(restore);
+      }
+      const resumed = await release(url);
+      const complete = await receipts(db);
+      const added = complete.slice(thirdTrialReceipts.length);
+      assert.deepEqual(complete.slice(0, thirdTrialReceipts.length), thirdTrialReceipts);
+      assert.deepEqual(added.slice(0, 2).map(row => row.id), ['0003-verify-baseline', '0004-project-delivery']);
+      assert.ok(resumed.stdout.includes(added.length + ' aplicados'));
+      await release(url, '--check');
+      assert.match((await release(url)).stdout, /0 aplicados/);
+      assert.deepEqual(await receipts(db), complete);
+      await verifyThirdRehearsalData(db);
     });
   } finally {
     await admin.end();
