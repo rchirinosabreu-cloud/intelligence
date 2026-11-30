@@ -1,31 +1,52 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-// Las páginas y el enrutador son los del producto. Las respuestas locales permiten
-// recorrer distintos contratos sin crear usuarios ni autorizar cuentas de proveedores.
+// Las pantallas y el enrutador son del producto. La API local de prueba autoriza
+// dos contratos independientes sin cuentas externas ni credenciales reales.
+const scenarios = [
+  {
+    width: 390, name: 'Agencia Horizonte Internacional', timeZone: 'Europe/Madrid',
+    modules: ['clientes', 'parrillas'], links: ['Inicio', 'Parrillas', 'Clientes']
+  },
+  {
+    width: 1440, name: 'Agencia Pacífico', timeZone: 'America/Los_Angeles',
+    modules: ['crm', 'clientes'], links: ['Inicio', 'CRM', 'Clientes']
+  }
+];
+
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
   await server.listen();
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium' });
+  const localChromium = !process.env.CI && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || localChromium });
   const out = path.resolve(process.env.SCREENSHOT_DIR || 'output/piloto-agencia');
   await mkdir(out, { recursive: true });
-  const name = 'Agencia Horizonte Internacional';
-  const user = { id: 'admin-local', role: 'ADMIN', name: 'Ana de muestra' };
+  const user = { id: 'admin-local', role: 'ADMIN', name: 'Ana de muestra', email: 'ana@example.test' };
+  const password = 'clave-de-prueba';
+  const token = `fixture.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url')}.fixture`;
   const client = { id: 'cliente-local', slug: 'marca-ejemplo', name: 'Marca de muestra', links: [] };
 
-  for (const width of [390, 1440]) {
+  for (const { width, name, timeZone, modules, links } of scenarios) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const calls = [];
     await page.route('**/api/**', route => {
-      const requestPath = new URL(route.request().url()).pathname;
+      const request = route.request();
+      const requestPath = new URL(request.url()).pathname;
       calls.push(requestPath);
+      if (requestPath === '/api/login') {
+        const form = request.method() === 'POST' && request.postDataJSON();
+        return form.email === user.email && form.password === password
+          ? route.fulfill({ json: { token, user } })
+          : route.fulfill({ status: 401, json: { message: 'Credenciales incorrectas' } });
+      }
       const responses = {
-        '/api/agency-config': { name, timeZone: 'Europe/Madrid', modules: ['clientes', 'parrillas'] },
+        '/api/agency-config': { name, timeZone, modules },
         '/api/auth/me': user,
         '/api/db/clients/marca-ejemplo': client,
         '/api/social/accounts': { accounts: [] }
@@ -33,30 +54,36 @@ try {
       return route.fulfill({ json: responses[requestPath] ?? [] });
     });
     await page.goto(`${origin}/login`);
-    await page.getByRole('button', { name: 'Acceder' }).waitFor();
+    const submit = page.getByRole('button', { name: 'Acceder' });
+    await submit.waitFor();
     assert.equal(await page.title(), name);
     assert.equal(calls.filter(url => url === '/api/agency-config').length, 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     if (width === 390) await page.screenshot({ path: path.join(out, 'acceso-movil.png'), animations: 'disabled' });
-    await page.evaluate(person => {
-      localStorage.setItem('authToken', `fixture.${btoa(JSON.stringify({ exp: 4102444800 }))}.fixture`);
-      localStorage.setItem('currentUser', JSON.stringify(person));
-    }, user);
+
+    await page.getByLabel('Correo electrónico').fill(user.email);
+    await page.getByLabel('Contraseña', { exact: true }).fill(password);
+    await submit.click();
+    await page.getByRole('heading', { name: 'Inicio' }).waitFor();
+    assert.equal(calls.filter(url => url === '/api/login').length, 1);
+    const nav = page.getByRole('navigation', { name: 'Módulos de la agencia' });
+    assert.deepEqual(await nav.getByRole('link').allTextContents(), links);
+    await page.getByText(timeZone, { exact: false }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    if (width === 390) await page.screenshot({ path: path.join(out, 'inicio-movil.png'), animations: 'disabled' });
 
     await page.goto(`${origin}/financiero`);
     await page.getByRole('heading', { name: 'Inicio' }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/');
-    const nav = page.getByRole('navigation', { name: 'Módulos de la agencia' });
-    assert.deepEqual(await nav.getByRole('link').allTextContents(), ['Inicio', 'Parrillas', 'Clientes']);
-    await page.getByText('Europe/Madrid', { exact: false }).waitFor();
-    if (width === 390) await page.screenshot({ path: path.join(out, 'inicio-movil.png'), animations: 'disabled' });
-
     await page.goto(`${origin}/cliente/marca-ejemplo`);
     await page.getByRole('heading', { name: 'Redes conectadas' }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     if (width === 1440) await page.screenshot({ path: path.join(out, 'redes.png'), animations: 'disabled' });
     await page.goto(`${origin}/cotizaciones/ver/demo`);
     await page.getByRole('heading', { name: 'Página no disponible' }).waitFor();
-    assert.ok(!calls.some(url => url === '/api/dashboard/personal' || url === '/api/tasks' || url.startsWith('/api/quotations')));
+    assert.ok(!calls.some(url => url === '/api/dashboard/personal' || url === '/api/tasks'
+      || url.startsWith('/api/financials') || url.startsWith('/api/quotations')));
+    console.log(`Recorrido verificado en ${width}px para ${name}.`);
     await page.close();
   }
 } finally {
