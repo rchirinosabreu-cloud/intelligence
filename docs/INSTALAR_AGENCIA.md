@@ -53,3 +53,16 @@ Para actualizar, construye y prueba una imagen con una etiqueta nueva. Ensaya en
 El Dockerfile de agencia usa su propia lista de archivos autorizados. Excluye las hojas financieras, el catálogo de marcas, los manuales de clientes, la firma manuscrita, los avatares del equipo, configuraciones locales y documentación interna. Compila con un perfil comercial que aporta un icono genérico y campos vacíos en los datos del emisor. La instalación original mantiene su perfil propio. Quedan textos de producto y flujos con convenciones locales que requieren revisión antes de distribuir la imagen a terceros. El piloto está pensado para alojamiento gestionado.
 
 Las comprobaciones por instalación incluyen abrir el acceso en móvil y escritorio, crear una cuenta del equipo si se contrató ese módulo y probar con datos ficticios las rutas del plan. La puesta en operación de documentos legales, cobros, conexión de proveedores y recuperación ante pérdida de datos requiere la validación correspondiente a esa agencia.
+
+Para habilitar Cotizaciones, configura el emisor jurídico colombiano, el dominio y el correo de la agencia. [Configuración del emisor y del envío](reglas/cotizaciones.md#envío-desde-una-instalación-de-agencia)
+
+## Ensayo con dos instalaciones
+
+El 30 de noviembre de 2026 se arrancaron estas dos instalaciones locales con la misma imagen comercial y datos ficticios. Cada una usó su propia red y volumen de base de datos.
+
+| Instalación | Zona horaria | Módulos |
+| --- | --- | --- |
+| Agencia Faro | Europe/Madrid | Clientes, Parrillas y Equipo |
+| Estudio Norte | America/Mexico_City | Clientes y CRM |
+
+Las dos API devolvieron el perfil esperado. En Faro se verificó el primer acceso en Chromium y se revisó la pantalla de acceso a 390 y 1440 píxeles. La prueba `node --test tests/agencyPilot.integration.mjs` arranca dos API con PostgreSQL y comprueba aislamiento de datos, sesiones y permisos. Las pruebas de redes sociales usan cuentas simuladas. La aceptación con una agencia externa y la autorización ante proveedores reales quedan pendientes.

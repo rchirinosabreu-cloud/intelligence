@@ -57,7 +57,7 @@ export default function MetaPageCallback() {
   return (
     <main className="mx-auto w-full max-w-lg space-y-4 px-4 py-8">
       <h1 className="flex items-center gap-2 text-xl font-bold"><FacebookLogo className="h-6 w-6" />{connection ? `Redes de ${connection.clientName}` : 'Conectar Meta'}</h1>
-      {error ? <p role="alert">{error}</p> : !connection ? <p role="status">Consultando tus páginas en Meta…</p>
+      {error ? <p role="alert" className="text-destructive">{error}</p> : !connection ? <p role="status">Consultando tus páginas en Meta…</p>
         : !connection.pages.length ? <p>Meta no entregó ninguna página disponible. Revisa el acceso a la página en tu negocio de Meta.</p> : (
           <>
             <p>Elige la página de Facebook. Si tiene un Instagram profesional vinculado, se conectará también.</p>

@@ -14,5 +14,15 @@
     "fecha": "2026-11-30",
     "quien": "Codex, verificado en GitHub y Railway",
     "nota": "Al fusionar el PR #1465 Railway publicó automáticamente el commit daafbcbd en Brainstudio Lab / production. El despliegue 8173057403 terminó con éxito."
+  },
+  "plantilla-cliente-nuevo": {
+    "fecha": "2026-11-30",
+    "quien": "Codex, ensayo local de instalaciones",
+    "nota": "La plantilla generó dos proyectos Compose. Cada uno creó su red, su volumen PostgreSQL y las credenciales de aplicación y migración. Ambas API respondieron a la comprobación de salud."
+  },
+  "segunda-instancia-sin-codigo": {
+    "fecha": "2026-11-30",
+    "quien": "Codex, ensayo local de instalaciones",
+    "nota": "Agencia Faro y Estudio Norte arrancaron con la misma imagen comercial. Cada API devolvió su marca, zona horaria y plan. El ensayo automatizado comprobó por separado el aislamiento de datos, sesiones y acceso a Equipo."
   }
 }

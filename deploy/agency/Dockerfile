@@ -9,10 +9,12 @@ ENV CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 FROM base AS build
 COPY --from=inputs /package*.json ./
 COPY --from=inputs /prisma/schema.prisma prisma/schema.prisma
-RUN npm ci --no-audit
+RUN --mount=type=cache,id=intelligence-agency-npm,target=/root/.npm npm ci --prefer-offline --ignore-scripts --no-audit
 COPY --from=inputs / ./
 COPY --from=inputs /deploy/agency/installation.js ./config/installation.js
-RUN node deploy/agency/prepare-assets.mjs && npm run build && npm prune --omit=dev --ignore-scripts --no-audit
+RUN --mount=type=cache,id=intelligence-agency-npm,target=/root/.npm \
+    --mount=type=cache,id=intelligence-agency-prisma,target=/root/.cache/prisma \
+    node deploy/agency/prepare-assets.mjs && npm run build && npm prune --prefer-offline --omit=dev --ignore-scripts --no-audit
 # The HTTP process serves the compiled frontend. Its backend imports the shared legal entity.
 RUN mkdir -p /runtime/src/components/public && cp src/components/public/legalEntity.js /runtime/src/components/public/ && \
     cp -r src/config src/constants src/content src/controllers src/lib src/middlewares src/routes src/services src/utils /runtime/src/ && \

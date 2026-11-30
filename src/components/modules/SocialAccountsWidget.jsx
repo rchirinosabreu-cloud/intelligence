@@ -184,7 +184,7 @@ const SocialAccountsWidget = ({ clientId, canManage = false }) => {
       } else if (data.assisted) {
         setDialogOpen(true);
       } else {
-        toast.error('Configura la aplicación de Meta en esta instalación para conectar las páginas.');
+        toast.error('Configura la aplicación de Meta para conectar tus páginas.');
       }
     },
     onError: err => toast.error(err.response?.data?.error || 'No se pudo iniciar la conexión con Meta.')
