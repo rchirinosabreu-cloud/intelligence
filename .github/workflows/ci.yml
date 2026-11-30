@@ -18,6 +18,10 @@ jobs:
         run: npx --no-install playwright-core install --with-deps --only-shell chromium
       - name: Verify login, mobile navigation and module restrictions
         run: node tests/browser/agencyWorkspace.mjs
+      - name: Open the existing operator's calendar as an administrator and a team member
+        run: node tests/browser/operationalCalendarMailbox.mjs
+      - name: Verify a corrected work session refreshes its task
+        run: node tests/browser/taskTimeCorrectionPanel.mjs
       - name: Verify agency identity, client directory and public proposals
         run: |
           node tests/browser/agencyBranding.mjs
