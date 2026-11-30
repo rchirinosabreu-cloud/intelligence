@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma.js';
 import { isManagerRole } from '../config/security.js';
-import { bogotaDate } from '../lib/colombiaBusinessDays.js';
+import { agencyTimeZone } from '../lib/agencyTime.js';
+import { agencyCalendarDay } from '../lib/agencyCalendar.js';
 import { isAgencyClient } from '../lib/clientProfitability.js';
 import { taskParticipations } from '../lib/taskParticipation.js';
 import { createNotification } from './notificationService.js';
@@ -41,13 +42,13 @@ export const publicProductionDay = (day, today) => (day ? {
   client: day.client ? { id: day.client.id, name: day.client.name, slug: day.client.slug } : null,
   state: productionDayState(withFiles(day), today),
   evidenceUrl: day.evidenceUrl ?? null, evidenceNote: day.evidenceNote ?? null,
-  evidenceAt: day.evidenceAt ? bogotaDate(day.evidenceAt) : null, evidenceBy: day.evidenceByName ?? null,
+  evidenceAt: day.evidenceAt ? agencyCalendarDay(day.evidenceAt) : null, evidenceBy: day.evidenceByName ?? null,
   deliverables: day.task?._count?.deliverables || 0,
   linkedBy: day.linkedByName ?? null,
   location: day.location ?? null, scriptUrl: day.scriptUrl ?? null,
 } : null);
 
-const clock = (value) => new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit', hour12: false }).format(new Date(value));
+const clock = (value) => new Intl.DateTimeFormat('es-CO', { timeZone: agencyTimeZone(), hour: 'numeric', minute: '2-digit', hour12: false }).format(new Date(value));
 
 const defaultTasks = async () => {
   const [native, participation] = await Promise.all([import('./nativeTaskService.js'), import('./taskParticipationService.js')]);
@@ -59,7 +60,7 @@ const defaultTasks = async () => {
 };
 
 export const createProductionDayService = ({ db = prisma, now = () => new Date(), notify = createNotification, tasks = null, log = console.error } = {}) => {
-  const today = () => bogotaDate(now());
+  const today = () => agencyCalendarDay(now());
   const creating = new Set();
   let taskApi = tasks;
   const taskOps = async () => { if (!taskApi) taskApi = await defaultTasks(); return taskApi; };
@@ -104,7 +105,7 @@ export const createProductionDayService = ({ db = prisma, now = () => new Date()
         .map((row) => ({ id: row.id, name: row.name, suggested: suggested.includes(row.id) }));
     }
     return {
-      eventId: event.id, date: bogotaDate(event.startAt), title: event.title,
+      eventId: event.id, date: agencyCalendarDay(event.startAt), title: event.title,
       productionDay: publicProductionDay(day, today()),
       canLink: actor.manager, canEvidence: canEvidence(actor, event), clients,
     };
@@ -158,7 +159,7 @@ export const createProductionDayService = ({ db = prisma, now = () => new Date()
     }
     const target = await db.client.findUnique({ where: { id: String(clientId) }, select: { id: true, isArchived: true } });
     if (!target || target.isArchived) throw httpError(404, 'Ese cliente no está en operación.');
-    const data = { clientId: target.id, date: bogotaDate(event.startAt), title: event.title, linkedById: actor.userId, linkedByName: actor.name };
+    const data = { clientId: target.id, date: agencyCalendarDay(event.startAt), title: event.title, linkedById: actor.userId, linkedByName: actor.name };
     if (existing) {
       await db.productionDay.update({ where: { id: existing.id }, data });
       await moveTaskClient(existing, target.id);
@@ -189,7 +190,7 @@ export const createProductionDayService = ({ db = prisma, now = () => new Date()
         await db.productionDay.update({ where: { id: existing.id }, data: { location: place, scriptUrl: script } });
       }
     } else if (place || script) {
-      await db.productionDay.create({ data: { eventId: event.id, clientId: null, date: bogotaDate(event.startAt), title: event.title, location: place, scriptUrl: script } });
+      await db.productionDay.create({ data: { eventId: event.id, clientId: null, date: agencyCalendarDay(event.startAt), title: event.title, location: place, scriptUrl: script } });
     }
     return getByEvent(eventId, user);
   };
@@ -277,7 +278,7 @@ export const createProductionDayService = ({ db = prisma, now = () => new Date()
     if (!canEvidence(actor, event)) throw httpError(403, 'La evidencia la sube quien estuvo en la jornada, quien la agendó o un project manager.');
     const day = await db.productionDay.findUnique({ where: { eventId: event.id }, select: { id: true, date: true } });
     if (!day) throw httpError(409, 'Primero hay que ligar esta jornada a un cliente.', 'NOT_LINKED');
-    await saveEvidence({ ...day, date: bogotaDate(event.startAt) }, input, actor);
+    await saveEvidence({ ...day, date: agencyCalendarDay(event.startAt) }, input, actor);
     return getByEvent(eventId, user);
   };
 
@@ -311,7 +312,7 @@ export const createProductionDayService = ({ db = prisma, now = () => new Date()
     if (!assigneeId) { log('[ProductionDays] La jornada no tiene a nadie del equipo: no se creó su pendiente.', event.id); return null; }
     const clientId = event.productionDay?.clientId || await agencyClientId();
     if (!clientId) { log('[ProductionDays] No hay ficha de la agencia para la jornada sin cliente.', event.id); return null; }
-    const date = bogotaDate(event.startAt);
+    const date = agencyCalendarDay(event.startAt);
     const hours = event.isAllDay ? 'todo el día' : `de ${clock(event.startAt)} a ${clock(event.endAt)}`;
     // El formulario y el pase de cada minuto pueden llegar a la vez: uno crea, el otro espera su turno y no repite.
     if (creating.has(event.id)) return null;
@@ -388,7 +389,7 @@ export const createProductionDayService = ({ db = prisma, now = () => new Date()
           day = await db.productionDay.findUnique({ where: { eventId: event.id }, select: DAY_SELECT });
           if (!day?.taskId) continue;
         }
-        const date = bogotaDate(event.startAt);
+        const date = agencyCalendarDay(event.startAt);
         if (day.date !== date || day.title !== event.title) await db.productionDay.update({ where: { id: day.id }, data: { date, title: event.title } });
         const task = day.task;
         if (task && task.status !== 'REALIZADA') {

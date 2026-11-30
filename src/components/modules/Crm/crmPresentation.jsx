@@ -1,4 +1,5 @@
 import React from 'react';
+import { agencyTimeZone } from '@/lib/agencyTime';
 import { cn } from '@/lib/utils';
 import {
   CRM_STAGES, CRM_ORIGINS, CRM_PRIORITIES, CRM_ACTIVITY_TYPES, CRM_TRAFFIC_LIGHTS, CRM_FOLLOW_UP_BUCKETS,
@@ -16,24 +17,24 @@ export { stageLabel, CRM_STAGES, CRM_ORIGINS, CRM_PRIORITIES, CRM_ACTIVITY_TYPES
 
 // ---- formatters -----------------------------------------------------------------------------------
 
-const dateFormatter = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', year: 'numeric' });
-const dateTimeFormatter = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dateOptions = { day: '2-digit', month: 'short', year: 'numeric' };
 const currencyFormatters = {};
 
-/** Plain 'YYYY-MM-DD' keys are rendered as that calendar day; timestamps are converted to Bogotá. */
-const compactDate = date => dateFormatter.format(date).replace(/ de /g, ' ').replace(/\.$/, '');
-
+/** Las fechas de seguimiento son días civiles. Las gestiones incluyen un instante. */
 export const formatDate = value => {
   if (!value) return '—';
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return compactDate(new Date(`${value}T12:00:00-05:00`));
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : compactDate(date);
+  const isDay = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(isDay ? value + 'T00:00:00Z' : value);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return date.toLocaleDateString('es-CO', { ...dateOptions, timeZone: isDay ? 'UTC' : agencyTimeZone() }).replace(/ de /g, ' ').replace(/\.$/, '');
 };
 
 export const formatDateTime = value => {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : dateTimeFormatter.format(date);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('es-CO', {
+    timeZone: agencyTimeZone(), day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+  });
 };
 
 export const formatCurrency = (value, currency = 'COP') => {
@@ -47,7 +48,7 @@ export const formatCompact = value => new Intl.NumberFormat('es-CO', { notation:
 export const formatPercent = value => (value === null || value === undefined ? '—' : `${Math.round(Number(value) * 100)} %`);
 export const formatDays = value => (value === null || value === undefined ? '—' : `${Number(value).toFixed(Number.isInteger(Number(value)) ? 0 : 1)} d`);
 
-/** Relative days in Bogotá: "hoy", "hace 3 d", "en 2 d". */
+/** Relative days in the agency time zone: "hoy", "hace 3 d", "en 2 d". */
 export const relativeDays = (value, now = new Date()) => {
   const target = bogotaDateKey(value);
   const today = bogotaDateKey(now);

@@ -1,3 +1,4 @@
+import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail, X } from '@/components/ui/icons';
@@ -17,7 +18,7 @@ const request = async (suffix = '', { method = 'GET', body } = {}) => {
   if (!response.ok) { console.error('[MailboxConnections]', data); throw new Error(data.message || 'No se pudo completar la operación con el buzón.'); }
   return data;
 };
-const clock = (value) => { try { return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); } catch { return ''; } };
+const clock = (value) => { try { return new Intl.DateTimeFormat('es-CO', { timeZone: agencyTimeZone(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); } catch { return ''; } };
 const SUGGESTED = ['social.brainstudio@gmail.com', 'contacto@brainstudioagencia.com'];
 
 export default function MailboxConnections({ isAdmin = false, className }) {

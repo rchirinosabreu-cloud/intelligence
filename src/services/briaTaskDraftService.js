@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { canUseBria } from '../lib/briaLivingMemory.js';
 import { hasModulePermission, isManagerRole } from '../config/security.js';
-import { focusDeadlineIso } from '../lib/taskFocus.js';
+import { focusDeadlineForSave } from '../lib/taskFocus.js';
 import { applyTaskFiles, taskFileDestination } from '../lib/briaTaskMaterials.js';
 import { readTaskComment } from '../lib/briaTaskComment.js';
 import { bogotaDate } from '../lib/colombiaBusinessDays.js';
@@ -257,7 +257,7 @@ export const createBriaTaskDraftService = ({ db, createTask, uploadFile, removeF
       await revalidate?.(); authorize(user);
       if (item.focusTime && !isManagerRole(user.role)) throw knowledgeError('Solo dirección puede fijar la hora límite.', 403);
       const copyRows = field => copies.filter(file => file.field === field).map(({ url, name }) => ({ url, name }));
-      const task = await createTask({ title: item.title, clientId: client.id, assigneeId: member.id, creatorId: user.userId || user.id, dueDate: `${item.dueDate}T12:00:00.000Z`, focusDeadlineAt: focusDeadlineIso(item.dueDate, item.focusTime), status: 'PENDIENTE', priority: item.priority, isPriority: item.priority !== 'NORMAL', isSpecial: item.isSpecial === true, collaboratorIds, comments: '', initial_comments: item.context ? [{ content: item.context }] : [], initial_references: [...(item.references || []), ...copyRows('initial_references')], initial_inputs: [...(item.inputs || []), ...copyRows('initial_inputs')], tempAttachments: copyRows('tempAttachments') }, { taskId: item.id, requireActiveClient: true });
+      const task = await createTask({ title: item.title, clientId: client.id, assigneeId: member.id, creatorId: user.userId || user.id, dueDate: `${item.dueDate}T12:00:00.000Z`, focusDeadlineAt: focusDeadlineForSave(item.dueDate, item.focusTime), status: 'PENDIENTE', priority: item.priority, isPriority: item.priority !== 'NORMAL', isSpecial: item.isSpecial === true, collaboratorIds, comments: '', initial_comments: item.context ? [{ content: item.context }] : [], initial_references: [...(item.references || []), ...copyRows('initial_references')], initial_inputs: [...(item.inputs || []), ...copyRows('initial_inputs')], tempAttachments: copyRows('tempAttachments') }, { taskId: item.id, requireActiveClient: true });
       if (member.userId && member.userId !== (user.userId || user.id) && notify) {
         try { await notify({ userId: member.userId, type: 'TASK_ASSIGNED', relatedId: task.id, message: `Se te asignó un pendiente: ${item.title}` }); }
         catch (failure) { console.error('[BriaTask] Assignment notification failed:', failure?.message || failure); }

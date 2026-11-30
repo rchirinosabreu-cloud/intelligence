@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { hasModulePermission } from '../config/security.js';
 import { selectedContract } from '../lib/clientContractSelection.js';
-import { bogotaDate } from '../lib/colombiaBusinessDays.js';
+import { agencyCalendarDay } from '../lib/agencyCalendar.js';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 export const canDecideContractContinuity = (actor, client) => Boolean(actor?.isActive && actor.teamMember?.isActive
@@ -22,7 +22,7 @@ export async function setContractContinuity(db, clientId, input, actorUserId, { 
             } });
             if (!canDecideContractContinuity(actor, client)) throw fail(403, 'Esta decisión corresponde al project manager asignado o a Dirección con acceso a Clientes.');
             if (!client || client.isArchived) throw fail(404, 'No encontramos una cuenta activa.');
-            const contract = selectedContract(client.contracts, bogotaDate(now));
+            const contract = selectedContract(client.contracts, agencyCalendarDay(now));
             if (!contract || contract.id !== input.contractId || contract.endDate !== input.endDate
                 || contract.updatedAt.toISOString() !== input.expectedUpdatedAt) throw fail(409, 'El contrato cambió. Revisa la ficha actual antes de confirmar.');
             if (!contract.endDate || contract.status !== 'ACTIVO') throw fail(409, 'Registra primero la fecha de finalización en un contrato activo.');

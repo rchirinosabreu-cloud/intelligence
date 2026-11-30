@@ -21,7 +21,7 @@ import { triggerConfetti } from '@/utils/confetti';
 import { askDeclaredTimeIfNeeded } from '@/lib/declaredTime';
 import BrainDatePicker, { BrainTimePicker } from '@/components/ui/BrainDatePicker';
 import { QUARTER_HOURS } from '@/lib/brainDatePicker';
-import { FOCUS_EXTENSION_EVENT_TYPE, FOCUS_OVERDUE_EVENT_TYPE, focusDeadlineIso, focusTimeFromIso } from '@/lib/taskFocus';
+import { FOCUS_EXTENSION_EVENT_TYPE, FOCUS_OVERDUE_EVENT_TYPE, focusDeadlineForSave, focusDeadlineIso, focusTimeFromIso } from '@/lib/taskFocus';
 import { TIME_CORRECTION_EVENT_TYPE } from '@/lib/taskWorkCorrection';
 import TeamAvatar from '@/components/ui/TeamAvatar';
 import { useAuth } from '@/context/AuthContext';
@@ -69,7 +69,7 @@ const PiecePeekDialog = lazyWithRecovery(() => import('./Clients/operations/Piec
 const TaskDeliverables = lazyWithRecovery(() => import('@/components/tasks/TaskDeliverables'));
 const TaskProductionEvidence = lazyWithRecovery(() => import('@/components/tasks/TaskProductionEvidence'));
 
-// Hours a manager can commit a task to (Bogotá wall clock, quarter hours of the working day).
+// Hours a manager can commit a task to (agency wall clock, quarter hours of the working day).
 const FOCUS_HOURS = QUARTER_HOURS.filter((hour) => hour >= '06:00' && hour <= '21:45');
 
 const EMPTY_TASK_FORM = {
@@ -890,7 +890,7 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
                 dueDate: isoDate,
                 dueDateReason: isEdition && dueDateMoved && formData.dueDateByClient ? 'CLIENTE' : undefined,
                 // Compromiso con hora: only managers may send it; a normal deadline sends null to clear any previous hour.
-                focusDeadlineAt: canSetFocusDeadline ? focusDeadlineIso(formData.dueDate, formData.focusTime) : undefined,
+                focusDeadlineAt: canSetFocusDeadline ? focusDeadlineForSave(formData.dueDate, formData.focusTime, taskData?.focusDeadlineAt) : undefined,
                 comments: '', // Removed general comments description completely
                 status: isEdition && formData.sharedProgress ? undefined : formData.status,
                 isPriority: formData.isPriority,

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { hasModulePermission, isManagerRole } from '../config/security.js';
-import { bogotaDate } from '../lib/colombiaBusinessDays.js';
+import { agencyCalendarDay } from '../lib/agencyCalendar.js';
 import { clientOperationalNotices, operationalDayAfter } from '../lib/clientOperationalNotices.js';
 import { suspensionCandidate } from '../lib/clientSuspension.js';
 import { OPEN_CLIENT_RECEIVABLES, RECEIVABLE_FIELDS, readCollectionSettings } from './collectionState.js';
@@ -12,7 +12,7 @@ export async function readOperationalNotices(db, userId, now) {
         id: true, role: true, modulePermissions: true, isActive: true, teamMember: { select: { isActive: true } }
     } });
     if (!actor?.isActive || !actor.teamMember?.isActive || !isManagerRole(actor.role) || !hasModulePermission(actor, 'clientes')) return [];
-    const today = bogotaDate(now);
+    const today = agencyCalendarDay(now);
     const clients = await db.client.findMany({
         where: { isArchived: false, projectManager: { is: { userId, isActive: true } } },
         select: {

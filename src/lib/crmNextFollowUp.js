@@ -1,4 +1,5 @@
 // El plan vive en la oportunidad. El aviso solo proyecta su acción y fecha vigentes.
+import { wallTimeToIso } from './agencyTime.js';
 export { bogotaDateKey } from './crmRules.js';
 export const CRM_NOTICE_KINDS = ['CRM_FOLLOW_UP', 'CRM_REVIEW', 'CRM_NEXT_FOLLOW_UP'];
 export function followUpDateKey(value) {
@@ -10,7 +11,8 @@ export function followUpDateKey(value) {
 export function nextFollowUpPlan(lead) {
   const date = followUpDateKey(lead?.nextFollowUpAt);
   const action = typeof lead?.nextAction === 'string' ? lead.nextAction.trim() : '';
-  return date && action ? { date, action, dueAt: new Date(`${date}T08:00:00-05:00`) } : null;
+  const due = date && action && wallTimeToIso(date, '08:00');
+  return due ? { date, action, dueAt: new Date(due) } : null;
 }
 export function plannedNoticeProjection(notice, lead) {
   const plan = nextFollowUpPlan(lead);
