@@ -7,6 +7,7 @@ import fs from 'fs';
 import prisma from './src/lib/prisma.js';
 import { initTaskClassificationCron } from './src/services/taskClassificationService.js';
 import { initFocusOverdueCron } from './src/services/taskFocusService.js';
+import { loadAgencyLogo, serveAgencyLogo } from './src/config/agencyLogo.js';
 import { isAgencyInstallation, publicAgencyConfig } from './src/config/agencyProfile.js';
 import { hasFullAgencyCatalog, installationHasModule } from './src/lib/agencyModules.js';
 import { startTaskAttachmentRetention } from './src/services/taskAttachmentRetentionService.js';
@@ -97,6 +98,8 @@ app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
 
 const agencyProfile = publicAgencyConfig();
+await loadAgencyLogo(agencyProfile);
+app.get('/api/agency-logo', serveAgencyLogo);
 app.get('/api/agency-config', (_req, res) => res.set('Cache-Control', 'no-store').json(agencyProfile));
 
 app.get('/api/health', (_req, res) => res.json({
