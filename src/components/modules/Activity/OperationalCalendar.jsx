@@ -64,7 +64,6 @@ import {
   summarizeGoogleSyncResults,
   toBogotaCalendarDate
 } from './calendarPresentation';
-
 const EVENT_TYPES = [
   { value: 'PRODUCTION', label: 'Producción' },
   { value: 'PROJECT', label: 'Proyecto' },

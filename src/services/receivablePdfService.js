@@ -61,7 +61,7 @@ const SIGNATURE_HEIGHT_MM = 15;
  */
 export const receivableSignatureImage = (issuer, env = {}) => {
     if (env.RECEIVABLE_ISSUER_SIGNATURE_IMAGE) return pathToFileURL(env.RECEIVABLE_ISSUER_SIGNATURE_IMAGE);
-    return issuer.name === RECEIVABLE_ISSUER_DEFAULT_NAME ? DEFAULT_SIGNATURE : null;
+    return RECEIVABLE_ISSUER_DEFAULT_NAME && issuer.name === RECEIVABLE_ISSUER_DEFAULT_NAME ? DEFAULT_SIGNATURE : null;
 };
 
 const signatureCache = new Map();
