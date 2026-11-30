@@ -321,3 +321,15 @@ test('la pantalla registra préstamos y rotula los reintegros', () => {
     assert.match(payment, /isLoanReceivable\(debt\)/, 'el pago de un préstamo no pide concepto: es reintegro');
     assert.match(payment, /reintegro/i);
 });
+
+// Rodny, 30 de noviembre de 2026: «en la parte de préstamos no se puede cargar los comprobantes de las transferencias».
+test('el comprobante de la transferencia del préstamo se sube al registrarlo y desde su tarjeta en Cartera', () => {
+    const readFileSync = (file) => fs.readFileSync(file, 'utf8');
+    const dialog = readFileSync('src/components/modules/financial/ReceivableLoanDialog.jsx');
+    const dashboard = readFileSync('src/components/modules/FinancialDashboard.jsx');
+    const controller = readFileSync('src/controllers/financialController.js');
+    assert.match(dialog, /Comprobante de la transferencia/);
+    assert.match(dashboard, /uploadRecordDocument\(result\?\.financialRecord\?\.id \|\| result\?\.receivable\?\.loanRecordId, file\)/);
+    assert.match(dashboard, /<RecordDocumentsInline recordId=\{debt\.loanRecordId\} documents=\{debt\.loanRecord\.documents \|\| \[\]\}/);
+    assert.match(controller, /documents: \(receivable\.loanRecord\.documents \|\| \[\]\)\.map/);
+});
