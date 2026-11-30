@@ -86,7 +86,8 @@ const serializeReceivable = (receivable) => {
         ...(receivable.loanRecord && receivable.loanRecord.status !== 'VOIDED' ? {
             loanRecord: {
                 accountId: receivable.loanRecord.accountId || null,
-                date: receivable.loanRecord.date instanceof Date ? receivable.loanRecord.date.toISOString() : receivable.loanRecord.date
+                date: receivable.loanRecord.date instanceof Date ? receivable.loanRecord.date.toISOString() : receivable.loanRecord.date,
+                documents: (receivable.loanRecord.documents || []).map((document) => ({ id: document.id, name: document.name, mimeType: document.mimeType, size: document.size }))
             }
         } : {}),
         updatedAt: receivable.updatedAt instanceof Date ? receivable.updatedAt.toISOString() : (receivable.updatedAt || null),
@@ -417,7 +418,9 @@ export const getFinancialReceivablesLedger = async (req, res, dependencies = {})
                 },
                 items: { orderBy: { sortOrder: 'asc' } },
                 // De qué cuenta y en qué fecha salió un préstamo, para corregirlo desde Cartera.
-                loanRecord: { select: { id: true, accountId: true, date: true, status: true } }
+                loanRecord: { select: { id: true, accountId: true, date: true, status: true,
+                    // El comprobante de la transferencia del préstamo (Rodny, 30 de noviembre de 2026).
+                    documents: { where: { voidedAt: null }, orderBy: { uploadedAt: 'asc' }, select: { id: true, name: true, mimeType: true, size: true } } } }
             },
             orderBy: [
                 { status: 'asc' },

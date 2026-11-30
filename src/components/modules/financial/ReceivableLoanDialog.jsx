@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { Paperclip } from '@/components/ui/icons';
+import { FINANCIAL_DOCUMENT_ACCEPT, financialDocumentProblem } from '@/lib/financialDocumentsClient';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import Select from '@/components/ui/Select';
@@ -21,6 +23,10 @@ export default function ReceivableLoanDialog({ open, clients = [], accounts = []
   const [form, setForm, draft] = useFormDraft({ scope: 'financial:loan:new', open,
     initial: { counterpartyType: 'COLABORADOR', counterpartyName: '', clientId: '', amount: '', lentAt: today(), accountId: '', financialRecordId: '', source: 'NEW', dueDate: '', notes: '' } });
   const [problem, setProblem] = useState('');
+  // El comprobante de la transferencia (30 de noviembre de 2026). Un archivo no cabe en el borrador: vive aquí.
+  const [file, setFile] = useState(null);
+  const [fileProblem, setFileProblem] = useState('');
+  const fileInput = useRef(null);
   const existing = form.source === 'EXISTING';
   const set = patch => { setProblem(''); setForm(current => ({ ...current, ...patch })); };
   const { data: candidates, isLoading } = useQuery({
@@ -42,7 +48,7 @@ export default function ReceivableLoanDialog({ open, clients = [], accounts = []
     const found = loanProblem(form);
     if (found) { setProblem(found); return; }
     const { source, ...payload } = form;
-    onSubmit({ ...payload, amount: Number(form.amount), financialRecordId: existing ? form.financialRecordId : '', accountId: existing ? '' : form.accountId }, draft.clear);
+    onSubmit({ ...payload, amount: Number(form.amount), financialRecordId: existing ? form.financialRecordId : '', accountId: existing ? '' : form.accountId, file }, draft.clear);
   };
   const shown = problem || error;
   return <Dialog open={open} onOpenChange={next => !next && !saving && onClose()}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg dark:bg-zinc-900" onOpenAutoFocus={event => { event.preventDefault(); event.currentTarget.focus(); }}>
@@ -65,6 +71,16 @@ export default function ReceivableLoanDialog({ open, clients = [], accounts = []
       {!existing && <label className="block space-y-1.5 text-sm"><span className="block">Cuenta de la que salió</span><Select required disabled={saving || draft.conflict} className={field} value={form.accountId} onChange={event => set({ accountId: event.target.value })}><option value="">Seleccionar…</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</Select></label>}
       <label className="block space-y-1.5 text-sm"><span className="block">Devolución acordada para <span className="text-zinc-400">(opcional)</span></span><BrainDatePicker disabled={saving || draft.conflict} className={field} value={form.dueDate} onChange={dueDate => set({ dueDate })} ariaLabel="Fecha acordada de devolución" isClearable /></label>
       <label className="block space-y-1.5 text-sm"><span className="block">Notas <span className="text-zinc-400">(opcional)</span></span><textarea className={field} rows={2} maxLength={500} value={form.notes} onChange={event => set({ notes: event.target.value })} placeholder="Ej.: se descuenta en dos quincenas." /></label>
+      <div className="space-y-1.5 text-sm">
+        <span className="block">Comprobante de la transferencia <span className="text-zinc-400">(opcional)</span></span>
+        <input ref={fileInput} type="file" className="sr-only" accept={FINANCIAL_DOCUMENT_ACCEPT} aria-label="Comprobante de la transferencia"
+          onChange={event => { const picked = event.target.files?.[0]; event.target.value = ''; const found = financialDocumentProblem(picked); setFileProblem(found || ''); if (!found) setFile(picked || null); }} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <button type="button" data-loan-file onClick={() => fileInput.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-200 px-3 text-sm dark:border-white/10"><Paperclip className="h-4 w-4" />{file ? 'Cambiar archivo' : 'Subir comprobante'}</button>
+          {file && <span className="min-w-0 truncate text-xs text-zinc-500">{file.name}</span>}
+        </div>
+        {fileProblem && <p role="alert" className="text-xs text-destructive brain-destructive-text">{fileProblem}</p>}
+      </div>
       {shown && <p role="alert" className="text-sm text-destructive brain-destructive-text">{shown}</p>}
       </fieldset>
       <DialogFooter><button type="button" disabled={saving} className="min-h-11 rounded-lg px-4 text-sm" onClick={onClose}>Cancelar</button><button type="submit" disabled={saving || draft.conflict || (existing && !form.financialRecordId)} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? 'Guardando…' : 'Registrar préstamo'}</button></DialogFooter>

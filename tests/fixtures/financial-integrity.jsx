@@ -316,6 +316,8 @@ axios.defaults.adapter = async config => {
     if (receivablePayment) receivablePayment.documents = [...(receivablePayment.documents || []), document];
     const record = records.find((item) => path.includes(`/records/${item.id}/`));
     if (record) record.documents = [...(record.documents || []), document];
+    // El comprobante de la transferencia de un préstamo (30 de noviembre de 2026): va a su egreso.
+    loans.filter((loan) => path.includes(`/records/${loan.loanRecordId}/`)).forEach((loan) => { loan.loanRecord = { ...loan.loanRecord, documents: [...(loan.loanRecord?.documents || []), document] }; });
     window.__payrollUploads = [...(window.__payrollUploads || []), document];
     data = { message: 'Documento guardado correctamente.', document };
   }
