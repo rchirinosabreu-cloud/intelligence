@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { CheckCircle2, CheckSquare, Edit, ExternalLink, FileBarChart, LayoutGrid, Plus, RotateCcw } from '@/components/ui/icons';
 import { InstagramLogo } from '@/components/ui/SocialBrandLogos';
 import PageHeader from '@/components/ui/PageHeader';
@@ -456,7 +456,7 @@ function Tasks({ tasks, onNewTask, onOpenTask }) {
 }
 
 export default function ClientOperationPage({
-  client, evaluation, today, canManage, currentUserId, isAdmin, projectsSection, adBudgetsSection,
+  client, evaluation, today, canManage, confirmCloseStart = null, onConfirmCloseRequested, currentUserId, isAdmin, projectsSection, adBudgetsSection,
   onEditProfile, onMarkPublished, onUndoPublished, onSaveReport, onConfirmClose, onReopenClose, onRefreshExternalPlan, onAuthorizeWork, onSuspend, onLiftSuspension, onOpenPlan, onOpenPiece, onNewTask, onOpenTask, onOpenWorkspace, onAddObservation, onDeleteObservation,
 }) {
   // `canManage` es poder trabajar esta página: quien entra, entra a editar (Rodny, 13 de noviembre de 2026:
@@ -477,6 +477,14 @@ export default function ClientOperationPage({
   const [peeking, setPeeking] = useState(null);
   // Entrar a un cliente es entrar a una página: arriba del todo, no donde iba la lista.
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [client.id]);
+  // Desde el aviso del cierre: abre la confirmación de ese ciclo si todavía se puede confirmar.
+  useEffect(() => {
+    if (!confirmCloseStart) return;
+    const month = confirmCloseStart.slice(0, 7);
+    const cycle = [current, client.cycles?.previous, ...history].find(c => c && (c.start === confirmCloseStart || `${c.year}-${String(c.month).padStart(2, '0')}` === month));
+    if (cycle && !cycle.close && canConfirmClose(cycle, today)) setCloseFor(cycle);
+    onConfirmCloseRequested?.();
+  }, [confirmCloseStart]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-20 animate-in fade-in duration-200">
       <PageHeader

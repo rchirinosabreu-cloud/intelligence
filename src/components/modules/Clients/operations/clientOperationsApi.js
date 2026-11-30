@@ -138,6 +138,8 @@ export function useConfirmMonthlyClose() {
     onSuccess: (saved) => {
       if (saved?.slug) queryClient.setQueryData(clientKey(saved.slug), saved);
       refresh();
+      // El aviso del cierre se va al confirmarlo: la banda lo vuelve a leer ya, sin esperar su consulta de cada minuto.
+      queryClient.invalidateQueries({ queryKey: ['important-notice'] });
     },
   });
 }

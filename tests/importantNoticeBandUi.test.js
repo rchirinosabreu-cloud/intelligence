@@ -142,3 +142,19 @@ test('Esc o tocar fuera devuelve a los botones, y el éxito se dice después de 
     assert.ok(decide.indexOf('await post(') < decide.indexOf('toast.success'), 'nunca un éxito antes de la respuesta');
     assert.match(band, /console\.error\('\[Avisos importantes\]', data\)/);
 });
+
+// Rodny, 30 de noviembre de 2026: «al darle a revisar cierre, no desaparece la notificación, no hace nada». El aviso del
+// día del corte solo se va al confirmar el cierre, así que su botón abre esa confirmación en la ficha y la banda se
+// vuelve a leer al confirmarlo.
+test('el aviso del día del corte abre la confirmación del cierre y se va al confirmarlo', () => {
+    assert.match(band, /\?action=confirm-close&ciclo=\$\{start\}/);
+    assert.match(band, /notice\.cycleStart/);
+    assert.match(readFileSync('src/services/importantNoticeService.js', 'utf8'), /cycleStart: cycleStartOf\(notice\)/);
+    assert.match(band, /'OPERACION_CICLO' && !isMidCycle \? 'Confirmar cierre'/);
+    const route = readFileSync('src/components/modules/Clients/operations/ClientOperationRoute.jsx', 'utf8');
+    assert.match(route, /confirmCloseStart=\{confirmCloseStart\} onConfirmCloseRequested=\{clearConfirmClose\}/);
+    const page = readFileSync('src/components/modules/Clients/operations/ClientOperationPage.jsx', 'utf8');
+    assert.match(page, /if \(cycle && !cycle\.close && canConfirmClose\(cycle, today\)\) setCloseFor\(cycle\);/);
+    const api = readFileSync('src/components/modules/Clients/operations/clientOperationsApi.js', 'utf8');
+    assert.match(api, /invalidateQueries\(\{ queryKey: \['important-notice'\] \}\)/);
+});
