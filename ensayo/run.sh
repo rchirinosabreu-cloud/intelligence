@@ -65,4 +65,16 @@ SELECT c.name, p.month, p.year, count(*) AS parrillas,
 FROM "ContentPlan" p JOIN "Client" c ON c.id = p."clientId"
 WHERE p."deletedAt" IS NULL GROUP BY c.name, p.month, p.year HAVING count(*) > 1 ORDER BY p.year, p.month;
 SQL
+say "== Arranque de la API frente a la copia (sin llaves de la plataforma) =="
+npx prisma generate >/tmp/work/prisma.log 2>&1; say "prisma generate: código $?"
+( PORT=3999 NODE_ENV=production JWT_SECRET=$(head -c 32 /dev/urandom | base64) ENCRYPTION_KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n') npm start >/tmp/work/app.log 2>&1 & echo $! >/tmp/work/app.pid )
+salud=""
+for i in $(seq 1 45); do
+  salud=$(node -e "fetch('http://127.0.0.1:3999/api/health').then(async r=>{const j=await r.json();console.log(r.status, j.status)}).catch(()=>process.exit(1))" 2>/dev/null) && break
+  sleep 2
+done
+say "/api/health: ${salud:-sin respuesta en 90 s}"
+say "Líneas de arranque (sin datos): $(grep -cE 'Esquema al día|Conexión a PostgreSQL exitosa' /tmp/work/app.log)"
+grep -E 'Esquema al día|Conexión a PostgreSQL exitosa|CRITICAL|catastrófico|JWT_SECRET|must contain' /tmp/work/app.log | head -8
+kill "$(cat /tmp/work/app.pid)" 2>/dev/null; pkill -f 'node server.js' 2>/dev/null
 finish "$rc"
