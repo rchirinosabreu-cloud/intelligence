@@ -4,6 +4,7 @@
  * las tareas; nada de eso se escribe a mano. Lo único que este servicio guarda es lo que la plataforma no
  * puede saber sola: la ficha operativa, el contrato y que el informe de un mes se entregó.
  */
+import { installedClientOperator } from '../config/clientOperator.js';
 import { syncClientPlanOwners } from './planOwnerService.js';
 import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
@@ -143,7 +144,7 @@ function cycleSummary(client, cycle, contract, today, reporters) {
   const summary = summarizeCycle(cycle, items, { quota: contractQuota(contract), today });
   summary.contractId = contract.id;
   summary.monthlyReport = Boolean(contract.monthlyReport);
-  if (external) summary.source = { kind: 'HOJA_MIO', tab: external.tabName || null, readAt: external.okAt ? agencyCalendarDay(external.okAt) : null, problem: external.problem || null };
+  if (external) summary.source = { kind: installedClientOperator() ? 'HOJA_GOOGLE' : 'HOJA_MIO', tab: external.tabName || null, readAt: external.okAt ? agencyCalendarDay(external.okAt) : null, problem: external.problem || null };
   const report = client.monthlyReports.find((r) => r.year === cycle.year && r.month === cycle.month);
   // Solo «enviado» es entregado: `deliveredAt` sigue diciendo cuándo se envió, como antes de los estados.
   const sent = report && (report.status || 'ENVIADO') === 'ENVIADO';
@@ -226,7 +227,7 @@ function buildOperation(client, { today, reporters, detail }) {
   const base = {
     id: client.id, name: client.name, slug: client.slug, logoUrl: client.logoUrl ?? null,
     description: client.description ?? null, instagramUrl: client.instagramUrl ?? null,
-    agency: client.agency ?? null, complexity: client.complexity ?? null,
+    agency: installedClientOperator() ?? client.agency ?? null, complexity: client.complexity ?? null,
     projectManager: teamPerson(client.projectManager), communityManager: teamPerson(client.responsible),
     contract,
     openTasks: (client.nativeTasks || []).map((task) => {
@@ -411,7 +412,8 @@ export const createClientOperationsService = ({
   };
 
   const saveProfile = async ({ clientId, input = {}, actorUserId }) => {
-    const check = normalizeOperationProfile(input);
+    const operator = installedClientOperator();
+    const check = normalizeOperationProfile(operator ? { ...input, agency: null } : input);
     if (!check.valid) throw httpError(422, 'Revisa los campos marcados.', { code: 'CLIENT_OPERATION_INVALID', errors: check.errors });
     const profile = check.value;
     // La pauta aprobada por el cliente (13 de noviembre de 2026): omitirla conserva la guardada; una lista la reemplaza y
@@ -456,7 +458,8 @@ export const createClientOperationsService = ({
       await tx.client.update({
         where: { id: client.id },
         data: {
-          description: profile.description, instagramUrl: profile.instagramUrl, agency: profile.agency, complexity: profile.complexity,
+          description: profile.description, instagramUrl: profile.instagramUrl, complexity: profile.complexity,
+          ...(!operator ? { agency: profile.agency } : {}),
           ...(Object.hasOwn(input, 'projectManagerId') ? { projectManagerId: profile.projectManagerId } : {}),
           ...(Object.hasOwn(input, 'communityManagerId') ? { responsibleId: profile.communityManagerId } : {}),
           // La hoja de MIO solo cambia si el formulario la manda: quien edita la ficha por otro camino no la borra.

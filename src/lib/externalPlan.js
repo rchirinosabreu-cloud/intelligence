@@ -13,6 +13,7 @@
 const MAX_TEXT = 4000;
 
 export const MONTH_TABS = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+export const isSheetCycle = cycle => ['HOJA_GOOGLE', 'HOJA_MIO'].includes(cycle?.source?.kind);
 export const EXTERNAL_STAGES = ['creada', 'redactada', 'disenada', 'aprobada', 'programada', 'publicada'];
 
 const fold = (value) => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();

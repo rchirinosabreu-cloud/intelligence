@@ -1,3 +1,4 @@
+import { useAgency } from '@/context/AgencyContext';
 import React from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import PageHeader from '@/components/ui/PageHeader';
@@ -22,6 +23,7 @@ const Loading = () => <div className="flex min-h-[30vh] items-center justify-cen
 const LoadError = ({ text }) => <p role="alert" className="brain-alert-surface rounded-xl p-4 text-sm">{text}</p>;
 
 export default function ClientsSection({ canManage, canEdit = false, evaluated, team, directory, loading = false, error = '', onOpenClient, onNewClient, onSaveHighlight }) {
+  const installation = useAgency();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabs = canManage ? MANAGER_TABS : MEMBER_TABS;
@@ -40,7 +42,7 @@ export default function ClientsSection({ canManage, canEdit = false, evaluated, 
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
       {/* «Nuevo cliente» solo a quien el servidor se lo va a aceptar: a los demás se les ofrecía el
           formulario entero para terminar en un 403 (Rodny, 12 de noviembre de 2026). */}
-      <PageHeader title="Clientes" subtitle={canManage ? 'Cómo va cada cliente este mes, calculado con sus parrillas y sus tareas.' : 'Tus clientes y los de la agencia, con su espacio de trabajo y su parrilla del mes.'}>
+      <PageHeader title="Clientes" subtitle={canManage ? 'Cómo va cada cliente este mes, calculado con sus parrillas y sus tareas.' : `Tus clientes y los de ${installation.originalBrand ? 'la agencia' : installation.name}, con su espacio de trabajo y su parrilla del mes.`}>
         {canEdit && <Button onClick={onNewClient} size="lg"><Plus className="mr-2 h-4 w-4" />Nuevo cliente</Button>}
       </PageHeader>
 

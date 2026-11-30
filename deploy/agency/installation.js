@@ -16,3 +16,5 @@ export const SHARED_MAILBOXES = [];
 export const RESEARCH_WORKSPACE = 'research:agency';
 
 export const DEFAULT_TIME_ZONE = 'UTC';
+
+export const ORIGINAL_CLIENT_OPERATORS = null;

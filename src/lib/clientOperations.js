@@ -4,6 +4,7 @@
 // las piezas, sus fechas y las tareas. Lo único que se escribe es lo que nadie más sabe: el contrato.
 // Las mismas reglas las usan la pantalla y el servidor.
 
+import { ORIGINAL_CLIENT_OPERATORS } from '../../config/installation.js';
 import { unbackedWork } from './unbackedWork.js';
 import { sheetIdFromUrl } from './externalPlan.js';
 import { normalizeContractScope } from './clientContractScope.js';
@@ -35,7 +36,10 @@ export const OPERATION_STAGES = [
 ];
 
 // Columnas del Excel que pasan a la ficha operativa (hoja MIO e INDICADORES).
-export const CLIENT_AGENCIES = [{ value: 'BRAIN', label: 'Brain Studio' }, { value: 'MIO', label: 'MIO Agencia' }];
+export const CLIENT_AGENCIES = ORIGINAL_CLIENT_OPERATORS?.options || [];
+export const CLIENT_AGENCIES_FILTER_LABEL = ORIGINAL_CLIENT_OPERATORS?.allLabel;
+export const clientOperatorLabel = (agency, value) => agency.originalBrand ? labelOf(CLIENT_AGENCIES, value) : agency.name;
+export const clientSheetOwner = agency => agency.originalBrand ? ORIGINAL_CLIENT_OPERATORS?.sheetOwner : null;
 export const CLIENT_COMPLEXITY = [{ value: 'ALTA', label: 'Alta' }, { value: 'MEDIA', label: 'Media' }, { value: 'BAJA', label: 'Baja' }];
 // «Parrilla mensual» se mide contra un cupo de piezas; «Servicios» (web, mapas, Power BI, jornadas
 // sueltas) no tiene cupo y se sigue por sus tareas.
@@ -395,7 +399,7 @@ export function normalizeOperationProfile(input = {}) {
   if (value.instagramUrl && !/^https?:\/\/\S+$/i.test(value.instagramUrl)) errors.instagramUrl = 'Escribe un enlace que empiece por https://.';
   // La parrilla de MIO en una hoja de Google (29 de octubre de 2026): solo se aceptan hojas de Google.
   if (value.externalPlanUrl && !sheetIdFromUrl(value.externalPlanUrl)) errors.externalPlanUrl = 'Pega el enlace de la hoja de Google (docs.google.com/spreadsheets/…).';
-  if (value.agency && !CLIENT_AGENCIES.some((o) => o.value === value.agency)) errors.agency = 'Elige Brain Studio o MIO Agencia.';
+  if (value.agency && !CLIENT_AGENCIES.some((o) => o.value === value.agency)) errors.agency = CLIENT_AGENCIES.length ? `Elige ${CLIENT_AGENCIES.map(option => option.label).join(' o ')}.` : 'La agencia ya está asignada.';
   if (value.complexity && !CLIENT_COMPLEXITY.some((o) => o.value === value.complexity)) errors.complexity = 'Elige alta, media o baja.';
 
   const raw = input.contract;

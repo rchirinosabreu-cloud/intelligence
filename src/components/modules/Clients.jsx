@@ -219,7 +219,7 @@ const Clients = () => {
   const confirm = useConfirmDialog();
   const { currentUser } = useAuth();
   // La operación completa: dirección y project managers por su cargo, y quien tenga su casilla marcada.
-  const { partial } = useAgency();
+  const { name: agencyName, originalBrand, partial } = useAgency();
   const canManage = !partial && canSeeClientOperations(currentUser);
   // Crear, editar y desactivar un cliente sigue siendo del cargo: es lo que exige el servidor
   // (`requireManagerRole` en /api/clients). La pantalla esconde lo que esa persona no puede usar,
@@ -402,7 +402,7 @@ const Clients = () => {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm animate-in fade-in duration-200" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-[71] max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200 dark:border-white/10 dark:bg-zinc-900">
-            <Dialog.Title className="mb-4 text-xl font-semibold text-zinc-900 dark:text-white">Crear nuevo cliente</Dialog.Title>
+            <Dialog.Title className="mb-4 text-xl font-semibold text-zinc-900 dark:text-white">{originalBrand ? 'Crear nuevo cliente' : `Crear cliente en ${agencyName}`}</Dialog.Title>
             <Dialog.Description className="sr-only">Nombre, dirección del espacio y ficha del cliente.</Dialog.Description>
             <form onSubmit={handleCreateClient} className="space-y-4">
               <div className="space-y-4">
