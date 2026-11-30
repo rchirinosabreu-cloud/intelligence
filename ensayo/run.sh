@@ -56,4 +56,13 @@ pg_dump "$LOCAL" --schema-only --no-owner --no-acl > /tmp/work/esquema-despues.s
 say "== Cambios de estructura (diff del esquema, sin datos) =="
 diff <(grep -v '^\\\(un\)\?restrict' /tmp/work/esquema-antes.sql) <(grep -v '^\\\(un\)\?restrict' /tmp/work/esquema-despues.sql) | grep '^[<>]' | head -150
 say "Líneas de estructura distintas: $(diff <(grep -v '^\\\(un\)\?restrict' /tmp/work/esquema-antes.sql) <(grep -v '^\\\(un\)\?restrict' /tmp/work/esquema-despues.sql) | grep -c '^[<>]')"
+say "== Diagnóstico: parrillas activas repetidas por cliente y período =="
+psql "$LOCAL" -At -F ' | ' <<'SQL'
+SELECT c.name, p.month, p.year, count(*) AS parrillas,
+       string_agg(p.status::text || ' creada ' || p."createdAt"::date || ' piezas ' ||
+         (SELECT count(*) FROM "ContentItem" i WHERE i."planId" = p.id) ||
+         CASE WHEN p."autoCreatedForTransfer" THEN ' (automática por traslado)' ELSE '' END, ' ; ' ORDER BY p."createdAt")
+FROM "ContentPlan" p JOIN "Client" c ON c.id = p."clientId"
+WHERE p."deletedAt" IS NULL GROUP BY c.name, p.month, p.year HAVING count(*) > 1 ORDER BY p.year, p.month;
+SQL
 finish "$rc"
