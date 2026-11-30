@@ -138,7 +138,33 @@ function ProjectEditor({ project, latest, team, onClose, onSave, onReload }) {
   </Dialog>;
 }
 
-export default function ClientProjects({ projects = [], team = [], loading = false, error, onRetry, onSave }) {
+// Entregar el proyecto (Rodny, 30 de noviembre de 2026: «debía avisarle cuando fue entregado ese servicio para poder
+// cobrarlo»). Marcarlo le avisa a Administrativa; deshacerlo quita el aviso.
+function DeliveryControl({ project, onDeliver }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  if (!onDeliver) return null;
+  const toggle = async (delivered) => {
+    setBusy(true); setProblem('');
+    try { await onDeliver(project, delivered); }
+    catch (failure) {
+      console.error('[ProjectOperations] No se pudo cambiar la entrega:', failure.response?.data || failure.message);
+      setProblem(failure.message || 'No se pudo guardar la entrega.');
+    } finally { setBusy(false); }
+  };
+  return <div className="space-y-1">
+    {project.deliveredAt
+      ? <p className="flex flex-wrap items-center gap-x-2 text-sm" data-project-delivered>
+        <span className="font-medium text-status-positive-fg">Entregado el {shortDate(bogotaDate(project.deliveredAt))}{project.deliveredBy ? ` · ${project.deliveredBy}` : ''}</span>
+        <button type="button" disabled={busy} onClick={() => toggle(false)} className="min-h-9 rounded-md px-1 text-xs font-medium text-brand-cyan-deep hover:underline disabled:opacity-50 dark:text-brand-cyan">Deshacer</button>
+      </p>
+      : <button type="button" data-project-deliver disabled={busy} onClick={() => toggle(true)} className={`${ACTION} -ml-3`}>{busy ? 'Guardando…' : 'Marcar como entregado'}</button>}
+    {!project.deliveredAt && <p className="text-xs text-zinc-500 dark:text-zinc-400">Al marcarlo, Administrativa recibe el aviso para emitir la cuenta de cobro.</p>}
+    {problem && <p role="alert" className="text-sm text-destructive brain-destructive-text">{problem}</p>}
+  </div>;
+}
+
+export default function ClientProjects({ projects = [], team = [], loading = false, error, onRetry, onSave, onDeliver }) {
   const [editing, setEditing] = useState(null);
   const [readProblem, setReadProblem] = useState('');
   const latestProjects = useRef(projects); latestProjects.current = projects;
@@ -171,6 +197,8 @@ export default function ClientProjects({ projects = [], team = [], loading = fal
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{project.reviewStatus === 'REVISADO' ? `Ficha revisada${project.reviewedBy?.name ? ` por ${project.reviewedBy.name}` : ''}${project.reviewedAt ? ` el ${shortDate(bogotaDate(project.reviewedAt))}` : ''}` : 'Ficha pendiente de revisión'}</p>
             {project.missing?.length > 0 && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Por definir: {project.missing.join(', ')}.</p>}
             {project.formalizationStatus === 'HABILITADO' && <button type="button" data-project-edit className={`${ACTION} mt-2 -ml-3`} onClick={() => setEditing(project)}>Revisar ficha</button>}
+            {/* Un servicio mensual no se «entrega»: se cobra con el cierre de cada mes. */}
+            {project.formalizationStatus === 'HABILITADO' && project.modality !== 'MENSUAL' && <DeliveryControl project={project} onDeliver={onDeliver} />}
           </article>)}</div>}
     {editing && <ProjectEditor key={`${editing.id}:${editing.revision}`} project={editing} latest={projects.find((row) => row.id === editing.id)} team={team}
       onClose={() => setEditing(null)} onSave={onSave} onReload={reload} />}

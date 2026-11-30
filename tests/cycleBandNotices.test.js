@@ -120,3 +120,17 @@ test('la facturación se cae al emitir la cuenta de cobro; el resumen dice cuán
     digest.data.accountsReceivable.push({ id: 'r-4', clientId: 'c-4', kind: 'CLIENTE', period: new Date('2026-12-01'), issuedAt: new Date('2026-11-13') });
     assert.equal((await currentImportantNotice(digest.db, digest.actor.id, now)).notice, null);
 });
+
+test('el aviso de un proyecto entregado se cae al emitir una cuenta de cobro del cliente o al deshacer la entrega', async () => {
+    const f = fixture({ kind: 'CICLO_ENTREGA', subjectId: 'ENTREGA:p-1' });
+    f.data.projectOperation = [{ id: 'p-1', clientId: 'c-1', title: 'Catálogo', deliveredAt: new Date('2026-11-12T15:00:00Z') }];
+    f.db.projectOperation = { findUnique: async ({ where }) => f.data.projectOperation.find(row => row.id === where.id) || null };
+    f.data.accountsReceivable.push({ id: 'vieja', clientId: 'c-1', kind: 'CLIENTE', issuedAt: new Date('2026-11-01') });
+    assert.equal((await currentImportantNotice(f.db, f.actor.id, now)).notice?.kind, 'CICLO_ENTREGA', 'una cuenta de antes de la entrega no cuenta');
+    f.data.accountsReceivable.push({ id: 'nueva', clientId: 'c-1', kind: 'CLIENTE', issuedAt: new Date('2026-11-13T14:00:00Z') });
+    assert.equal((await currentImportantNotice(f.db, f.actor.id, now)).notice, null);
+
+    const undone = fixture({ kind: 'CICLO_ENTREGA', subjectId: 'ENTREGA:p-1' });
+    undone.db.projectOperation = { findUnique: async () => ({ id: 'p-1', clientId: 'c-1', title: 'Catálogo', deliveredAt: null }) };
+    assert.equal((await currentImportantNotice(undone.db, undone.actor.id, now)).notice, null);
+});

@@ -203,6 +203,17 @@ const billingStillPending = async (db, notice) => {
     return next.label === notice.label && next.message === notice.message ? null : { refresh: next };
 };
 
+// Un proyecto entregado (30 de noviembre de 2026): se cae al deshacer la entrega o al emitir después una cuenta de
+// cobro de ese cliente.
+const deliveryStillPending = async (db, notice) => {
+    const projectId = /^ENTREGA:(.+)$/.exec(String(notice.subjectId || ''))?.[1];
+    if (!projectId || typeof db.projectOperation?.findUnique !== 'function') return null;
+    const project = await db.projectOperation.findUnique({ where: { id: projectId }, select: { id: true, clientId: true, title: true, deliveredAt: true } });
+    if (!project?.deliveredAt) return { reason: 'ENTREGA_DESHECHA', subject: project?.title || null };
+    const issued = await db.accountsReceivable.findFirst({ where: { clientId: project.clientId, kind: 'CLIENTE', issuedAt: { gte: new Date(project.deliveredAt) } }, select: { id: true } });
+    return issued ? { reason: 'FACTURADO', subject: project.title } : null;
+};
+
 const cycleStillNeeded = async (db, notice) => {
     if (db.user?.findUnique) {
         const user = await db.user.findUnique({ where: { id: notice.userId }, select: { isActive: true, role: true, modulePermissions: true, teamMember: { select: { isActive: true } } } });
@@ -212,6 +223,7 @@ const cycleStillNeeded = async (db, notice) => {
         const billing = await billingStillPending(db, notice);
         if (billing) return billing;
     }
+    if (notice.kind === 'CICLO_ENTREGA') return deliveryStillPending(db, notice);
     const subject = parseCycleSubject(notice.subjectId);
     if (!subject || typeof db.clientContract?.findUnique !== 'function') return null;
     const contract = await db.clientContract.findUnique({
