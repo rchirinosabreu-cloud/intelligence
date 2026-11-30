@@ -145,15 +145,16 @@ section{position:relative}
 .tour{height:calc(var(--steps,9) * 100vh + 100vh)}
 .tour .pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:center}
 .tour .viewport{position:absolute;inset:0;overflow:hidden}
-.tour .map{position:absolute;left:50%;top:50%;width:1500px;height:1000px;margin:-500px 0 0 -750px;transform-origin:0 0;will-change:transform;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:28px;padding:28px}
-.tile{position:relative;border-radius:26px;background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden;padding:26px;display:flex;flex-direction:column;transition:border-color .5s,box-shadow .5s,opacity .5s}
+.tour .map{position:absolute;left:50%;top:50%;width:1500px;height:1140px;margin:-570px 0 0 -750px;transform-origin:0 0;will-change:transform;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:28px;padding:28px}
+.tile{position:relative;border-radius:26px;background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden;padding:22px 24px;display:flex;flex-direction:column;transition:border-color .5s,box-shadow .5s,opacity .5s}
 .tile.act{border-color:rgb(var(--mintc) / .45);box-shadow:0 0 0 1px rgb(var(--mintc) / .18),0 30px 80px -30px rgba(0,172,138,.35)}
 .map.zoomed .tile:not(.act){opacity:.35}
-.tile .th{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.tile .th{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .tile .th b{font:700 20px/1 Montserrat,sans-serif}
 .tile .th em{font-style:normal;font-size:12px;color:var(--muted);padding:6px 10px;border-radius:999px;border:1px solid var(--line)}
 .tile.hub{background:radial-gradient(80% 80% at 50% 45%,rgba(0,172,138,.18),rgb(var(--ink) / .02) 70%);align-items:center;justify-content:center;text-align:center}
-.tile.hub .hubb{width:52%;max-width:240px}
+.tile.hub .hubb{width:auto;height:62%;aspect-ratio:4/5;flex:none}
+.tile.hub .hubb video,.tile.hub .hubb img{width:100%;height:100%;object-fit:contain}
 .tile.hub b{font:700 26px/1.1 Montserrat,sans-serif;margin-top:8px}
 .tile.hub span{color:var(--muted);font-size:14px}
 /* mock ui atoms */
@@ -304,6 +305,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .res .bria .pr{font:800 30px/1 Montserrat,sans-serif}
 .res .bria .tag{display:inline-block;font:700 11px/1 Montserrat;letter-spacing:.1em;text-transform:uppercase;color:var(--ontag);background:var(--mint);padding:6px 9px;border-radius:999px;margin-bottom:10px}
 .res .bria p{font-size:14px;color:var(--mtext);margin-top:8px}
+.res .bria .sub{margin-top:14px;padding-top:14px;border-top:1px solid rgb(var(--mintc) / .22);display:flex;flex-direction:column;gap:8px}
+.res .bria .sub .row{font-size:14px;color:var(--text2)}
+.res .bria .sub p{margin-top:0;font-size:13px}
 .res .save{margin-top:14px;font:700 17px/1.3 Montserrat,sans-serif;color:var(--mint)}
 .res .btn{width:100%;margin-top:18px}
 .fine{font-size:12px;color:var(--dim);margin-top:14px;line-height:1.5}
@@ -317,9 +321,21 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .cmp thead th{font:700 15px/1.2 Montserrat,sans-serif;color:var(--muted);background:rgb(var(--ink) / .02)}
 .cmp thead th.us{color:var(--text)}
 .cmp td.us,.cmp th.us{background:rgba(0,172,138,.08)}
-.cmp td:not(:first-child),.cmp th:not(:first-child){text-align:center;width:19%}
+.cmp td:not(:first-child),.cmp th:not(:first-child){text-align:center;width:16%}
+.cmp tr.grp td{font:700 11px/1 Montserrat,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);background:rgb(var(--ink) / .025);padding:12px 18px;text-align:left}
 .y{color:var(--mint);font-weight:700}.n{color:var(--dim)}.s{color:var(--muted);font-size:13px}
-@media (max-width:700px){.cmp{overflow-x:auto}.cmp table{min-width:620px;font-size:14px}.cmp th,.cmp td{padding:13px 12px}}
+@media (max-width:900px) and (min-width:701px){.cmp table{font-size:13.5px}.cmp th,.cmp td{padding:13px 10px}}
+@media (max-width:700px){
+  .cmp{border-radius:20px}.cmp table,.cmp tbody{display:block}.cmp thead{display:none}
+  .cmp tbody tr{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+  .cmp tbody tr:last-child{border-bottom:0}
+  .cmp tbody td{display:block;border:0;padding:4px 4px 12px;font-size:12px;line-height:1.3;width:auto!important}
+  .cmp tbody td:first-child{grid-column:1/-1;text-align:left;font-size:14.5px;font-weight:600;padding:14px 16px 8px}
+  .cmp tbody td[data-l]::before{content:attr(data-l);display:block;font:700 9.5px/1.2 Montserrat,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
+  .cmp tbody td.us{border-radius:10px;margin:0 0 10px 8px;padding-top:6px}
+  .cmp tbody td:last-child{padding-right:8px}
+  .cmp tr.grp{display:block}.cmp tr.grp td{padding:12px 16px}
+}
 
 /* PHASES */
 .phases{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:f}
@@ -513,7 +529,6 @@ footer img{height:24px;opacity:.8}
             <div class="row"><span>Nova Spa · cuenta 118</span><span class="pill ok">Pagada</span></div>
             <div class="row"><span>Grupo Vértice · cuenta 121</span><span class="pill warn">Vence hoy</span></div>
             <div class="row"><span>Café Andino · cuenta 109</span><span class="pill bad">15 días</span></div>
-            <div class="row"><span>Hotel Mar Azul · cuenta 124</span><span class="pill">Enviada</span></div>
           </div>
           <div class="bria-note"><img src="assets/isotipo.png" alt="">Café Andino tiene una cuenta vencida hace 15 días. ¿Le envío el recordatorio amable?</div>
         </div>
@@ -646,7 +661,7 @@ footer img{height:24px;opacity:.8}
         </div>
         <div class="bria" id="rBria"></div>
         <a class="btn btn-main js-wa" href="#contacto" id="rCta">Escríbeme y te muestro</a>
-        <p class="fine">Precios de referencia en USD, editables. Henry CM según su página pública a noviembre de 2026 (Solo USD 24 hasta 2 marcas y 3 personas; Estudio USD 120 hasta 10 y 10; USD 12 por marca y USD 6 por persona extra). El tiempo recuperado es una estimación: lo medimos contigo al empezar y a los 60 días.</p>
+        <p class="fine">Precios en USD según las páginas públicas de cada herramienta en noviembre de 2026. Henry CM: Solo USD 24 (2 marcas, 3 personas) o Estudio USD 120 (10 y 10), más USD 12 por marca y USD 6 por persona extra; usamos el más barato para tu agencia. Monday: Standard con pago anual, cobra por grupos de 5 personas desde 3. Basecamp: USD 29, 79, 99 o 199 según el tamaño del equipo. Trello: Standard con pago mensual. El tiempo recuperado es una estimación: lo medimos contigo al empezar y a los 60 días.</p>
       </div>
     </div>
   </div>
@@ -658,25 +673,32 @@ footer img{height:24px;opacity:.8}
     <div class="head reveal">
       <span class="eyebrow">Comparación honesta</span>
       <h2 id="t-cmp">Otras herramientas organizan. Yo, además, gerencio.</h2>
-      <p>Henry CM es una buena herramienta para redes. La diferencia es que yo cubro también el dinero, las ventas y el equipo, y trabajo sola todos los días.</p>
+      <p>Henry CM es buena para redes, y Basecamp y Monday para tareas. La diferencia es que yo cubro también el dinero, las ventas y el equipo, trabajo sola todos los días y cuesto lo mismo tengas 3 o 40 personas.</p>
     </div>
     <div class="cmp reveal">
       <table>
-        <thead><tr><th scope="col">Lo que necesita tu agencia</th><th scope="col" class="us">Bria</th><th scope="col">Henry CM</th><th scope="col">Apps sueltas</th></tr></thead>
+        <thead><tr><th scope="col">Lo que necesita tu agencia</th><th scope="col" class="us">Bria</th><th scope="col">Henry CM</th><th scope="col">Basecamp</th><th scope="col">Monday</th></tr></thead>
         <tbody>
-          <tr><td>Parrillas y aprobación del cliente por enlace</td><td class="us y">Sí</td><td class="y">Sí</td><td class="s">Varias apps</td></tr>
-          <tr><td>Programar y publicar en redes</td><td class="us s">Instagram y Facebook</td><td class="y">9 redes</td><td class="s">Otra app</td></tr>
-          <tr><td>Tareas del equipo</td><td class="us y">Con tiempo medido</td><td class="y">Sí</td><td class="s">Otra app</td></tr>
-          <tr><td>CRM y cotizaciones</td><td class="us y">Sí</td><td class="n">No</td><td class="s">Otra app</td></tr>
-          <tr><td>Cuentas de cobro, cartera y finanzas</td><td class="us y">Sí</td><td class="n">No</td><td class="s">Excel</td></tr>
-          <tr><td>Pauta y reportes con cifras de Meta</td><td class="us y">Sí</td><td class="y">Sí</td><td class="s">Otra app</td></tr>
-          <tr><td>Carga y ritmo de cada persona</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td></tr>
-          <tr><td>Una gerente que lee todo y se adelanta</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td></tr>
-          <tr><td>Te escribe cada mañana por WhatsApp</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td></tr>
+          <tr class="grp"><td colspan="5">Lo que pagas</td></tr>
+          <tr><td>Precio al mes</td><td class="us y">USD 120 fijo</td><td class="s">USD 24 o 120 más extras</td><td class="s">USD 29 a 199 según usuarios</td><td class="s">USD 9 a 19 por persona</td></tr>
+          <tr><td>Marca o cliente adicional</td><td class="us y">Sin costo</td><td class="s">USD 12 al mes c/u</td><td class="s">Límite de proyectos por plan</td><td class="s">Sin costo</td></tr>
+          <tr><td>Persona adicional</td><td class="us y">Sin costo</td><td class="s">USD 6 al mes c/u</td><td class="s">Hay que subir de plan</td><td class="s">Se paga por persona</td></tr>
+          <tr><td>Almacenamiento</td><td class="us y">2 TB</td><td class="s">No lo publica</td><td class="s">10 GB a 1 TB</td><td class="s">Según plan</td></tr>
+          <tr><td>Implementación y acompañamiento</td><td class="us y">3 meses incluidos</td><td class="s">Demo de 30 min</td><td class="s">Por tu cuenta</td><td class="s">Por tu cuenta</td></tr>
+          <tr class="grp"><td colspan="5">Lo que hace</td></tr>
+          <tr><td>Parrillas y aprobación del cliente por enlace</td><td class="us y">Sí</td><td class="y">Sí</td><td class="n">No</td><td class="n">No</td></tr>
+          <tr><td>Programar y publicar en redes</td><td class="us y">Las que tú quieras</td><td class="y">9 redes</td><td class="n">No</td><td class="n">No</td></tr>
+          <tr><td>Tareas del equipo</td><td class="us y">Con tiempo medido</td><td class="y">Sí</td><td class="y">Sí</td><td class="y">Sí</td></tr>
+          <tr><td>CRM y cotizaciones</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td><td class="s">Producto aparte</td></tr>
+          <tr><td>Cuentas de cobro, cartera y finanzas</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+          <tr><td>Pauta y reportes con cifras de Meta</td><td class="us y">Sí</td><td class="y">Sí</td><td class="n">No</td><td class="n">No</td></tr>
+          <tr><td>Carga y ritmo de cada persona</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td><td class="s">En el plan Pro</td></tr>
+          <tr><td>Una gerente que lee todo y se adelanta</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
+          <tr><td>Te escribe cada mañana por WhatsApp</td><td class="us y">Sí</td><td class="n">No</td><td class="n">No</td><td class="n">No</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="fine" style="margin-top:14px">Información de Henry CM tomada de su sitio público a noviembre de 2026.</p>
+    <p class="fine" style="margin-top:14px">Datos tomados de las páginas públicas de precios de cada herramienta en noviembre de 2026. Monday con pago anual y mínimo 3 personas; Basecamp con usuarios ilimitados y 1 TB en su plan de USD 199.</p>
   </div>
 </section>
 
@@ -689,7 +711,7 @@ footer img{height:24px;opacity:.8}
       <p>No prometemos todo de un golpe. Tu equipo empieza, y afinamos con lo que el trabajo real va mostrando.</p>
     </div>
     <div class="phases">
-      <div class="ph reveal"><span class="n">FASE 1</span><h3>La operación</h3><ul><li>Tareas con tiempo medido</li><li>Parrillas y aprobación del cliente</li><li>Publicación en Instagram y Facebook</li><li>Estado de cada cliente</li></ul></div>
+      <div class="ph reveal"><span class="n">FASE 1</span><h3>La operación</h3><ul><li>Tareas con tiempo medido</li><li>Parrillas y aprobación del cliente</li><li>Publicación en tus redes</li><li>Estado de cada cliente</li></ul></div>
       <div class="ph reveal"><span class="n">FASE 2</span><h3>Ventas y dinero</h3><ul><li>CRM y cotizaciones</li><li>Cuentas de cobro y cartera</li><li>Cuentas por pagar</li><li>Avisos de cobro</li></ul></div>
       <div class="ph reveal"><span class="n">FASE 3</span><h3>La inteligencia</h3><ul><li>Pauta conectada a Meta</li><li>Rentabilidad por cliente</li><li>Bria leyendo y avisando cada día</li><li>Reportes con cifras de Meta</li></ul></div>
     </div>
@@ -709,6 +731,7 @@ footer img{height:24px;opacity:.8}
       <details><summary>¿Mis datos se usan para entrenar la IA?</summary><p>No. Los modelos que uso no entrenan con la información de tu agencia, y cada uso de IA queda registrado.</p></details>
       <details><summary>¿Sirve para una agencia pequeña?</summary><p>Sí. Nací en una agencia de un equipo mediano y funciono igual con pocas personas. Lo que cambia es cuánto tiempo te devuelvo.</p></details>
       <details><summary>¿Quién está detrás de Bria?</summary><p>Brain Studio, una agencia real que opera conmigo todos los días. No soy un software genérico adaptado a la fuerza: me construyeron resolviendo lo que el trabajo diario pedía.</p></details>
+      <details><summary>¿Cuánto cuesta?</summary><p>USD 120 al mes, fijo, sin importar cuántas personas, marcas o redes manejes, con 2 TB de almacenamiento. La implementación cuesta USD 1.500 una sola vez e incluye los primeros 3 meses sin mensualidad, con acompañamiento, reuniones semanales, verificación de cada función, la documentación de tu negocio y recomendaciones.</p></details>
       <details><summary>¿Cómo empiezo?</summary><p>Escríbeme por WhatsApp. Te hago unas preguntas sobre tu agencia, te muestro la plataforma con una agencia de ejemplo y te digo cómo arrancaríamos.</p></details>
     </div>
   </div>
@@ -739,7 +762,7 @@ footer img{height:24px;opacity:.8}
 const CONFIG = {
   whatsapp: '573043786298',          // número con indicativo, solo dígitos. Ej: 573001234567
   waText: 'Hola Bria, quiero saber cómo puedes ayudar a mi agencia.',
-  price: null              // { list: 199, launch: 139 } en USD al mes; null = sin precio
+  price: { monthly: 120, setup: 1500, freeMonths: 3, storage: '2 TB' } // USD; mensualidad fija sin importar personas, marcas ni redes
 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isMobile = () => innerWidth < 720;
@@ -857,7 +880,12 @@ let lastStep = -2;
 function tileRect(i){ const el = tiles.find(t => +t.dataset.i === i); return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }; }
 function viewFor(i){
   const vw = innerWidth, vh = innerHeight, mob = isMobile();
-  if (i === null) { const s = Math.min(vw / 1500, vh / 1000) * (mob ? .98 : .82); return { s, x: 750, y: 500, dy: mob ? -vh*.06 : vh*.06 }; }
+  if (i === null) {
+    const top = intro.offsetTop + intro.offsetHeight + (mob ? 18 : 28), bottom = mob ? 96 : 28;
+    const availH = Math.max(160, vh - top - bottom), availW = vw * (mob ? .96 : .9);
+    const s = Math.min(availW / 1500, availH / 1140);
+    return { s, x: 750, y: 570, dy: top + availH / 2 - vh / 2 };
+  }
   const r = tileRect(i), availH = mob ? vh * .58 : vh * .78, availW = mob ? vw * .94 : vw * .52;
   const s = Math.min(availW / r.w, availH / r.h);
   return { s, x: r.x + r.w/2, y: r.y + r.h/2, dx: mob ? 0 : vw * .17, dy: mob ? -vh * .16 : 0 };
@@ -878,7 +906,7 @@ function tourFrame(){
   }
   const vw = innerWidth, vh = innerHeight;
   const tx = vw/2 + (v.dx||0) - v.x * v.s, ty = vh/2 + (v.dy||0) - v.y * v.s;
-  map.style.transform = `translate(${tx + 750 - vw/2}px, ${ty + 500 - vh/2}px) scale(${v.s})`;
+  map.style.transform = `translate(${tx + 750 - vw/2}px, ${ty + 570 - vh/2}px) scale(${v.s})`;
   intro.style.opacity = pos < .5 ? 1 : 0;
   if (step !== lastStep) {
     lastStep = step; map.classList.toggle('zoomed', step >= 0);
@@ -907,10 +935,16 @@ function confirmA(){ bub('Confirmar', true); acts.innerHTML = ''; setTimeout(() 
 function adjust(){ bub('Pásale el carrusel a Andrés, Laura está llena', true); acts.innerHTML = ''; setTimeout(() => { bub('Entendido. Laura se queda con el reel y Andrés con el carrusel; él tiene espacio el jueves. ¿Lo creo así?'); buttons([['Sí, créalo', () => { bub('Sí, créalo', true); acts.innerHTML=''; setTimeout(() => { bub('Hecho. Y anoté tu criterio: cuando Laura pase del 90 % de carga, te propondré repartir.'); buttons([['Volver a empezar', startChat]]); }, 600); }, true]]); }, 600); }
 startChat();
 
+/* ===== Tabla: etiquetas para el celular ===== */
+(() => { const hs = [...document.querySelectorAll('.cmp thead th')].map(h => h.textContent.trim());
+  document.querySelectorAll('.cmp tbody tr:not(.grp)').forEach(tr => [...tr.children].forEach((td, i) => { if (i) td.dataset.l = hs[i]; })); })();
+
 /* ===== Calculadora ===== */
 const TOOLS = [
-  { id:'henry', nm:'Henry CM', sub:'Redes, parrillas y reportes', on:true, auto:true },
-  { id:'tasks', nm:'App de tareas', sub:'USD por persona', on:true, per:'p', v:11 },
+  { id:'henry', nm:'Henry CM', sub:'Redes, parrillas y reportes', on:true, auto:'henry' },
+  { id:'monday', nm:'Monday', sub:'Tareas · plan Standard, USD 12 por persona', on:true, auto:'monday' },
+  { id:'basecamp', nm:'Basecamp', sub:'Tareas · plan según tu equipo', on:false, auto:'basecamp' },
+  { id:'trello', nm:'Trello', sub:'Tareas · Standard, USD 6 por persona', on:false, auto:'trello' },
   { id:'crm', nm:'CRM', sub:'Al mes', on:true, v:50 },
   { id:'ai', nm:'Asistente de IA', sub:'USD por persona', on:true, per:'p', v:25, share:.5 },
   { id:'notes', nm:'Notas de reuniones con IA', sub:'USD por persona', on:false, per:'p', v:10, share:.5 },
@@ -919,32 +953,48 @@ const TOOLS = [
 const toolsEl = document.getElementById('tools');
 TOOLS.forEach(t => {
   const row = document.createElement('div'); row.className = 'tool' + (t.on ? '' : ' off');
-  row.innerHTML = `<input type="checkbox" ${t.on?'checked':''} aria-label="Incluir ${t.nm}"><div class="nm">${t.nm}<small>${t.auto ? 'Plan según tus marcas y personas' : t.sub}</small></div>` +
-    (t.auto ? `<div class="amt"><b id="henryV">USD 0</b></div>` : `<div class="amt">USD <input type="number" min="0" step="1" value="${t.v}" aria-label="Precio de ${t.nm}">${t.per ? '<em>c/u</em>' : ''}</div>`);
+  row.innerHTML = `<input type="checkbox" ${t.on?'checked':''} aria-label="Incluir ${t.nm}"><div class="nm">${t.nm}<small>${t.auto === 'henry' ? 'Plan según tus marcas y personas' : t.sub}</small></div>` +
+    (t.auto ? `<div class="amt"><b id="v-${t.id}">USD 0</b></div>` : `<div class="amt">USD <input type="number" min="0" step="1" value="${t.v}" aria-label="Precio de ${t.nm}">${t.per ? '<em>c/u</em>' : ''}</div>`);
   const cb = row.querySelector('input[type=checkbox]'); cb.onchange = () => { t.on = cb.checked; row.classList.toggle('off', !t.on); calc(); };
   const num = row.querySelector('input[type=number]'); if (num) num.oninput = () => { t.v = Math.max(0, +num.value || 0); calc(); };
   toolsEl.appendChild(row);
 });
 const $ = id => document.getElementById(id);
 function henryPrice(people, brands){
-  const solo = (brands <= 2 && people <= 3) ? 24 : Infinity;
+  const solo = 24 + Math.max(0, brands - 2) * 12 + Math.max(0, people - 3) * 6;
   const estudio = 120 + Math.max(0, brands - 10) * 12 + Math.max(0, people - 10) * 6;
   return Math.min(solo, estudio);
+}
+function autoPrice(kind, P, B){
+  if (kind === 'henry') return henryPrice(P, B);
+  if (kind === 'monday') { const seats = P <= 3 ? 3 : Math.ceil(P / 5) * 5; return seats * 12; }
+  if (kind === 'basecamp') return P <= 5 ? 29 : P <= 10 ? 79 : P <= 15 ? 99 : 199;
+  if (kind === 'trello') return P * 6;
+  return 0;
 }
 function paintRange(el){ const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', p + '%'); }
 function calc(){
   const P = +$('cPeople').value, B = +$('cBrands').value, H = +$('cHours').value, R = +$('cRate').value;
   $('oPeople').textContent = P; $('oBrands').textContent = B; $('oHours').textContent = String(H).replace('.', ',') + ' h'; $('oRate').textContent = 'USD ' + R;
   ['cPeople','cBrands','cHours','cRate'].forEach(id => paintRange($(id)));
-  let tools = 0; const hp = henryPrice(P, B); $('henryV').textContent = fmt(hp);
-  TOOLS.forEach(t => { if (!t.on) return; if (t.auto) tools += hp; else if (t.per) tools += t.v * Math.max(1, Math.round(P * (t.share || 1))); else tools += t.v; });
+  let tools = 0;
+  TOOLS.forEach(t => { if (t.auto) { t.cur = autoPrice(t.auto, P, B); $('v-' + t.id).textContent = fmt(t.cur); } });
+  TOOLS.forEach(t => { if (!t.on) return; if (t.auto) tools += t.cur; else if (t.per) tools += t.v * Math.max(1, Math.round(P * (t.share || 1))); else tools += t.v; });
   const hrs = H * P * 4.33, time = hrs * R, total = tools + time;
   $('rTools').textContent = fmt(tools); $('rTime').textContent = fmt(time); $('rHrs').textContent = Math.round(hrs).toLocaleString('es-CO');
   $('rTotal').textContent = fmt(total); $('rYear').textContent = fmt(total * 12);
   const recovered = time * .6;
   if (CONFIG.price) {
-    const save = total - CONFIG.price.launch - (time - recovered);
-    $('rBria').innerHTML = `<span class="tag">Precio de lanzamiento</span><div class="row"><span>Bria, todo incluido</span><span><s>${fmt(CONFIG.price.list)}</s><span class="pr">${fmt(CONFIG.price.launch)}</span></span></div><p>Reemplaza las herramientas que marcaste y te devuelve cerca de ${Math.round(hrs*.6).toLocaleString('es-CO')} horas al mes.</p>` + (save > 0 ? `<div class="save">Ahorras ${fmt(save)} al mes</div>` : '');
+    const c = CONFIG.price, year1 = c.setup + (12 - c.freeMonths) * c.monthly;
+    const save = tools - c.monthly + recovered;
+    $('rBria').innerHTML = `<span class="tag">Con Bria</span>
+      <div class="row"><span>Mensualidad fija</span><span class="pr">${fmt(c.monthly)}</span></div>
+      <p>Sin importar cuántas personas, marcas o redes tengas. Incluye ${c.storage} de almacenamiento.</p>
+      <div class="sub"><div class="row"><span>Implementación (una vez)</span><b>${fmt(c.setup)}</b></div>
+      <p>Incluye los primeros ${c.freeMonths} meses sin mensualidad, acompañamiento, reuniones semanales, verificación de cada función, la documentación de tu negocio y recomendaciones.</p>
+      <div class="row"><span>Primer año con Bria</span><b>${fmt(year1)}</b></div>
+      <div class="row"><span>Desde el segundo año</span><b>${fmt(c.monthly * 12)} al año</b></div></div>` +
+      (save > 0 ? `<div class="save">Desde el mes ${c.freeMonths + 1} ahorras cerca de ${fmt(save)} al mes</div><p>Las herramientas que marcaste menos mi mensualidad, más unas ${Math.round(hrs*.6).toLocaleString('es-CO')} horas de tu equipo que te devuelvo.</p>` : '');
   } else {
     $('rBria').innerHTML = `<span class="tag">Con Bria</span><p style="margin-top:0;font-size:15px">Todo esto vive en un solo lugar y yo te devuelvo cerca de <b>${Math.round(hrs*.6).toLocaleString('es-CO')} horas al mes</b> de tu equipo, unos <b>${fmt(recovered)}</b>.</p><p>Escríbeme y te digo el precio para una agencia como la tuya.</p>`;
   }
