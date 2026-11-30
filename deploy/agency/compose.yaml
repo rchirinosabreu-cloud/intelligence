@@ -1,0 +1,43 @@
+services:
+  db:
+    image: pgvector/pgvector@sha256:e0b617fffc06dd37323ee99873c7a8683f19f1dce34633670262b0113ce32638
+    restart: unless-stopped
+    env_file:
+      - path: db.env
+        format: raw
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "agency", "-d", "agency"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  release:
+    image: ${AGENCY_IMAGE:?Indica la imagen de la agencia}
+    env_file:
+      - path: release.env
+        format: raw
+    command: ["node", "scripts/deploy-agency.mjs"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: ${AGENCY_IMAGE:?Indica la imagen de la agencia}
+    restart: unless-stopped
+    env_file:
+      - path: agency.env
+        format: raw
+    ports:
+      - "127.0.0.1:${AGENCY_PORT:?Indica el puerto local}:3000"
+    depends_on:
+      release:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(async r => { if (!r.ok || (await r.json()).status !== 'ok') process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+volumes:
+  postgres:

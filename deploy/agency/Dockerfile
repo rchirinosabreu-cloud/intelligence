@@ -1,0 +1,27 @@
+FROM scratch AS inputs
+COPY . /
+
+FROM node:22-bookworm-slim AS base
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl chromium fonts-liberation && rm -rf /var/lib/apt/lists/*
+ENV CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
+
+FROM base AS build
+COPY --from=inputs /package*.json ./
+COPY --from=inputs /prisma/schema.prisma prisma/schema.prisma
+RUN npm ci --no-audit
+COPY --from=inputs / ./
+COPY --from=inputs /deploy/agency/installation.js ./config/installation.js
+RUN node deploy/agency/prepare-assets.mjs && npm run build && npm prune --omit=dev --ignore-scripts --no-audit
+# The HTTP process serves the compiled frontend. Its backend imports the shared legal entity.
+RUN mkdir -p /runtime/src/components/public && cp src/components/public/legalEntity.js /runtime/src/components/public/ && \
+    cp -r src/config src/constants src/content src/controllers src/lib src/middlewares src/routes src/services src/utils /runtime/src/ && \
+    mkdir -p /runtime/src/assets && cp -r src/assets/fonts /runtime/src/assets/ && \
+    cp -r config dist node_modules prisma public scripts package.json server.js /runtime/
+
+FROM base AS app
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /runtime/ ./
+USER node
+EXPOSE 3000
+CMD ["npm", "start"]

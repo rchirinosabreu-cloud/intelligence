@@ -1,3 +1,4 @@
+import { COORDINATOR_EMAIL, SHARED_MAILBOXES } from '../../../../config/installation.js';
 import Select from '@/components/ui/Select';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -881,21 +882,21 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
                       {googleCalendarStatus.reconciliation.pendingCount} pendientes de reconciliar
                     </button>
                   )}
-                  {!isGoogleAccountConnected('coordinadorbrainstudio@gmail.com') && (
-                    <button type="button" onClick={() => connectGoogleCalendar('coordinadorbrainstudio@gmail.com')} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar coordinador</button>
+                  {COORDINATOR_EMAIL && !isGoogleAccountConnected(COORDINATOR_EMAIL) && (
+                    <button type="button" onClick={() => connectGoogleCalendar(COORDINATOR_EMAIL)} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar coordinador</button>
                   )}
-                  {!isGoogleAccountConnected('social.brainstudio@gmail.com') && (
-                    <button type="button" onClick={() => connectGoogleCalendar('social.brainstudio@gmail.com')} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar social</button>
+                  {SHARED_MAILBOXES[0] && !isGoogleAccountConnected(SHARED_MAILBOXES[0]) && (
+                    <button type="button" onClick={() => connectGoogleCalendar(SHARED_MAILBOXES[0])} className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:text-violet-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">Conectar social</button>
                   )}
               </div>
             ) : (
               <button
                 type="button"
-                onClick={() => connectGoogleCalendar('coordinadorbrainstudio@gmail.com')}
+                onClick={() => connectGoogleCalendar(COORDINATOR_EMAIL)}
                 className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300"
               >
                 <CalendarIcon className="h-4 w-4" />
-                Conectar coordinador
+                {COORDINATOR_EMAIL ? 'Conectar coordinador' : 'Conectar Google Calendar'}
               </button>
             )
           )}
