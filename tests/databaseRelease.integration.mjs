@@ -113,11 +113,20 @@ const receipts = async db => (await db.query(
   'SELECT id, checksum, applied_at::text AS applied FROM public."_IntelligenceRelease" ORDER BY id'
 )).rows;
 
-async function populatePreviousSchema(db) {
+async function populatePreviousSchema(db, url) {
   // Estado previo al registro de versiones: esquema público de esta versión, datos y tablas laterales.
   await db.query(await readFile(new URL('../prisma/releases/0001-public-baseline.sql', import.meta.url), 'utf8'));
   await db.query(await readFile(new URL('../scripts/sql/vault.sql', import.meta.url), 'utf8'));
+  // main ya podía registrar entregas con el script independiente antes de adoptar el ledger.
+  await run(process.execPath, ['scripts/ensure-project-operations-schema.js'], {
+    cwd: root, env: { ...process.env, DATABASE_URL: url.href }
+  });
   await db.query(`
+    INSERT INTO "Client"(id, name, slug) VALUES ('agency-client', 'Cliente piloto', 'cliente-piloto');
+    INSERT INTO "ProjectFormalization"(id, "quotationId", "clientId")
+      VALUES ('form', 'quote-pilot', 'agency-client');
+    INSERT INTO "ProjectOperation"(id, "formalizationId", "clientId", title, "sourceSnapshot", "deliveredAt", "deliveredById", "deliveredByName")
+      VALUES ('operation', 'form', 'agency-client', 'Proyecto piloto', '{}', '2026-11-30T10:00:00Z', 'pilot', 'Persona piloto');
     DROP INDEX content_plan_active_unique_period;
     ALTER TABLE "User" DROP COLUMN "mfaLockedUntil";
     INSERT INTO vault.credentials (id,platform,secret_enc,created_by_ref,created_by_name,updated_by_ref,updated_by_name)
@@ -150,7 +159,7 @@ test('instala, adopta una agencia con datos y reanuda una entrega interrumpida',
       return installed;
     });
     await withDatabase(admin, control, async (db, url) => {
-      await populatePreviousSchema(db);
+      await populatePreviousSchema(db, url);
       // Fallo controlado en la corrección de datos, después de los pasos de esquema ya aplicados.
       await db.query(`
         CREATE FUNCTION release_test_stop() RETURNS trigger LANGUAGE plpgsql AS
@@ -175,6 +184,10 @@ test('instala, adopta una agencia con datos y reanuda una entrega interrumpida',
       assert.equal((await db.query('SELECT name FROM "ServiceCatalog" WHERE id=$1', ['service'])).rows[0].name, 'Auditoría de marca');
       assert.equal((await db.query('SELECT secret_enc FROM vault.credentials WHERE platform=$1', ['Prueba'])).rows[0].secret_enc, 'fixture-ciphertext');
       assert.equal((await db.query('SELECT email FROM "User" WHERE id=$1', ['pilot'])).rows[0].email, 'pilot@example.test');
+      const delivered = (await db.query('SELECT "deliveredAt","deliveredById","deliveredByName" FROM "ProjectOperation" WHERE id=$1', ['operation'])).rows[0];
+      assert.equal(delivered.deliveredAt.toISOString(), '2026-11-30T10:00:00.000Z');
+      assert.equal(delivered.deliveredById, 'pilot');
+      assert.equal(delivered.deliveredByName, 'Persona piloto');
       assert.equal((await db.query('SELECT reason FROM "AiGovernanceEvent" WHERE id=$1', ['history'])).rows[0].reason, 'historial ficticio');
       await assert.rejects(db.query('UPDATE "AiGovernanceEvent" SET reason=$1 WHERE id=$2', ['edición','history']), /no se puede modificar/);
     });

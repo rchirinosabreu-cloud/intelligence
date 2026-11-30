@@ -8,6 +8,8 @@ Intelligence tiene una base para un piloto asistido. Ya cuenta con catálogo de 
 
 **Después de implementar las migraciones y los controles de CI**, la copia de trabajo alcanza **8,3/10 en Organización y 5,9/10 en total** (28 de 47). El arranque comprueba el historial y aplica cero ajustes de esquema. En PostgreSQL 15 se verificaron instalación desde cero, adopción de una copia poblada, reintentos y ejecución concurrente. El ensayo independiente restauró un respaldo sintético del esquema anterior de `06db3f7a`, conservó usuario e historial y verificó la protección de auditoría. Siguen pendientes la activación en Railway y la confirmación de protección de `main` en GitHub. [Procedimiento](MIGRACIONES_DE_DESPLIEGUE.md)
 
+**Preparación de la fusión.** El candidato incorpora los avisos de cierre y facturación de `main` en `71951008`. La migración `0004-project-delivery.sql` añade los datos de entrega de un proyecto y conserva los primeros 75 recibos del historial. La publicación en producción depende de configurar el comando previo de Railway y verificar los controles de la solicitud de fusión.
+
 ## Qué mide el 5,2
 
 Ejecuté el medidor completo sobre 1.013 archivos de código de `src/` y `server.js`. Consultó además el lockfile, los scripts, CI y las confirmaciones registradas. Cada área pesa lo mismo en la nota general. El resultado coincide con las capturas del 28 de noviembre. Un criterio puede sumar por la presencia de un archivo de implementación o prueba. Una comprobación que no se puede ejecutar queda pendiente. [Medidor](../scripts/health-score.mjs) · [Metodología](HEALTH_SCORE.md) · [Confirmaciones](../scripts/health-score-manual.json)

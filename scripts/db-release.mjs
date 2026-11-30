@@ -7,7 +7,12 @@ import { restoreCatalogSpelling } from './db-releases/catalog-spelling-v1.mjs';
 
 const root = new URL('../', import.meta.url);
 const ledger = 'public."_IntelligenceRelease"';
-const asset = (relative) => new URL(relative, root);
+// The original receipt hashes the logical path as well as its bytes. Keep its archived
+// implementation for replay; direct callers of the standalone script use today's version.
+const historicalAssets = new Map([
+  ['scripts/ensure-project-operations-schema.js', 'scripts/db-releases/0001-project-operations.js']
+]);
+const asset = (relative) => new URL(historicalAssets.get(relative) ?? relative, root);
 const read = (relative) => readFile(asset(relative), 'utf8');
 
 // Hash each input independently. Normalizing CRLF allows the same release on Windows and Linux.
