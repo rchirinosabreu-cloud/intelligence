@@ -56,7 +56,10 @@ export const emailQuotation = async (db, quotation, issuer, { send = sendEmail, 
             link, issuerName: issuerName(quotation, issuer), expiresAt: quotation.expires_at,
             attachedNames: attached.map(row => row.name), downloads
         });
-        const result = await send({ to, from: QUOTATION_SENDER, replyTo: QUOTATION_SENDER_ADDRESS, subject: email.subject, text: email.text, html: email.html, attachments: [{ filename: email.attachmentName, content: buffer, contentType: 'application/pdf' }, ...extra] });
+        // Copia oculta a contacto@: el correo sale por la cuenta del SMTP y su «Enviados» no es el de contacto@ ni el
+        // de social; así el equipo ve en contacto@ cada propuesta que salió y le hace seguimiento (Francys, 30 de
+        // noviembre de 2026).
+        const result = await send({ to, from: QUOTATION_SENDER, replyTo: QUOTATION_SENDER_ADDRESS, bcc: QUOTATION_SENDER_ADDRESS, subject: email.subject, text: email.text, html: email.html, attachments: [{ filename: email.attachmentName, content: buffer, contentType: 'application/pdf' }, ...extra] });
         if (!result?.sent) {
             // En la demo no hay correo: se dice con calma que depende de una conexión real (13 de noviembre de 2026).
             const notConfigured = result?.reason === 'smtp-not-configured';

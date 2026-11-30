@@ -106,6 +106,8 @@ test('al emitir, el correo sale con el PDF y queda como «Propuesta enviada» en
     // Rodny, 12 de noviembre de 2026: las propuestas salen de contacto@ y las respuestas del cliente vuelven ahí.
     assert.equal(sent[0].from, 'Brain Studio <contacto@brainstudioagencia.com>');
     assert.equal(sent[0].replyTo, 'contacto@brainstudioagencia.com');
+    // Francys, 30 de noviembre de 2026: la copia oculta deja la propuesta en contacto@ para hacerle seguimiento.
+    assert.equal(sent[0].bcc, 'contacto@brainstudioagencia.com');
     assert.equal(db.activities.length, 1);
     assert.equal(db.activities[0].type, 'PROPUESTA_ENVIADA');
     assert.match(db.activities[0].note, /Propuesta COT-0042 enviada por correo a darling@cafealtura\.test/);
