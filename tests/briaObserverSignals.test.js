@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
@@ -315,7 +316,6 @@ test('Observer schema, protected API and non-overlapping scheduler are wired', (
   const schema = readFileSync('prisma/schema.prisma', 'utf8');
   const routes = readFileSync('src/routes/index.js', 'utf8');
   const server = readFileSync('server.js', 'utf8');
-  const packageJson = readFileSync('package.json', 'utf8');
   const schemaBootstrap = readFileSync('scripts/ensure-bria-observer-schema.js', 'utf8');
 
   assert.match(schema, /model BriaObserverSignal/);
@@ -325,7 +325,7 @@ test('Observer schema, protected API and non-overlapping scheduler are wired', (
   assert.match(routes, /\/manager\/observer-signals/);
   assert.match(routes, /requireManagerRole/);
   assert.match(server, /initBriaObserverScheduler\(\)/);
-  assert.match(packageJson, /ensure-bria-observer-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-bria-observer-schema.js'));
   assert.match(schemaBootstrap, /CREATE TABLE IF NOT EXISTS "BriaObserverSignal"/);
   assert.match(schemaBootstrap, /CREATE TABLE IF NOT EXISTS "BriaObserverDetectorState"/);
   assert.match(schemaBootstrap, /ADD COLUMN IF NOT EXISTS "archivedAt"/);

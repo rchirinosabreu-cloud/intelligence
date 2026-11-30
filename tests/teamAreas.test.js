@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import { TEAM_AREAS, inferAreasFromCargo, memberAreas, memberHasArea, normalizeTeamAreas } from '../src/lib/teamAreas.js';
 import { isCommercialRole } from '../src/lib/crmFollowUpAlerts.js';
@@ -61,5 +62,5 @@ test('Equipo guarda y muestra las áreas', () => {
     // Cada área que hoy trae avisos dice cuáles; las demás no prometen nada.
     assert.deepEqual(TEAM_AREAS.filter((area) => area.receives).map((area) => area.key), ['DIRECCION', 'ADMINISTRATIVA', 'COMERCIAL', 'PAUTA']);
     assert.match(read('prisma/schema.prisma'), /areas\s+String\[\]\s+@default\(\[\]\)/);
-    assert.match(read('package.json'), /ensure-team-areas-schema\.js/);
+    assert.ok(releaseSteps.includes('ensure-team-areas-schema.js'));
 });

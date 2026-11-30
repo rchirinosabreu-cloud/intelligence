@@ -117,7 +117,9 @@ test('Spanish Chronological Day Dividers - Format uppercase and dashes', () => {
 // 5. Verificar estructura real desacoplada de MediaPreviewModal y TaskSidePanel
 test('MediaPreviewModal Decoupled Structural Integrity - Absolute Centering and Viewport Constraint', async () => {
     const { readFileSync } = await import('node:fs');
-    const code = readFileSync('src/components/modules/TaskSidePanel.jsx', 'utf8');
+    const panel = readFileSync('src/components/modules/TaskSidePanel.jsx', 'utf8');
+    const code = readFileSync('src/components/tasks/TaskMediaPreviewModal.jsx', 'utf8');
+    assert.match(panel, /<TaskMediaPreviewModal[\s\S]+?previewImage=\{previewImage\}[\s\S]+?onDownload=\{handleDownloadImage\}/);
 
     // Assert the structural decoupling of MediaPreviewModal exists in JSX
     assert.ok(code.includes('DialogPortal'), 'MediaPreviewModal must use DialogPortal to decouple from parent rendering nodes.');
@@ -172,7 +174,9 @@ test('Task Chat Attachments - drag and drop accepts files and renders images as 
     assert.ok(code.includes('handleDroppedChatFiles'), 'TaskSidePanel must route dropped files through a shared chat-file handler.');
     assert.ok(!code.includes("file && file.type.startsWith('image/')"), 'Drop handling must not be limited to image MIME types.');
     assert.ok(code.includes('getFileVisualMeta'), 'Attachments must use file metadata to choose icons and preview affordances.');
-    assert.ok(code.includes('Vista previa'), 'Image attachments must expose a preview action while remaining file-style cards.');
+    const card = readFileSync('src/components/tasks/TaskCommentAttachment.jsx', 'utf8');
+    assert.match(code, /<TaskCommentAttachment[\s\S]+?onPreview=\{handleImagePreview\}[\s\S]+?onDownload=\{handleDownloadImage\}/);
+    assert.ok(card.includes('Vista previa'), 'Image attachments must expose a preview action while remaining file-style cards.');
 });
 
 // 9. Verificar que adjuntos de conversacion no se mezclen con referencias/insumos manuales

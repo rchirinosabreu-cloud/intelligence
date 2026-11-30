@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync } from 'node:fs';
 import {
   FOCUS_ACTIVE_STATUSES, FOCUS_EXTENSION_EVENT_TYPE, FOCUS_EXTENSION_OPTIONS, FOCUS_OVERDUE_EVENT_TYPE, LOCK_RETRY_WINDOW_MS, bogotaTimeOf,
@@ -135,7 +136,6 @@ for (const [label, status, workSessions, blocked] of [
 test('the schema, the start chain, the allowed fields and the controller carry the commitment', () => {
   const schema = readFileSync('prisma/schema.prisma', 'utf8');
   const script = readFileSync('scripts/ensure-task-focus-schema.js', 'utf8');
-  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
   const security = readFileSync('src/config/security.js', 'utf8');
   const controller = readFileSync('src/controllers/taskController.js', 'utf8');
   const service = readFileSync('src/services/nativeTaskService.js', 'utf8');
@@ -143,8 +143,7 @@ test('the schema, the start chain, the allowed fields and the controller carry t
   assert.match(schema, /focusDeadlineAt\s+DateTime\?/);
   assert.match(schema, /@@index\(\[assigneeId, focusDeadlineAt\]\)/);
   assert.match(script, /ALTER TABLE "Task" ADD COLUMN IF NOT EXISTS "focusDeadlineAt" TIMESTAMP\(3\);/, 'additive and idempotent, never a destructive db push');
-  assert.ok(pkg.scripts.start.includes('node scripts/ensure-task-focus-schema.js &&'));
-  assert.ok(pkg.scripts.start.indexOf('ensure-task-focus-schema.js') < pkg.scripts.start.indexOf('npx prisma generate'));
+  assert.ok(releaseSteps.includes('ensure-task-focus-schema.js'));
   assert.match(security, /'dueDate',\s*'focusDeadlineAt',/, 'the PATCH accepts the field');
   // Desde el 9 de octubre de 2026 la puerta de actualización vive en taskUpdateGate.js, compartida con Bria.
   const gate = readFileSync('src/services/taskUpdateGate.js', 'utf8');

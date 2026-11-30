@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { existsSync, readFileSync } from 'node:fs';
 
 const bootstrapPath = 'scripts/ensure-quality-streak-schema.js';
@@ -22,12 +23,8 @@ test('quality streak tracks an explicit observation start without defaults or ch
   assert.match(schema, /provider\s*=\s*"postgresql"/);
 });
 
-test('server startup requires the additive quality streak bootstrap first', () => {
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
-  const steps = scripts.start.split(' && ');
-  const bootstrapIndex = steps.indexOf(`node ${bootstrapPath}`);
-  assert.ok(bootstrapIndex >= 0);
-  assert.ok(bootstrapIndex < steps.indexOf('node server.js'));
+test('the database release includes the additive quality streak bootstrap', () => {
+  assert.ok(releaseSteps.includes('ensure-quality-streak-schema.js'));
 });
 
 test('bootstrap only adds nullable columns under a transaction and never invents historical streaks', async () => {
@@ -47,7 +44,7 @@ test('bootstrap only adds nullable columns under a transaction and never invents
   assert.doesNotMatch(ddl, /highestStreak|lastResetAt|lastIncrementedAt|currentStreak/);
 });
 
-test('bootstrap rolls back and propagates a schema error so startup cannot falsely succeed', async () => {
+test('bootstrap rolls back and propagates a schema error so the database release cannot falsely succeed', async () => {
   const { ensureQualityStreakSchema } = await loadBootstrap();
   const queries = [];
   const failure = new Error('database permission denied');

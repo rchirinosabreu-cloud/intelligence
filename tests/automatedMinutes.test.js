@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 import * as automated from '../src/services/minuteAutomationService.js';
 import {
@@ -455,11 +456,10 @@ test('automatic minutes poll Fireflies every ten minutes without overlapping run
 });
 
 test('minutes schema, protected API and server scheduler are wired', async () => {
-  const [schema, routes, server, packageJson, schemaScript] = await Promise.all([
+  const [schema, routes, server, schemaScript] = await Promise.all([
     read('prisma/schema.prisma'),
     read('src/routes/index.js'),
     read('server.js'),
-    read('package.json'),
     read('scripts/ensure-meeting-minutes-schema.js')
   ]);
   assert.match(schema, /model MeetingMinute \{/);
@@ -467,7 +467,7 @@ test('minutes schema, protected API and server scheduler are wired', async () =>
   assert.match(schema, /transcriptText\s+String/);
   assert.match(routes, /router\.use\('\/minutes',\s*requireModulePermission\('minutas'\),\s*minutesRouter\)/);
   assert.match(server, /initAutomatedMinutesScheduler\(\)/);
-  assert.match(packageJson, /ensure-meeting-minutes-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-meeting-minutes-schema.js'));
   assert.match(schemaScript, /CREATE TABLE IF NOT EXISTS "MeetingMinute"/);
   assert.doesNotMatch(schemaScript, /DROP\s+(TABLE|COLUMN)/i);
 });

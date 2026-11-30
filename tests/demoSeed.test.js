@@ -168,6 +168,11 @@ test('la semilla nunca carga el .env (apunta a producción) y pasa siempre por e
     assert.doesNotMatch(script, /dotenv/, 'el .env local apunta a producción: la semilla no lo lee');
     assert.match(script, /demoDatabaseProblem/);
     assert.match(script, /--confirmar/);
+    const resetStart = script.indexOf('if (reset) {');
+    const migration = script.indexOf("execFileSync(process.execPath, ['scripts/db-release.mjs']");
+    const seedStart = script.indexOf('new PrismaClient(');
+    assert.ok(resetStart > script.indexOf('if (!confirmed)'));
+    assert.ok(migration > resetStart && migration < seedStart, 'el reinicio usa la migración del despliegue antes de sembrar');
     const pkg = JSON.parse(read('../package.json'));
     assert.equal(pkg.scripts['demo:seed'], 'node scripts/seed-demo.js --confirmar SEMBRAR');
     assert.equal(pkg.scripts['demo:reset'], 'node scripts/seed-demo.js --reiniciar --confirmar SEMBRAR');

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
@@ -18,7 +19,7 @@ test('gobierno de IA se entrega completo con ruta, servicios, pantalla y documen
   assert.match(read('src/routes/index.js'), /import\s*\{\s*createAiGovernanceRouter\s*\}\s*from\s*['"]\.\/api\/aiGovernance\.js['"]/);
   assert.match(read('src/routes/index.js'), /router\.use\(['"]\/ai-governance['"],\s*createAiGovernanceRouter\(\)\)/);
   assert.match(read('src/App.jsx'), /path="\/gobierno-ia"\s+element=\{<AdminGuard><GovernanceCenter\s*\/>/);
-  assert.match(JSON.parse(read('package.json')).scripts.prestart, /ensure-ai-governance-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-ai-governance-schema.js'));
   for (const name of ['System', 'Risk', 'Authorization', 'Incident', 'ClientPolicy', 'Event']) {
     assert.match(read('prisma/schema.prisma'), new RegExp(`model AiGovernance${name} \\{`));
   }

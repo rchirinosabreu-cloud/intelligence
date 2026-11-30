@@ -28,9 +28,12 @@ test('the sidebar profile block owns the account menu with an accessible name', 
 test('task panel icon-only actions expose their purpose to assistive technology', async () => {
   const source = await read('src/components/modules/TaskSidePanel.jsx');
 
+  const viewer = await read('src/components/tasks/TaskMediaPreviewModal.jsx');
+  const card = await read('src/components/tasks/TaskCommentAttachment.jsx');
+  assert.match(viewer, /aria-label="Cerrar vista previa"/);
+  assert.match(card, /aria-label="Descargar archivo"/);
+
   for (const label of [
-    'Cerrar vista previa',
-    'Descargar archivo',
     'Abrir acciones del comentario',
     'Quitar archivo seleccionado',
     'Quitar adjunto del borrador',

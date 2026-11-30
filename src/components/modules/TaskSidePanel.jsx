@@ -2,17 +2,18 @@ import BriaPortrait from '@/components/bria/BriaPortrait';
 import Select from '@/components/ui/Select';
 import React, { Suspense, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
+import TaskMediaPreviewModal from '@/components/tasks/TaskMediaPreviewModal';
+import TaskCommentAttachment, { getFileVisualMeta } from '@/components/tasks/TaskCommentAttachment';
 import {
     Loader2, Zap, Star, Link as LinkIcon, ExternalLink,
     X, Send, MessageSquare, TaskReintegrateIcon, TaskReturnIcon, CheckCircle2, Bell,
     LayoutGrid, Calendar, Clock, ClockPlus, User, Trash2, Plus, ClipboardList,
-    FileText, Database, Paperclip, ImageIcon, Eye, Download, Check,
+    FileText, Database, Paperclip, Eye, Check,
     MoreHorizontal, ChevronDown, Lock
 } from '@/components/ui/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
-import { commentFileUrls, commentFilesValidationMessage, commentDownloadFilename } from '@/lib/taskCommentAttachments';
+import { commentFilesValidationMessage, commentDownloadFilename } from '@/lib/taskCommentAttachments';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import { isAutomaticPublicationTask } from '@/lib/contentTaskReciprocity';
@@ -47,8 +48,6 @@ import {
     DialogHeader,
     DialogTitle,
     DialogDescription,
-    DialogPortal,
-    DialogOverlay,
 } from '@/components/ui/dialog';
 import {
     DropdownMenu,
@@ -121,20 +120,6 @@ const hasMeaningfulTaskDraft = (draft) => {
 const getManualTaskAttachments = (attachments = []) =>
     (Array.isArray(attachments) ? attachments : []).filter(attachment => !attachment.commentId);
 
-const getFileVisualMeta = (file = {}) => {
-    const name = file.name || 'Adjunto de chat';
-    const type = file.mimeType || file.type || '';
-    const ext = name.includes('.') ? name.split('.').pop().toUpperCase() : 'ARCHIVO';
-    const isImage = type.startsWith('image/') || /\.(jpeg|jpg|gif|png|webp|svg)$/i.test(name);
-    const isPdf = type === 'application/pdf' || /\.pdf$/i.test(name);
-
-    return {
-        isImage,
-        icon: isPdf ? FileText : isImage ? ImageIcon : FileText,
-        label: isPdf ? 'PDF - Documento' : isImage ? `${ext} - Imagen` : `${ext} - Archivo`
-    };
-};
-
 /**
  * Novedades del sistema en la conversación de la tarea: devolución, reintegración, reapertura y, desde el
  * 21 de septiembre de 2026, el vencimiento del compromiso y la petición de más tiempo (decisión de Rodny:
@@ -190,93 +175,6 @@ const taskPriorityOptions = [
     { value: 'ALTA', label: 'Alta', className: 'bg-amber-500 text-white border-amber-500' },
     { value: 'NORMAL', label: 'Normal', className: 'bg-blue-600 text-white border-blue-500' }
 ];
-
-const MediaPreviewModal = ({ isOpen, onClose, previewImage, handleDownloadImage }) => {
-    if (!previewImage) return null;
-
-    return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogPortal>
-                {/* Full-screen Fixed Overlay with adaptive blur background */}
-                <DialogOverlay
-                    onClick={onClose}
-                    className="fixed inset-0 z-[110] bg-white/70 dark:bg-black/80 backdrop-blur-md"
-                />
-
-                {/* Centered responsive container utilizing DialogPrimitive.Content */}
-                <DialogPrimitive.Content
-                    className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[111] flex flex-col w-[calc(100vw-2rem)] h-[calc(100dvh-2rem)] max-w-6xl p-0 border-none bg-transparent outline-none focus:outline-none"
-                    onPointerDownOutside={onClose}
-                    onEscapeKeyDown={onClose}
-                >
-                    <DialogPrimitive.Title className="sr-only">Vista previa de imagen</DialogPrimitive.Title>
-                    <DialogPrimitive.Description className="sr-only">
-                        Vista ampliada del archivo adjunto con opciones para descargarlo o cerrar el visor.
-                    </DialogPrimitive.Description>
-                    <div
-                        className="w-full h-full flex flex-col"
-                        onPointerDown={(e) => {
-                            e.stopPropagation();
-                        }}
-                    >
-                        {/* Toolbar */}
-                        <div className="flex items-center justify-between mb-4 bg-white/80 dark:bg-zinc-900/50 backdrop-blur-md p-3 rounded-2xl border border-zinc-200 dark:border-white/10 shadow-2xl shrink-0">
-                            <div className="flex items-center gap-3 pl-2">
-                                <div className="p-2 bg-primary/20 rounded-xl">
-                                    <ImageIcon className="w-4 h-4 text-primary" />
-                                </div>
-                                <div className="flex flex-col">
-                                    <span className="text-sm font-bold text-zinc-900 dark:text-white text-left">Vista previa de imagen</span>
-                                    <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium tracking-tighter text-left">Archivo de tarea</span>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onPointerDown={(e) => {
-                                        e.stopPropagation();
-                                    }}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        e.preventDefault();
-                                        handleDownloadImage(previewImage?.downloadUrl);
-                                    }}
-                                    className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 rounded-xl text-white text-xs font-bold transition-all shadow-lg cursor-pointer"
-                                >
-                                    <Download className="w-3.5 h-3.5" />
-                                    DESCARGAR ARCHIVO
-                                </button>
-                                <button
-                                    onPointerDown={(e) => {
-                                        e.stopPropagation();
-                                    }}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        e.preventDefault();
-                                        onClose();
-                                    }}
-                                    className="p-2.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-white/10 dark:hover:bg-white/20 rounded-xl text-zinc-700 dark:text-white transition-all border border-zinc-200 dark:border-white/10 cursor-pointer"
-                                    title="Cerrar"
-                                    aria-label="Cerrar vista previa"
-                                >
-                                    <X className="w-5 h-5" />
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Image Region Contained perfectly inside Viewport */}
-                        <div className="flex-1 bg-zinc-100/30 dark:bg-zinc-900/40 rounded-2xl border border-zinc-200 dark:border-white/5 overflow-hidden shadow-2xl relative flex items-center justify-center min-h-0 min-w-0">
-                            <img
-                                src={previewImage?.displayUrl}
-                                alt="Preview"
-                                className="max-w-full max-h-full w-auto h-auto object-contain rounded-xl shadow-xl"
-                            />
-                        </div>
-                    </div>
-                </DialogPrimitive.Content>
-            </DialogPortal>
-        </Dialog>
-    );
-};
 
 // `prefill` abre el panel de crear con los datos ya montados (Manager → Reuniones, 13 de noviembre de 2026: «es el mismo
 // card del pendiente cuando uno lo crea solo que con los datos ya montados y el botón de "guardar" sería "Despachar a
@@ -1630,76 +1528,6 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
         return rendered;
     };
 
-    const renderCommentAttachment = (attachment, commentId) => {
-        const visualMeta = getFileVisualMeta({ name: attachment.name, mimeType: attachment.mimeType });
-        const FileIcon = visualMeta.icon;
-
-        // The file is gone but the comment keeps its place in the conversation:
-        // say so plainly instead of offering a preview that cannot load.
-        if (attachment.purgeState === 'PURGED') {
-            const purgedOn = attachment.purgedAt
-                ? new Date(attachment.purgedAt).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
-                : null;
-            return (
-                <div key={attachment.id || attachment.url} className="mt-2 flex items-center gap-3 p-3 bg-zinc-50 dark:bg-zinc-950 border border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl max-w-md">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-zinc-200/60 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
-                        <FileIcon size={18} />
-                    </div>
-                    <div className="min-w-0">
-                        <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 line-through truncate" title={attachment.name || 'Adjunto'}>
-                            {attachment.name || 'Adjunto'}
-                        </p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            Archivo eliminado por limpieza automática{purgedOn ? ` el ${purgedOn}` : ''}
-                        </p>
-                    </div>
-                </div>
-            );
-        }
-
-        const { previewUrl: fileUrl, downloadUrl } = commentFileUrls(getApiBaseUrl(), formData.id, commentId, attachment);
-
-        return (
-            <div key={attachment.id || attachment.url} className="mt-2 flex flex-col items-stretch justify-between gap-3 p-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl max-w-md shadow-sm sm:flex-row sm:items-center sm:gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-primary/10 text-primary">
-                        <FileIcon size={18} />
-                    </div>
-                    <div className="min-w-0">
-                        <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate" title={attachment.name || 'Adjunto de chat'}>
-                            {attachment.name || 'Adjunto de chat'}
-                        </p>
-                        <p className="text-xs font-medium text-zinc-400 mt-0.5">
-                            {visualMeta.label}
-                        </p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                    {visualMeta.isImage && (
-                        <button
-                            type="button"
-                            onClick={() => handleImagePreview({ proxy: fileUrl, downloadUrl, commentId, name: attachment.name })}
-                            className="p-2 bg-white hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-primary rounded-lg border border-zinc-200 dark:border-zinc-800 transition-colors"
-                            title="Vista previa"
-                        >
-                            <Eye size={14} />
-                            <span className="sr-only">Vista previa</span>
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        onClick={() => handleDownloadImage(downloadUrl)}
-                        className="p-2 bg-brand-cyan-soft hover:bg-brand-cyan/10 text-brand-cyan-deep dark:bg-brand-cyan/15 dark:hover:bg-brand-cyan/20 dark:text-brand-cyan rounded-lg shadow-sm transition-colors"
-                        title="Descargar archivo"
-                        aria-label="Descargar archivo"
-                    >
-                        <Download size={14} />
-                    </button>
-                </div>
-            </div>
-        );
-    };
-
     const renderComment = (comment) => {
         const eventStyle = TASK_EVENT_STYLES[comment.type];
         const contextData = { taskId: formData.id, commentId: comment.id };
@@ -1803,7 +1631,16 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
                                     />
                                     {Array.isArray(comment.attachments) && comment.attachments.length > 0 && (
                                         <div className="mt-2 space-y-2">
-                                            {comment.attachments.map(attachment => renderCommentAttachment(attachment, comment.id))}
+                                            {comment.attachments.map(attachment => (
+                                                <TaskCommentAttachment
+                                                    key={attachment.id || attachment.url}
+                                                    attachment={attachment}
+                                                    taskId={formData.id}
+                                                    commentId={comment.id}
+                                                    onPreview={handleImagePreview}
+                                                    onDownload={handleDownloadImage}
+                                                />
+                                            ))}
                                         </div>
                                     )}
                                 </div>
@@ -3148,11 +2985,10 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
             />
 
             {/* Media Viewer Lightbox wrapped in an inner controlled Radix Dialog overlay */}
-            <MediaPreviewModal
-                isOpen={!!previewImage}
+            <TaskMediaPreviewModal
                 onClose={() => { previewRequestRef.current++; setPreviewImage(null); }}
                 previewImage={previewImage}
-                handleDownloadImage={handleDownloadImage}
+                onDownload={handleDownloadImage}
             />
         </Dialog>
     );

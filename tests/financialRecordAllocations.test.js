@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import {
     accumulateCategoryDistribution,
@@ -123,7 +124,7 @@ test('category indicators read the breakdown lines when they exist and the movem
     assert.equal(expenseTotal, 701000.5, 'a breakdown never creates or hides money');
 });
 
-test('startup creates the breakdown table additively and the API, schema, ledger and catalogs expose it', async () => {
+test('the database release creates the breakdown table additively and the API, schema, ledger and catalogs expose it', async () => {
     const { ensureFinancialAllocationsSchema } = await import('../scripts/ensure-financial-allocations-schema.js');
     const queries = [];
     await ensureFinancialAllocationsSchema({ query: async sql => { queries.push(sql); return { rows: [] }; } });
@@ -134,10 +135,9 @@ test('startup creates the breakdown table additively and the API, schema, ledger
     assert.match(ddl, /"recordId" TEXT NOT NULL REFERENCES "FinancialRecord"\(id\) ON DELETE CASCADE/);
     assert.match(ddl, /category "FinancialCategory" NOT NULL/);
     assert.doesNotMatch(ddl, /\bDROP\b|\bDELETE FROM\b|\bUPDATE\b|\bTRUNCATE\b|ALTER TABLE "FinancialRecord"\s/);
-    const pkg = JSON.parse(read('../package.json'));
-    const start = pkg.scripts.start;
-    assert.ok(start.indexOf('ensure-financial-categories-schema.js') < start.indexOf('ensure-financial-allocations-schema.js'), 'the enum exists before the table that references it');
-    assert.ok(start.indexOf('ensure-financial-allocations-schema.js') < start.indexOf('node server.js'));
+    const categoryStep = releaseSteps.indexOf('ensure-financial-categories-schema.js');
+    assert.ok(categoryStep >= 0);
+    assert.ok(releaseSteps.indexOf('ensure-financial-allocations-schema.js') > categoryStep, 'the enum exists before the table that references it');
 
     const schema = read('../prisma/schema.prisma');
     assert.match(schema, /model FinancialRecordAllocation \{/);

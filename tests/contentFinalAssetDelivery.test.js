@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 import { DRIVE_PROVIDER } from '../src/lib/driveLinks.js';
 import { driveAssetUrls, driveEmbedAspect, finalAssetKind, finalAssetShapeProblem, isDriveAsset } from '../src/lib/finalAssetShape.js';
@@ -62,7 +63,7 @@ test('la base guarda las dos mitades como opcionales, con un script aditivo', as
   assert.match(script, /to_regclass/, 'una base sin la tabla todavía no es un error');
 
   const pkg = JSON.parse(await read('package.json'));
-  assert.match(pkg.scripts.start, /ensure-content-final-asset-links-schema\.js/, 'encadenado en el arranque');
+  assert.ok(releaseSteps.includes('ensure-content-final-asset-links-schema.js'));
   assert.ok(pkg.dependencies['@aws-sdk/s3-request-presigner'], 'el permiso firmado necesita el presigner');
 });
 

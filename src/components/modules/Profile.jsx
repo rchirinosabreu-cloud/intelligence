@@ -1,6 +1,3 @@
-import Select from '@/components/ui/Select';
-import { BrainDatePicker } from '@/components/ui/BrainDatePicker';
-
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -8,6 +5,7 @@ import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { useToast } from '@/components/ui/use-toast';
 import TeamAvatar from '@/components/ui/TeamAvatar';
 import AvatarEditor from '@/components/profile/AvatarEditor';
+import ProfileFeedbackForm from '@/components/profile/ProfileFeedbackForm';
 import MfaSettings from '@/components/security/MfaSettings';
 import MfaAdminReset from '@/components/security/MfaAdminReset';
 import WhatsAppLink from '@/components/profile/WhatsAppLink';
@@ -659,104 +657,13 @@ const Profile = () => {
                             >
                                 <Card className="border-2 border-primary/20 bg-primary/5 dark:bg-primary/10 rounded-2xl mb-8">
                                     <CardContent className="p-8">
-                                        <form onSubmit={handleCreateFeedback} className="space-y-6">
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-medium text-zinc-500">Tipo de Sesión</label>
-                                                    <Select
-                                                        value={newFeedback.type}
-                                                        onChange={e => setNewFeedback({...newFeedback, type: e.target.value})}
-                                                        className="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/20 transition-all dark:text-white"
-                                                    >
-                                                        <option value="ESCRITO">📝 Feedback Escrito</option>
-                                                        <option value="UNO_A_UNO">🤝 Sesión 1-on-1</option>
-                                                    </Select>
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-medium text-zinc-500">Fecha de la Sesión</label>
-                                                    <BrainDatePicker
-                                                        ariaLabel="Fecha de la sesión"
-                                                        value={newFeedback.date}
-                                                        onChange={value => setNewFeedback({...newFeedback, date: value})}
-                                                        className="px-4 py-3"
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-medium text-zinc-500 flex items-center gap-2">
-                                                        <Award className="w-3.5 h-3.5 text-emerald-500" /> Fortalezas y Logros
-                                                    </label>
-                                                    <textarea
-                                                        rows={4}
-                                                        required
-                                                        value={newFeedback.strengths}
-                                                        onChange={e => setNewFeedback({...newFeedback, strengths: e.target.value})}
-                                                        placeholder="¿Qué hizo bien el colaborador este mes?"
-                                                        className="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/20 transition-all dark:text-white resize-none"
-                                                    />
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-medium text-zinc-500 flex items-center gap-2">
-                                                        <TrendingUp className="w-3.5 h-3.5 text-amber-500" /> Áreas de Mejora
-                                                    </label>
-                                                    <textarea
-                                                        rows={4}
-                                                        required
-                                                        value={newFeedback.improvementAreas}
-                                                        onChange={e => setNewFeedback({...newFeedback, improvementAreas: e.target.value})}
-                                                        placeholder="¿En qué competencias debe enfocarse para crecer?"
-                                                        className="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/20 transition-all dark:text-white resize-none"
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-medium text-zinc-500 flex items-center gap-2">
-                                                    <Target className="w-3.5 h-3.5 text-primary" /> Acuerdos y Siguientes Pasos
-                                                </label>
-                                                <textarea
-                                                    rows={3}
-                                                    required
-                                                    value={newFeedback.actionItems}
-                                                    onChange={e => setNewFeedback({...newFeedback, actionItems: e.target.value})}
-                                                    placeholder="Compromisos concretos para el próximo periodo..."
-                                                    className="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/20 transition-all dark:text-white resize-none"
-                                                />
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-medium text-zinc-500 flex items-center gap-2">
-                                                    <Key className="w-3.5 h-3.5 text-zinc-400" /> Nota Privada (Solo Admins)
-                                                </label>
-                                                <textarea
-                                                    rows={2}
-                                                    value={newFeedback.privateNote}
-                                                    onChange={e => setNewFeedback({...newFeedback, privateNote: e.target.value})}
-                                                    placeholder="Notas internas que el colaborador no verá..."
-                                                    className="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/20 transition-all dark:text-white resize-none"
-                                                />
-                                            </div>
-
-                                            <div className="flex justify-end gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setIsCreatingFeedback(false)}
-                                                    className="px-6 py-3 rounded-xl font-bold text-sm text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all"
-                                                >
-                                                    Cancelar
-                                                </button>
-                                                <button
-                                                    type="submit"
-                                                    disabled={isLoading}
-                                                    className="bg-primary text-white px-8 py-3 rounded-xl font-bold text-sm shadow-lg shadow-primary/20 flex items-center gap-2"
-                                                >
-                                                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                                                    Guardar Registro
-                                                </button>
-                                            </div>
-                                        </form>
+                                        <ProfileFeedbackForm
+                                            feedback={newFeedback}
+                                            onChange={setNewFeedback}
+                                            onSubmit={handleCreateFeedback}
+                                            onCancel={() => setIsCreatingFeedback(false)}
+                                            saving={isLoading}
+                                        />
                                     </CardContent>
                                 </Card>
                             </motion.div>

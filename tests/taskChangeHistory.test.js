@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync } from 'node:fs';
 import { taskChangesBetween, describeTaskChange } from '../src/lib/taskChanges.js';
 import { recordTaskDiff, recordTaskCreated, getTaskChangeHistory, recordClientDueDateMove } from '../src/services/taskChangeHistoryService.js';
@@ -51,9 +52,9 @@ test('la lectura resuelve personas y clientes, del más reciente al más antiguo
   assert.deepEqual(history.names, { kamila: 'Kamila', rodny: 'Rodny', promo: 'Promo Group' });
 });
 
-test('el historial es inmutable y se crea al arrancar, sin llave hacia la tarea', () => {
+test('el historial es inmutable y se crea al migrar, sin llave hacia la tarea', () => {
   assert.ok(AUDIT_TABLES.some(t => t.name === 'TaskChangeEvent' && t.nullableRefs.includes('actorId')));
-  assert.match(readFileSync('package.json', 'utf8'), /ensure-task-change-history-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-task-change-history-schema.js'));
   assert.doesNotMatch(readFileSync('scripts/ensure-task-change-history-schema.js', 'utf8'), /REFERENCES "Task"/);
 });
 

@@ -2,10 +2,11 @@
 // («Auditoría de marca», «Administración de Meta Ads», «Marca Plan Básico»). La base los tenía con mayúscula en
 // cada palabra por la regla anterior («Auditoría De Marca»), y el equipo comercial pidió el 23 de noviembre de 2026
 // escribirlos como en español. Solo cambia mayúsculas y minúsculas de nombres que ya coinciden con el catálogo
-// curado; los servicios creados a mano y las propuestas ya guardadas no se tocan. Corre en cada arranque, es
-// idempotente y nunca detiene el servidor.
+// curado; los servicios creados a mano y las propuestas ya guardadas no se tocan. Se puede ejecutar a mano, es
+// idempotente y conserva las propuestas emitidas.
 //   node scripts/restore-catalog-name-spelling.js --dry-run
 import fs from 'fs';
+import { planSpellingChanges } from './db-releases/catalog-spelling-v1.mjs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveCatalogIdentity } from '../src/services/serviceCatalogImport.js';
@@ -21,15 +22,7 @@ export const restoreCatalogNameSpelling = async (database, { catalog = [], dryRu
     curated.set(fold(resolveCatalogIdentity(name)), name);
   }
   const services = await database.serviceCatalog.findMany({ select: { id: true, name: true } });
-  const taken = new Set(services.map((service) => service.name));
-  const changes = [];
-  for (const service of services) {
-    const next = curated.get(fold(service.name));
-    // Solo se corrige la escritura: si el nombre curado es otro texto, o ya existe en otro servicio, se deja igual.
-    if (!next || next === service.name || fold(next) !== fold(service.name) || taken.has(next)) continue;
-    taken.add(next);
-    changes.push({ id: service.id, before: service.name, after: next });
-  }
+  const changes = planSpellingChanges(services, curated);
   if (!dryRun && changes.length) {
     await database.$transaction(async (tx) => {
       for (const change of changes) await tx.serviceCatalog.update({ where: { id: change.id }, data: { name: change.after } });
