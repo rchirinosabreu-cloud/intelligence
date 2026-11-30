@@ -2,9 +2,13 @@ import React, { useState } from 'react';
 import { ArrowLeft, Lock, LockKeyhole } from '@/components/ui/icons';
 import { useNavigate } from 'react-router-dom';
 import { getApiBaseUrl } from '../lib/apiBaseUrl';
+import { FirstAccessBrand, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
+import { useAgency } from '@/context/AgencyContext';
 import { useAuth } from '../context/AuthContext';
 
 const ForcePasswordChange = () => {
+  const agency = useAgency();
+  const showOriginalCover = agency.originalBrand && !agency.branding;
   const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -62,8 +66,8 @@ const ForcePasswordChange = () => {
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white">
-      <div className="grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]">
-        <section className="relative hidden overflow-hidden bg-indigo-50 lg:block">
+      <div className={showOriginalCover ? "grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]" : "min-h-screen"}>
+        {showOriginalCover && <section className="relative hidden overflow-hidden bg-indigo-50 lg:block">
           <img
             src="/brainstudio-login-hero.png"
             alt=""
@@ -82,13 +86,13 @@ const ForcePasswordChange = () => {
               La operación creativa de Brainstudio reunida en un solo lugar para convertir ideas en movimiento.
             </p>
           </div>
-        </section>
+        </section>}
 
-        <main className="flex min-h-screen items-center justify-center px-6 py-10">
+        <main data-agency-auth {...agencyBrandAttributes(agency)} className="flex min-h-screen items-center justify-center px-6 py-10">
           <div className="w-full max-w-md">
             <div className="mb-10">
-              <img src="/brainstudio-logo.png" alt="Brainstudio" className="mb-7 h-16 w-auto object-contain" />
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">Hola, {currentUser?.name || 'equipo Brain'}.</p>
+              <FirstAccessBrand agency={agency} logoClassName="mb-7 h-16 w-auto object-contain" />
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">Hola, {currentUser?.name || agency.name}.</p>
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-zinc-950 dark:text-white">
                 Actualiza tu contraseña
               </h1>
@@ -149,7 +153,7 @@ const ForcePasswordChange = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#009EB9] px-4 py-3 font-semibold text-white shadow-lg shadow-[#009EB9]/20 transition hover:bg-[#008CA4] disabled:cursor-not-allowed disabled:opacity-50"
+                className="agency-brand-action mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#009EB9] px-4 py-3 font-semibold text-white shadow-lg shadow-[#009EB9]/20 transition hover:bg-[#008CA4] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <LockKeyhole className="h-4 w-4" />
                 {loading ? 'Actualizando...' : 'Guardar nueva contraseña'}

@@ -32,6 +32,7 @@ router.use(authenticateToken, requireModulePermission('cotizaciones'));
  * GET /api/quotations/catalog
  * Internal catalog with commercial costing data
  */
+router.get('/issuer', quotationController.getCorporateQuotationIssuer);
 router.get('/catalog', quotationController.getCatalog);
 router.get('/exchange-rate', quotationController.getExchangeRate);
 

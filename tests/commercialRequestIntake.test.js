@@ -153,10 +153,82 @@ test('the public route, the page route and the schema are wired', async () => {
   const publicBlock = routes.slice(routes.indexOf('// --- Public Routes'), routes.indexOf('// --- Protected Routes'));
   assert.match(publicBlock, /router\.post\('\/public\/commercial-request'/);
   const app = await read('src/App.jsx');
-  assert.match(app, /path="\/solicitud" element=\{<CommercialRequestPage \/>\}/);
+  assert.match(app, /path="\/solicitud" element=\{<PublicModule module="crm"><CommercialRequestPage \/><\/PublicModule>\}/);
   const schema = await read('prisma/schema.prisma');
   assert.match(schema, /model CrmRequest \{/);
   assert.match(schema, /lead_id\s+String\?/);
   const server = await read('server.js');
   assert.match(server, /app\.use\('\/api\/public', publicRateLimiter\)/);
+});
+
+test('una agencia exige su aviso vigente antes de crear datos y conserva el consentimiento que mostró', async () => {
+  const db = createCrmMemoryDb({ members });
+  const env = { AGENCY_NAME: 'Faro' };
+  const payload = { answers: complete(), policyVersion: '2026-11' };
+  const receive = data => receiveCommercialRequest(db, data, { env, now: NOW });
+  await assert.rejects(receive(payload), { statusCode: 503 });
+  Object.assign(env, {
+    AGENCY_PRIVACY_CONTROLLER: 'Servicios Faro SL',
+    AGENCY_PRIVACY_POLICY_URL: 'https://faro.example/privacidad',
+    AGENCY_PRIVACY_POLICY_VERSION: payload.policyVersion
+  });
+  await assert.rejects(receive({ ...payload, policyVersion: 'anterior' }), { statusCode: 409 });
+  await assert.rejects(receive({ answers: payload.answers }), { statusCode: 409 });
+  await assert.rejects(receive({ ...payload, answers: { ...payload.answers, dataAuthorization: false } }), { statusCode: 400 });
+  assert.equal(db.state.leads.length, 0);
+  assert.equal(db.state.activities.length, 0);
+  assert.equal(db.state.requests.length, 0);
+  const accepted = await receive({ ...payload, meta: { dataAuthorization: { controller: 'Falso' } } });
+  assert.equal(accepted.ownerId, null);
+  const saved = db.state.requests[0].meta.dataAuthorization;
+  assert.equal(saved.policyVersion, payload.policyVersion);
+  assert.equal(saved.controller, env.AGENCY_PRIVACY_CONTROLLER);
+  assert.equal(saved.policyUrl, env.AGENCY_PRIVACY_POLICY_URL);
+  assert.match(saved.consentText, /Autorizo a Servicios Faro SL/);
+  assert.equal(saved.grantedAt, NOW.toISOString());
+});
+
+test('la confirmación de la agencia es local y los efectos heredados siguen disponibles en el operador', async () => {
+  const { createCommercialRequestReceiver } = await import('../src/controllers/commercialRequestController.js');
+  const { commercialRequestConfig } = await import('../src/config/commercialRequestPrivacy.js');
+  const policyEnv = {
+    AGENCY_NAME: 'Ejemplo', AGENCY_PRIVACY_CONTROLLER: 'Agencia Ejemplo',
+    AGENCY_PRIVACY_POLICY_URL: 'https://ejemplo.test/datos', AGENCY_PRIVACY_POLICY_VERSION: '1'
+  };
+  for (const env of [policyEnv, {}]) {
+    const external = Boolean(env.AGENCY_NAME);
+    const db = createCrmMemoryDb({ members, users: [{ id: 'admin-propio', role: 'ADMIN', isActive: true }] });
+    const calls = { ai: 0, mail: 0, local: 0 };
+    const receive = createCommercialRequestReceiver({
+      db, env,
+      notify: async (_notice, options) => {
+        assert.equal(Boolean(options.pushSender), external);
+        calls.local++;
+      },
+      createDraft: async () => { calls.ai++; return { created: false }; },
+      sendConfirmation: async () => { calls.mail++; }
+    });
+    const res = { status(value) { this.code = value; return this; }, json(value) { this.body = value; return this; } };
+    await receive({ body: { answers: complete(), policyVersion: commercialRequestConfig(env).policy?.version } }, res);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(res.code, 201);
+    assert.ok(res.body.reference);
+    assert.equal(calls.local, external ? 1 : 2);
+    assert.equal(calls.ai, external ? 0 : 1);
+    assert.equal(calls.mail, external ? 0 : 1);
+  }
+});
+
+test('el aviso dedicado requiere responsable, HTTPS sin credenciales y versión explícita', async () => {
+  const { commercialRequestConfig } = await import('../src/config/commercialRequestPrivacy.js');
+  const env = { AGENCY_DISTRIBUTION: 'true', AGENCY_PRIVACY_CONTROLLER: 'Agencia',
+    AGENCY_PRIVACY_POLICY_URL: 'https://example.test/privacidad', AGENCY_PRIVACY_POLICY_VERSION: '1' };
+  assert.equal(commercialRequestConfig(env).available, true);
+  for (const field of ['AGENCY_PRIVACY_CONTROLLER', 'AGENCY_PRIVACY_POLICY_URL', 'AGENCY_PRIVACY_POLICY_VERSION']) {
+    assert.deepEqual(commercialRequestConfig({ ...env, [field]: '' }), { available: false });
+  }
+  for (const url of ['/privacidad', 'https:example.test', 'http://example.test/privacidad', 'javascript:prompt(1)', 'https://user:pass@example.test/']) {
+    assert.deepEqual(commercialRequestConfig({ ...env, AGENCY_PRIVACY_POLICY_URL: url }), { available: false });
+  }
+  assert.deepEqual(commercialRequestConfig({}), { available: true, policy: null });
 });

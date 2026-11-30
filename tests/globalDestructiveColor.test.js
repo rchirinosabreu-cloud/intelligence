@@ -227,7 +227,7 @@ test('shared danger primitives do not fall back to red or rose utility palettes'
 });
 
 test('the global destructive-color decision is durable project guidance', () => {
-  const instructions = readFileSync('AGENTS.md', 'utf8');
+  const instructions = readFileSync('docs/reglas/diseno.md', 'utf8');
 
   assert.match(instructions, /#E11D48/);
   assert.match(instructions, /acciones de eliminaci[oó]n y alertas/i);

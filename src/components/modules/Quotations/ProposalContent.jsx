@@ -44,6 +44,6 @@ export function ProposalTimeline({ details }) {
     </article>)}</div>
   </section>;
 }
-export function ProposalClosing({ details }) {
-  return <>{[['bonusHtml', 'Beneficios incluidos'], ['exclusionsHtml', 'Exclusiones'], ['referencesHtml', 'Referencias y trabajos de Brainstudio']].map(([key, title]) => details?.[key] ? <section key={key} className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><h2 className="mb-4 text-xl font-semibold">{title}</h2><ProposalRichText html={details[key]} /></section> : null)}</>;
+export function ProposalClosing({ details, agency = false }) {
+  return <>{[['bonusHtml', 'Beneficios incluidos'], ['exclusionsHtml', 'Exclusiones'], ['referencesHtml', agency ? 'Referencias y trabajos' : 'Referencias y trabajos de Brainstudio']].map(([key, title]) => details?.[key] ? <section key={key} className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><h2 className="mb-4 text-xl font-semibold">{title}</h2><ProposalRichText html={details[key]} /></section> : null)}</>;
 }

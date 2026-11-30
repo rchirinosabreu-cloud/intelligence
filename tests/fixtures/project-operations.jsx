@@ -75,13 +75,19 @@ function Preview() {
     setProjects(structuredClone(store.projects));
     return structuredClone(updated);
   };
+  const onDeliver = async (project, delivered) => {
+    const updated = { ...store.projects.find(row => row.id === project.id), deliveredAt: delivered ? '2026-11-30T14:00:00.000Z' : null, deliveredBy: delivered ? 'PM de prueba' : null };
+    store.projects = store.projects.map(row => row.id === project.id ? updated : row);
+    setProjects(structuredClone(store.projects));
+    return structuredClone(updated);
+  };
   return <BrowserRouter><main className="min-h-screen bg-zinc-50 p-4 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 sm:p-8" data-preview-ready>
     <div className="mx-auto max-w-5xl space-y-6">
       <h1 className="text-2xl font-bold">Aurora · Operación del cliente</h1>
       <section aria-label="Contrato mensual existente" className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="font-semibold">Contrato mensual existente</h2><p>4 reels por mes · Corte el día 5</p>
       </section>
-      <ClientProjects projects={projects} team={team} loading={false} error={error} onRetry={onRetry} onSave={onSave} />
+      <ClientProjects projects={projects} team={team} loading={false} error={error} onRetry={onRetry} onSave={onSave} onDeliver={onDeliver} />
     </div>
   </main></BrowserRouter>;
 }

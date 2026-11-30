@@ -30,9 +30,15 @@ La nota del medidor es más estricta que una apreciación general: solo cuenta l
 
 Solo se leen `src/` y `server.js`, y los comentarios no cuentan: una regla escrita en un comentario no es texto que vea un cliente.
 
-Lo que ya existía quedó anotado en la línea base (18 archivos grandes, 104 con la marca y 80 con la zona horaria al crearla) y se va sacando por fases. Un archivo grande de la lista que sigue creciendo **avisa pero todavía no frena**: frenará cuando empiece la fase de partirlos, para no bloquear el trabajo en curso.
+Lo que ya existía quedó anotado en la línea base (18 archivos grandes, 104 con la marca y 80 con la zona horaria al crearla) y se va sacando por fases. La comparación con la línea base muestra avisos por el crecimiento histórico. El control de organización en CI compara además con la revisión Git de destino y rechaza cualquier aumento nuevo en un archivo que supere 800 líneas.
 
 Cuando algo mejora, `npm run health:update` encoge la línea base. **Nunca se le añade a mano para que un cambio pase**: eso es bajar la nota, y es decisión de Rodny.
+
+### Control de organización en cada cambio
+
+`node scripts/check-organization.mjs HEAD` comprueba el árbol de trabajo contra el commit local. En CI el control compara contra la base del PR o el commit anterior al push. Verifica que el índice tenga hasta 40.000 caracteres, que resuelvan sus enlaces locales y que incluya cada guía de `docs/reglas/`. Comprueba el tamaño frente a Git e impide ampliar las excepciones de tamaño, marca y zona horaria. Una vez introducidas las migraciones versionadas, también rechaza editar o retirar un SQL publicado y exige una nueva migración numerada para un cambio en el modelo de datos. Compara también las huellas y el orden de los pasos ya publicados con la revisión anterior. El ensayo en PostgreSQL comprueba que el esquema instalado contenga el modelo vigente de Prisma.
+
+En GitHub, exigir el control **Build and Test** para fusionar en `main` es un ajuste de protección de rama. El workflow ejecuta las pruebas y los demás controles bajo ese nombre. La configuración de GitHub determina si una fusión queda bloqueada.
 
 ## El plan
 
@@ -51,7 +57,7 @@ Cuando algo mejora, `npm run health:update` encoge la línea base. **Nunca se le
 
 - **Vigilante externo.** `.github/workflows/uptime.yml` corre en GitHub, fuera de Railway, cada 10 minutos: pide `/api/health` (la dirección es la variable `UPTIME_URL` del repositorio) y, si no responde en tres intentos, abre un aviso que le llega por correo al dueño del repositorio; cuando vuelve, lo cierra. Se prueba a mano desde GitHub → Actions → «Vigilante externo» → «Run workflow», escribiendo una dirección que no exista. **Se ve en la plataforma**: el semáforo de Salud operativa tiene la luz «Vigilante externo», que lee su última corrida (variable `UPTIME_WATCHER_REPO` en Railway, y `UPTIME_WATCHER_TOKEN` solo si el repositorio es privado) y se pone amarilla si lleva más de 45 minutos sin revisar o si no obtuvo respuesta desde fuera. Límites: GitHub puede retrasar una corrida programada varios minutos, y en un repositorio privado estas corridas gastan minutos de Actions (unas 4.300 al mes cada 10 minutos); ahí conviene un servicio dedicado.
 
-Decisiones que son de Rodny antes de cada fase: pasar a migraciones con versión (hoy las reglas del proyecto dicen `db push`), el servidor aparte para los procesos automáticos (sube el costo mensual) y contratar la revisión de seguridad externa.
+El 30 de noviembre se implementó la transición a migraciones versionadas con un paso previo al despliegue y un chequeo de solo lectura al arrancar. El medidor verifica la configuración en el código y el ensayo en CI. La activación en cada instalación se verifica desde su servicio de Railway. Quedan para decisión de Rodny el servidor separado para los procesos automáticos y la revisión de seguridad externa. [Migraciones de despliegue](MIGRACIONES_DE_DESPLIEGUE.md)
 
 ## Cómo se mantiene
 

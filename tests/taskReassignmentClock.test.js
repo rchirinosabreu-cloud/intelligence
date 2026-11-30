@@ -48,6 +48,6 @@ test('Bria says what will happen to the clock before the person confirms, one ta
   assert.match(actions, /vuelve a Pendiente y el reloj de .* se cierra/);
   assert.match(actions, /el reloj pasa a/, 'with «en proceso» the clock is handed over');
   assert.doesNotMatch(actions, /quien la trabaja la pierde|quien las trabaja las pierde/, 'the old warning described the old behaviour');
-  const docs = readFileSync('AGENTS.md', 'utf8');
+  const docs = readFileSync('docs/reglas/tareas.md', 'utf8');
   assert.match(docs, /reassignmentEffect/);
 });

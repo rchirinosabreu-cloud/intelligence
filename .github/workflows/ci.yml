@@ -1,13 +1,38 @@
 name: Continuous Integration (CI)
 
-on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+on: [push, pull_request]
 
 jobs:
+  agency-browser:
+    name: Agency browser journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install the Chromium revision specified by the Playwright lockfile
+        run: npx --no-install playwright-core install --with-deps --only-shell chromium
+      - name: Verify login, mobile navigation and module restrictions
+        run: node tests/browser/agencyWorkspace.mjs
+      - name: Open the existing operator's calendar as an administrator and a team member
+        run: node tests/browser/operationalCalendarMailbox.mjs
+      - name: Verify a corrected work session refreshes its task
+        run: node tests/browser/taskTimeCorrectionPanel.mjs
+      - name: Verify agency identity, client directory and public proposals
+        run: |
+          node tests/browser/agencyBranding.mjs
+          node tests/browser/agencyClientOperator.mjs
+          node tests/browser/agencyQuotationBrand.mjs
+          node tests/browser/agencyCommercialRequest.mjs
+          node --test tests/browser/teamInitialAccess.mjs
+
   validate:
+    # Keep the existing full database and build suite on the release branches.
+    if: contains(fromJSON('["main","master"]'), github.base_ref || github.ref_name)
     name: Build and Test
     runs-on: ubuntu-latest
 
@@ -31,7 +56,7 @@ jobs:
           --health-retries 5
 
       governance-postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_USER: governance_test
           POSTGRES_DB: governance_test
@@ -52,12 +77,24 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
+
+      - name: Check organization against the base revision
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # After a force push, the old tip can be outside the current branch history.
+          if [[ "$BASE_REVISION" != 0000000000000000000000000000000000000000 ]] && ! git cat-file -e "$BASE_REVISION^{commit}"; then
+            git fetch --no-tags origin "$BASE_REVISION"
+          fi
+          node scripts/check-organization.mjs "$BASE_REVISION"
 
       - name: Install Dependencies
         run: npm ci
@@ -70,6 +107,26 @@ jobs:
 
       - name: Provision Test Schema
         run: npx prisma db push
+
+      - name: Verify release against current Prisma model, adoption and retry
+        env:
+          TEST_DATABASE_URL: postgresql://recognition_test@127.0.0.1:55448/recognition_test
+        run: node --test tests/databaseRelease.integration.mjs
+
+      - name: Verify two independent agency installations
+        env:
+          TEST_DATABASE_URL: postgresql://recognition_test@127.0.0.1:55448/recognition_test
+        run: node --test tests/agencyPilot.integration.mjs
+
+      - name: Verify agency adoption on PostgreSQL 17
+        env:
+          DATABASE_URL: postgresql://governance_test@127.0.0.1:55449/intelligence_model_test_17
+          TEST_DATABASE_URL: postgresql://governance_test@127.0.0.1:55449/intelligence_model_test_17
+        run: |
+          createdb -h 127.0.0.1 -p 55449 -U governance_test intelligence_model_test_17
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION vector'
+          npx prisma db push
+          node --test tests/databaseRelease.integration.mjs
 
       # The component suites build their bundles under output/, which is
       # gitignored and therefore absent from a clean checkout.

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import prisma from '../lib/prisma.js';
 import { sniffMediaType } from '../lib/fileSignature.js';
+import { quotationIssuer } from './quotationAgencyIssuer.js';
 import { MAX_QUOTATION_FILES, MAX_QUOTATION_FILE_BYTES, formatFileSize } from '../lib/quotationAttachments.js';
 import { deleteFromS3, getFromS3Stream, getS3ObjectBuffer, putS3Object } from './s3Service.js';
 
@@ -127,8 +128,9 @@ const streamFile = async (res, row, get) => {
 
 /** El cliente baja un adjunto desde el enlace de su propuesta. */
 export const servePublicQuotationFile = async (req, res, { db = prisma, storage = { get: getFromS3Stream } } = {}) => {
-    const quotation = await db.quotation.findUnique({ where: { uuid_slug: req.params.uuid_slug }, select: { id: true, status: true } });
+    const quotation = await db.quotation.findUnique({ where: { uuid_slug: req.params.uuid_slug }, select: { id: true, status: true, emisor_type: true, terms_and_conditions: true, items: true, discount_label: true, proposal_details: true } });
     if (!quotation || !PUBLIC_STATUSES.includes(quotation.status)) return res.status(404).json({ error: 'Archivo no encontrado.' });
+    quotationIssuer(quotation);
     const row = await db.quotationFile.findUnique({ where: { id: req.params.fileId } });
     if (!row || row.quotationId !== quotation.id) return res.status(404).json({ error: 'Archivo no encontrado.' });
     return streamFile(res, row, storage.get);

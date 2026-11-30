@@ -218,3 +218,26 @@ test('el formulario rechaza fechas inválidas, cantidades negativas y campos de 
     { deliverables: [{ id: 'x', label: 'x', quantity: -1 }] }, { sourceSnapshot: { quotationId: 'otra' } }, { review: 'true' },
   ]) await assert.rejects(service.updateProjectOperation(db, 'c1', row.id, edit(row, extra), USER), { status: 400 });
 });
+
+// Rodny, 30 de noviembre de 2026: «Elisa cargó el contrato y creó como un servicio independiente, debía avisarle cuando
+// fue entregado ese servicio para poder cobrarlo». Marcar el proyecto como entregado le avisa a Administrativa.
+test('marcar un proyecto como entregado le avisa a Administrativa una sola vez; deshacerlo no avisa', async () => {
+  const { db, row } = await prepared();
+  const bells = [], band = [];
+  const options = { now: NOW, notify: async data => { bells.push(data); return { id: `n${bells.length}` }; },
+    queueBand: async (_db, data) => { band.push(data); return data; }, administrative: async () => ['u-elisa'], log: () => {} };
+  const saved = await service.setProjectDelivered(db, 'c1', row.id, { delivered: true }, USER, options);
+  assert.equal(new Date(saved.deliveredAt).getTime(), NOW.getTime());
+  assert.equal(saved.deliveredBy, 'PM actual');
+  assert.deepEqual(band.map(item => [item.userId, item.kind, item.subjectId, item.url, item.notificationId]), [['u-elisa', 'CICLO_ENTREGA', `ENTREGA:${row.id}`, '/financiero?tab=cartera', 'n1']]);
+  assert.match(band[0].message, /«Presencia digital» se entregó: emite su cuenta de cobro/);
+  assert.equal(bells[0].type, 'FACTURACION_ENTREGA');
+  await service.setProjectDelivered(db, 'c1', row.id, { delivered: true }, USER, options);
+  assert.equal(band.length, 1, 'marcarlo otra vez no repite el aviso');
+  const undone = await service.setProjectDelivered(db, 'c1', row.id, { delivered: false }, USER, options);
+  assert.equal(undone.deliveredAt, null);
+  assert.equal(band.length, 1);
+  assert.equal(db.audits.at(-1).entityType, 'ProjectOperation');
+  db.forms[0].status = 'PENDIENTE';
+  await assert.rejects(service.setProjectDelivered(db, 'c1', row.id, { delivered: true }, USER, options), /todavía no ha habilitado/);
+});

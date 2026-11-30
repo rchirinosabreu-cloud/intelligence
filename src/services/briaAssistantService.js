@@ -45,6 +45,7 @@ import { getDailyReadingService } from './dailyReadingService.js';
 import { briaInvestigationTools } from './briaInvestigationTools.js';
 import { getBriaNotebookService } from './briaNotebookService.js';
 import { getQuickBrain } from './briaQuickBrain.js';
+import { quickRecentAction } from '../lib/briaQuick.js';
 import { liveTaskState, createLiveStateCache } from '../lib/briaLiveState.js';
 import { DECISION_MEMORY_TTL_MS } from '../lib/briaDecisionMemory.js';
 import { isManagerRole } from '../config/security.js';
@@ -188,7 +189,7 @@ export const createBriaAssistantService = ({
           ...(dayReader ? { liveDay: () => dayCache(person.userId, () => dayReader(user, now())) } : {}),
           ...(decisionBook ? { decisionMemory: () => bookCache(user.id, () => decisionBook.decisionMemory(user)) } : {}),
           ...(ownTasks ? { dayBrief: () => ownTasks.run({}, { db, person, today: bogotaDate(now()), now }) } : {}),
-          ...context, selectionTurn, investigation, pendingAction, taskAttachments, chatAttachments, taskEvidence, taskDefaults, revalidate, session, reviewRequested }
+          ...context, recentAction: quickRecentAction(history), selectionTurn, investigation, pendingAction, taskAttachments, chatAttachments, taskEvidence, taskDefaults, revalidate, session, reviewRequested }
       });
       // El motivo técnico de un fallo se queda en el registro del servidor; al navegador solo va qué falló.
       await revalidate();

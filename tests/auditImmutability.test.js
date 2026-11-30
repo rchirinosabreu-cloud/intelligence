@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -72,14 +73,10 @@ test('las columnas que una llave foránea pone en NULL coinciden con el esquema 
     }
 });
 
-test('el arranque protege los registros después de crear todas las tablas', async () => {
-    const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-    const steps = pkg.scripts.start.split('&&').map((step) => step.trim());
-    const index = steps.indexOf('node scripts/ensure-audit-immutability.js');
-    assert.ok(index > 0, 'encadenado en start');
-    const lastEnsure = steps.findLastIndex((step) => /ensure-.*\.js$/.test(step) && !step.includes('audit-immutability'));
-    assert.ok(index > lastEnsure, 'después de todos los ensure');
-    assert.ok(index < steps.indexOf('node server.js'));
+test('la migración protege los registros después de crear todas las tablas', async () => {
+    const schemaSteps = releaseSteps.filter(step => step.startsWith('ensure-'));
+    assert.ok(schemaSteps.length > 1);
+    assert.equal(schemaSteps.at(-1), 'ensure-audit-immutability.js');
 });
 
 const fakePgPool = () => {

@@ -33,9 +33,9 @@ function LeagueSummary({ busy, error, onFinish }) {
       <p className="mt-2 text-xs font-medium text-brand-cyan-deep dark:text-brand-cyan">Novedades · desde el lunes 23 de noviembre</p>
       <h2 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight text-zinc-900 outline-none dark:text-zinc-100">El buen trabajo suma</h2>
       <p className="mt-3 text-sm leading-6 text-zinc-600 dark:text-zinc-300">Ajustamos las reglas para que todas las áreas tengan la misma oportunidad de sumar.</p>
-      <div data-welcome-team className="mt-5 flex h-28 items-end justify-center gap-2 overflow-hidden rounded-3xl bg-brand-cyan/10 px-3 pt-4 dark:bg-brand-cyan/10" aria-label="El equipo al frente">
+      {Object.keys(pixelAvatars).length > 0 && <div data-welcome-team className="mt-5 flex h-28 items-end justify-center gap-2 overflow-hidden rounded-3xl bg-brand-cyan/10 px-3 pt-4 dark:bg-brand-cyan/10" aria-label="El equipo al frente">
         {team.map(([key, name]) => <img key={key} src={pixelAvatars[key]} alt={name} draggable={false} className={`max-w-[18%] shrink-0 object-contain [image-rendering:pixelated] ${key === 'rodny' ? 'h-20' : 'h-16'}`} />)}
-      </div>
+      </div>}
       <h3 className="mb-1 mt-6 text-base font-bold text-zinc-900 dark:text-zinc-100">Lo que cambia</h3>
       <ul data-welcome-changes className="divide-y divide-zinc-200 dark:divide-white/10">
         {changes.map(({ title, detail, points, icon: Icon }) => <li key={title} className="flex items-start gap-3 py-3.5">

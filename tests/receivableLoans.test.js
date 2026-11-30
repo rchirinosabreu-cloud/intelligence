@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import {
     LOAN_COUNTERPARTY_TYPES,
@@ -287,7 +288,7 @@ test('los préstamos que ya estaban en Movimientos se llevan a Cartera con un sc
     assert.match(script, /loanReceivable: \{ is: null \}/);
 });
 
-test('el esquema, el arranque, el catálogo de Bria y la ruta conocen los préstamos', () => {
+test('el esquema, la migración, el catálogo de Bria y la ruta conocen los préstamos', () => {
     const schema = read('../prisma/schema.prisma');
     assert.match(schema, /model AccountsReceivable \{[\s\S]*clientId\s+String\?/, 'un préstamo a un colaborador no tiene cliente');
     assert.match(schema, /model AccountsReceivable \{[\s\S]*kind\s+String\s+@default\("CLIENTE"\)/);
@@ -300,7 +301,7 @@ test('el esquema, el arranque, el catálogo de Bria y la ruta conocen los prést
     assert.match(ensure, /ADD COLUMN IF NOT EXISTS "kind" TEXT NOT NULL DEFAULT 'CLIENTE'/);
     assert.match(ensure, /ADD COLUMN IF NOT EXISTS "loanRecordId" TEXT/);
     assert.match(ensure, /CREATE UNIQUE INDEX IF NOT EXISTS "AccountsReceivable_loanRecordId_key"/);
-    assert.match(JSON.parse(read('../package.json')).scripts.start, /ensure-receivable-loans-schema\.js/);
+    assert.ok(releaseSteps.includes('ensure-receivable-loans-schema.js'));
     assert.match(read('../src/lib/platformCatalog.js'), /'POST \/financials\/loans'/);
     assert.match(read('../src/routes/api/financials.js'), /'\/loans', requireFinancialWrite/);
 });
@@ -319,4 +320,16 @@ test('la pantalla registra préstamos y rotula los reintegros', () => {
     assert.match(dialog, /MoneyInput/);
     assert.match(payment, /isLoanReceivable\(debt\)/, 'el pago de un préstamo no pide concepto: es reintegro');
     assert.match(payment, /reintegro/i);
+});
+
+// Rodny, 30 de noviembre de 2026: «en la parte de préstamos no se puede cargar los comprobantes de las transferencias».
+test('el comprobante de la transferencia del préstamo se sube al registrarlo y desde su tarjeta en Cartera', () => {
+    const readFileSync = (file) => fs.readFileSync(file, 'utf8');
+    const dialog = readFileSync('src/components/modules/financial/ReceivableLoanDialog.jsx');
+    const dashboard = readFileSync('src/components/modules/FinancialDashboard.jsx');
+    const controller = readFileSync('src/controllers/financialController.js');
+    assert.match(dialog, /Comprobante de la transferencia/);
+    assert.match(dashboard, /uploadRecordDocument\(result\?\.financialRecord\?\.id \|\| result\?\.receivable\?\.loanRecordId, file\)/);
+    assert.match(dashboard, /<RecordDocumentsInline recordId=\{debt\.loanRecordId\} documents=\{debt\.loanRecord\.documents \|\| \[\]\}/);
+    assert.match(controller, /documents: \(receivable\.loanRecord\.documents \|\| \[\]\)\.map/);
 });

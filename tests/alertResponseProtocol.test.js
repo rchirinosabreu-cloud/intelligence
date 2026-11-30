@@ -72,7 +72,7 @@ test('una fuente de publicaciones que falla no acredita resolución ni entrega u
 });
 
 test('el catálogo vigente declara origen y efecto; solo CRM/cartera admiten registrar gestión',()=>{
-  assert.equal(Object.keys(NOTICE_RESPONSE_POLICIES).length,21);
+  assert.equal(Object.keys(NOTICE_RESPONSE_POLICIES).length,22); // CICLO_ENTREGA (30 de noviembre de 2026): un proyecto entregado para cobrar.
   for(const [kind,policy] of Object.entries(NOTICE_RESPONSE_POLICIES)){
     assert.ok(policy.source && policy.explanation && policy.openLabel);
     assert.ok(noticeAllows({kind},policy.family === 'ANNOUNCEMENT' ? 'preview' : 'open'));

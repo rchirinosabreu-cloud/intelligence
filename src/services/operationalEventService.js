@@ -1,3 +1,5 @@
+import { agencyTimeZone, wallTimeToIso } from '../lib/agencyTime.js';
+import { addCivilDays, agencyCalendarDay, agencyOffsetDateTime, startOfAgencyDay } from '../lib/agencyCalendar.js';
 import prisma from '../lib/prisma.js';
 import { google } from 'googleapis';
 import {
@@ -112,11 +114,7 @@ export const validateOperationalEventSchedule = (data, current = null, now = new
   const isAllDay = Boolean(data.isAllDay ?? current?.isAllDay);
   // Existing history remains editable without changing its original schedule.
   if (current && startAt.getTime() === new Date(current.startAt).getTime() && isAllDay === Boolean(current.isAllDay)) return;
-  const bogotaDay = value => {
-    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(value);
-    return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
-  };
-  const isPast = isAllDay ? bogotaDay(startAt) < bogotaDay(now) : startAt.getTime() < now.getTime();
+  const isPast = isAllDay ? agencyCalendarDay(startAt) < agencyCalendarDay(now) : startAt.getTime() < now.getTime();
   if (isPast) throw createOperationalEventError('INVALID_EVENT_PAST', 'No puedes elegir una fecha y hora que ya pasó');
 };
 
@@ -166,25 +164,6 @@ export const validateOperationalEventInput = (data = {}, current = {}) => {
   return { ...range, title: String(title).trim(), type, recurrence };
 };
 
-const formatGoogleDateTimeInBogota = (value) => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23'
-  }).formatToParts(new Date(value)).reduce((acc, part) => {
-    if (part.type !== 'literal') acc[part.type] = part.value;
-    return acc;
-  }, {});
-
-  const hour = parts.hour === '24' ? '00' : parts.hour;
-  return `${parts.year}-${parts.month}-${parts.day}T${hour}:${parts.minute}:${parts.second}-05:00`;
-};
-
 export const getMeetLinkFromGoogleEvent = (event) => {
   if (event.hangoutLink) return event.hangoutLink;
   const videoEntry = event.conferenceData?.entryPoints?.find(entry => entry.entryPointType === 'video');
@@ -210,8 +189,8 @@ export const mapGoogleEventDates = (event) => {
   const isAllDay = Boolean(event.start?.date && event.end?.date);
   return {
     isAllDay,
-    startAt: new Date(event.start?.dateTime || `${event.start?.date}T00:00:00.000-05:00`),
-    endAt: new Date(event.end?.dateTime || `${event.end?.date}T00:00:00.000-05:00`)
+    startAt: new Date(event.start?.dateTime || startOfAgencyDay(event.start?.date) || NaN),
+    endAt: new Date(event.end?.dateTime || startOfAgencyDay(event.end?.date) || NaN)
   };
 };
 
@@ -294,17 +273,6 @@ export const buildGoogleRecurrence = (event) => {
   return [`RRULE:FREQ=WEEKLY${until ? `;UNTIL=${until}` : ''}`];
 };
 
-const formatGoogleAllDayDate = value => {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(new Date(value));
-  const part = type => parts.find(item => item.type === type)?.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
-};
-
 const stripManagedMeetLine = value => String(value || '')
   .replace(/^Google Meet:\s*https:\/\/meet\.google\.com\/[a-z0-9-]+\s*$/gim, '')
   .replace(/\n{3,}/g, '\n\n')
@@ -315,11 +283,11 @@ export const buildGoogleEventPayload = (event, { operation = 'insert' } = {}) =>
   description: [stripManagedMeetLine(event.description), event.meetingLink ? `Google Meet: ${event.meetingLink}` : ''].filter(Boolean).join('\n\n'),
   ...(event.meetingLink ? { location: event.meetingLink } : operation === 'patch' ? { location: null } : {}),
   start: isAllDayRange(event)
-    ? { date: formatGoogleAllDayDate(event.startAt), ...(operation === 'patch' ? { dateTime: null, timeZone: null } : {}) }
-    : { ...(operation === 'patch' ? { date: null } : {}), dateTime: event.googleTimeZone && event.googleTimeZone !== 'America/Bogota' ? new Date(event.startAt).toISOString() : formatGoogleDateTimeInBogota(event.startAt), timeZone: event.googleTimeZone || 'America/Bogota' },
+    ? { date: agencyCalendarDay(event.startAt), ...(operation === 'patch' ? { dateTime: null, timeZone: null } : {}) }
+    : { ...(operation === 'patch' ? { date: null } : {}), dateTime: event.googleTimeZone && event.googleTimeZone !== agencyTimeZone() ? new Date(event.startAt).toISOString() : agencyOffsetDateTime(event.startAt), timeZone: event.googleTimeZone || agencyTimeZone() },
   end: isAllDayRange(event)
-    ? { date: formatGoogleAllDayDate(event.endAt), ...(operation === 'patch' ? { dateTime: null, timeZone: null } : {}) }
-    : { ...(operation === 'patch' ? { date: null } : {}), dateTime: event.googleTimeZone && event.googleTimeZone !== 'America/Bogota' ? new Date(event.endAt).toISOString() : formatGoogleDateTimeInBogota(event.endAt), timeZone: event.googleTimeZone || 'America/Bogota' },
+    ? { date: agencyCalendarDay(event.endAt), ...(operation === 'patch' ? { dateTime: null, timeZone: null } : {}) }
+    : { ...(operation === 'patch' ? { date: null } : {}), dateTime: event.googleTimeZone && event.googleTimeZone !== agencyTimeZone() ? new Date(event.endAt).toISOString() : agencyOffsetDateTime(event.endAt), timeZone: event.googleTimeZone || agencyTimeZone() },
   attendees: event.attendeeEmails.map(email => ({ email,
     ...(['accepted', 'declined', 'tentative', 'needsAction'].includes(event.attendeeResponses?.[email])
       ? { responseStatus: event.attendeeResponses[email] } : {})
@@ -353,20 +321,15 @@ const googleWallClockDate = (value, timeZone) => {
   return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second)));
 };
 const googleWallClockToInstant = (value, timeZone) => {
-  const desired = new Date(value).getTime();
-  let candidate = desired;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const correction = desired - googleWallClockDate(candidate, timeZone).getTime();
-    if (!correction) break;
-    candidate += correction;
-  }
-  return new Date(candidate);
+  const civil = value.toISOString();
+  const instant = wallTimeToIso(civil.slice(0, 10), civil.slice(11, 19), timeZone);
+  return instant ? new Date(instant) : null;
 };
 const recurrenceDateText = value => new Date(value).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 const parseRecurrenceDate = value => new Date(`${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}T${value.length > 8 ? `${value.slice(9, 11)}:${value.slice(11, 13)}:${value.slice(13, 15)}` : '00:00:00'}Z`);
 
 const getGoogleOccurrenceStarts = (event, rangeStart, rangeEnd) => {
-  const timeZone = event.googleTimeZone || 'America/Bogota';
+  const timeZone = event.isAllDay ? agencyTimeZone() : event.googleTimeZone || agencyTimeZone();
   if ((event.googleRecurrence || []).some(line => /(?:^|;)FREQ=(SECONDLY|MINUTELY|HOURLY)(?:;|$)/.test(line.replace(/^RRULE:/, '')))) {
     throw createOperationalEventError('GOOGLE_CALENDAR_RECURRENCE_LIMIT', `La recurrencia de «${event.title || event.id}» es demasiado frecuente para mostrarla. Ajusta la regla en Google Calendar.`);
   }
@@ -378,11 +341,12 @@ const getGoogleOccurrenceStarts = (event, rangeStart, rangeEnd) => {
     const dates = match[3].split(',').map(date => {
       const parsed = parseRecurrenceDate(date);
       const instant = date.endsWith('Z') ? parsed : googleWallClockToInstant(parsed, sourceZone);
-      return recurrenceDateText(googleWallClockDate(instant, timeZone));
+      return instant ? recurrenceDateText(googleWallClockDate(instant, timeZone)) : null;
     });
-    return `${match[1]}:${dates.join(',')}`;
+    return dates.some(Boolean) ? `${match[1]}:${dates.filter(Boolean).join(',')}` : null;
   });
-  const set = rrule.rrulestr([`DTSTART:${recurrenceDateText(googleWallClockDate(event.startAt, timeZone))}`, ...rules].join('\n'), { forceset: true });
+  const firstWall = googleWallClockDate(event.startAt, timeZone);
+  const set = rrule.rrulestr([`DTSTART:${recurrenceDateText(firstWall)}`, ...rules.filter(Boolean)].join('\n'), { forceset: true });
   const duration = new Date(event.endAt) - new Date(event.startAt);
   const pad = 2 * 24 * 60 * 60 * 1000;
   let count = 0;
@@ -392,14 +356,18 @@ const getGoogleOccurrenceStarts = (event, rangeStart, rangeEnd) => {
     return true;
   });
   return occurrences
-    .map(date => googleWallClockToInstant(date, timeZone))
-    .filter(date => date <= rangeEnd && date.getTime() + duration >= rangeStart.getTime());
+    .map(date => {
+      if (date.getTime() === firstWall.getTime()) return new Date(event.startAt);
+      if (!event.isAllDay) return googleWallClockToInstant(date, timeZone);
+      const start = startOfAgencyDay(date.toISOString().slice(0, 10), timeZone);
+      return start ? new Date(start) : null;
+    })
+    .filter(date => date && date <= rangeEnd && date.getTime() + duration + (event.isAllDay ? 86400000 : 0) >= rangeStart.getTime());
 };
 
 export const expandOperationalEventOccurrences = (events = [], start, end) => {
   const rangeStart = new Date(start);
   const rangeEnd = new Date(end);
-  const weekMs = 7 * 24 * 60 * 60 * 1000;
   const expanded = [];
   const exceptions = events.filter(event => event.googleRecurringEventId && event.googleOriginalStartAt);
   const cancelledMasters = events.filter(event => !event.googleRecurringEventId && event.googleSyncStatus !== 'MERGED' && (
@@ -421,33 +389,15 @@ export const expandOperationalEventOccurrences = (events = [], start, end) => {
     }
 
     const duration = seriesEnd.getTime() - seriesStart.getTime();
-    if (event.recurrence === 'GOOGLE' || event.googleTimeZone || event.googleRecurrence?.length) {
-      for (const occurrenceStart of getGoogleOccurrenceStarts(event, rangeStart, rangeEnd)) {
-        if (!isExcluded(event, occurrenceStart)) expanded.push({ ...event, startAt: occurrenceStart, endAt: new Date(occurrenceStart.getTime() + duration), seriesStartAt: seriesStart, seriesEndAt: seriesEnd, isRecurrenceOccurrence: true, occurrenceKey: `${event.id}:${occurrenceStart.toISOString()}` });
-      }
-      continue;
-    }
-    const recurrenceEnd = event.recurrenceEnd ? new Date(event.recurrenceEnd) : null;
-    let occurrenceStart = new Date(seriesStart);
-    if (occurrenceStart.getTime() + duration < rangeStart.getTime()) {
-      const elapsedWeeks = Math.max(0, Math.floor((rangeStart.getTime() - occurrenceStart.getTime() - duration) / weekMs));
-      occurrenceStart = new Date(occurrenceStart.getTime() + elapsedWeeks * weekMs);
-      while (occurrenceStart.getTime() + duration < rangeStart.getTime()) {
-        occurrenceStart = new Date(occurrenceStart.getTime() + weekMs);
-      }
-    }
-
-    while (occurrenceStart <= rangeEnd && (!recurrenceEnd || occurrenceStart <= recurrenceEnd)) {
-      if (!isExcluded(event, occurrenceStart)) expanded.push({
-        ...event,
-        startAt: new Date(occurrenceStart),
-        endAt: new Date(occurrenceStart.getTime() + duration),
-        seriesStartAt: seriesStart,
-        seriesEndAt: seriesEnd,
-        isRecurrenceOccurrence: true,
+    const civilDays = event.isAllDay ? (Date.parse(agencyCalendarDay(seriesEnd)) - Date.parse(agencyCalendarDay(seriesStart))) / 86400000 : null;
+    for (const occurrenceStart of getGoogleOccurrenceStarts(event, rangeStart, rangeEnd)) {
+      const occurrenceEnd = civilDays === null ? new Date(occurrenceStart.getTime() + duration)
+        : new Date(startOfAgencyDay(addCivilDays(agencyCalendarDay(occurrenceStart), civilDays)));
+      if (occurrenceEnd >= rangeStart && !isExcluded(event, occurrenceStart)) expanded.push({
+        ...event, startAt: occurrenceStart, endAt: occurrenceEnd,
+        seriesStartAt: seriesStart, seriesEndAt: seriesEnd, isRecurrenceOccurrence: true,
         occurrenceKey: `${event.id}:${occurrenceStart.toISOString()}`
       });
-      occurrenceStart = new Date(occurrenceStart.getTime() + weekMs);
     }
   }
 
@@ -516,12 +466,12 @@ export async function syncOperationalEventToGoogle(event, {
   db = prisma,
   authorize = getAuthorizedGoogleOAuthClient,
   createCalendar = oauth2Client => google.calendar({ version: 'v3', auth: oauth2Client }),
-  lock = withCalendarSyncLock
+  lock = withCalendarSyncLock, governance
 } = {}) {
-  return lock(() => syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar }));
+  return lock(() => syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar, governance }));
 }
 
-async function syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar }) {
+async function syncOperationalEventToGoogleUnlocked(event, { db, authorize, createCalendar, governance }) {
   if (event.googleCancelled || ['DELETED', 'MERGED'].includes(event.googleSyncStatus)) throw createOperationalEventError('EVENT_NOT_FOUND', 'El evento ya no está activo.');
   const targetLink = event.googleLinks?.find(link => link.isOrganizer) || event.googleLinks?.[0];
   const auth = await authorize(targetLink?.connectionId || event.googleConnectionId || null);
@@ -541,13 +491,13 @@ async function syncOperationalEventToGoogleUnlocked(event, { db, authorize, crea
           conferenceDataVersion: 1,
           sendUpdates: 'all',
           requestBody: payload
-        }, getGooglePatchOptions(targetLink, event))
+        }, getGooglePatchOptions(targetLink, event), { governance })
       : await insertGoogleEventReliably(calendar, {
           calendarId,
           conferenceDataVersion: 1,
           sendUpdates: 'all',
           requestBody: { ...payload, id: googleEventIdFor(event.id) }
-        });
+        }, { governance });
 
     const googleEvent = response.data;
     googleWriteCompleted = true;
@@ -728,7 +678,7 @@ export async function importGoogleCalendarEvent(googleEvent, connection, teamMem
       ...toOperationalEventDataFromGoogle(normalized, calendarId, connection.id, teamMembers),
       googleRecurringEventId: googleEvent.recurringEventId || null,
       googleOriginalStartAt: originalStartAt,
-      googleTimeZone: googleEvent.start?.timeZone || existing?.googleTimeZone || 'America/Bogota',
+      googleTimeZone: googleEvent.start?.timeZone || existing?.googleTimeZone || agencyTimeZone(),
       googleCancelled: cancelledInstance
     };
     if (!Number.isFinite(googleData.startAt.getTime()) || !Number.isFinite(googleData.endAt.getTime())) {

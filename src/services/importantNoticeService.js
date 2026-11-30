@@ -19,12 +19,13 @@ import { collectionStillDue, collectionNoticeReceivableIds } from './collectionS
 import { hasCollectionActivitySince, recordCollectionActivity } from './collectionActivityService.js';
 import { NOTICE_ARCHIVE_OUTCOME, isFollowUpChannel, isReviewOutcome, pickCurrentNotice, snoozeUntil } from '../lib/importantNotices.js';
 import { isPlanNotice, parsePlanSubject, planNoticeText, isClosing } from '../lib/planCloseNotices.js';
-import { isCycleNotice, parseCycleSubject } from '../lib/contractCycleAlerts.js';
+import { isCycleNotice, parseCycleSubject, billingPendingNotice } from '../lib/contractCycleAlerts.js';
+import { issuedMonthsByClient, clientCycleBilled } from './cycleBillingState.js';
 import { isAdNotice } from '../lib/adBudgetNotices.js';
 import { clientOperationPlanPath } from '../lib/clientOperationAlerts.js';
 import { NOTICE_TRACE_EVENTS, noticeTraceDescription, noticeTraceMetadata } from '../lib/importantNoticeTrace.js';
 import { readOperationalNotices, syncOperationalNotices } from './operationalNoticeService.js';
-import { isOperationalNotice, operationalNoticeAcknowledges, operationalCycleSubject, isMidCycleReview } from '../lib/clientOperationalNotices.js';
+import { isOperationalNotice, operationalNoticeAcknowledges, operationalCycleSubject, isCycleReview } from '../lib/clientOperationalNotices.js';
 import { assertNoticeResponsePolicy, noticeAllows, noticeResponsePolicy } from '../lib/alertResponsePolicy.js';
 import { CRM_NOTICE_KINDS, nextFollowUpPlan, plannedNoticeProjection } from '../lib/crmNextFollowUp.js';
 export { readOperationalNotices };
@@ -48,8 +49,15 @@ const serialize = (notice, receivableIds, operation, sourceRevision) => ({
     ...(receivableIds ? { receivableIds } : {}),
     ...(sourceRevision ? { sourceRevision } : {}),
     ...(operation?.continuity ? { continuity: { ...operation.continuity, clientId: operation.clientId } } : {}),
-    ...(isOperationalNotice(notice) ? { operational: true, acknowledge: operationalNoticeAcknowledges(notice), actionLabel: 'Revisar operación' } : {})
+    ...(isOperationalNotice(notice) ? { operational: true, acknowledge: operationalNoticeAcknowledges(notice), actionLabel: 'Revisar operación' } : {}),
+    // El ciclo del aviso del cierre, para que su botón abra la confirmación de ese cierre en la ficha.
+    ...(cycleStartOf(notice) ? { cycleStart: cycleStartOf(notice) } : {})
 });
+const cycleStartOf = (notice) => {
+    if (notice?.kind !== 'OPERACION_CICLO') return null;
+    const start = String(notice.subjectId || '').split(':')[4];
+    return /^\d{4}-\d{2}-\d{2}$/.test(start || '') ? start : null;
+};
 
 const leadName = (lead) => lead?.company || lead?.contactName || null;
 // Los avisos de cartera (28 de octubre de 2026) son de un cliente de fee mensual o de una cuenta de un servicio puntual.
@@ -170,11 +178,52 @@ export const plannedFollowUpStartedAt = async (db, leadId, fallback) => {
  * registró el contrato siguiente o se confirmó que no renueva. Nada de eso se infiere de la cartera: emitir la cuenta
  * de cobro es decisión de Administrativa. Un resumen lo decide la persona.
  */
+// La facturación se cae sola cuando sale la cuenta de cobro del mes (Rodny, 30 de noviembre de 2026). El aviso de una
+// cuenta lee su último paso de facturación; el resumen, los pasos que salieron en el mismo pase que lo creó, y se
+// actualiza con las que siguen sin emitir.
+const BILLING_PASS_MS = 10 * 60 * 1000;
+const billingStillPending = async (db, notice) => {
+    if (typeof db.contractCycleAlert?.findMany !== 'function' || typeof db.clientContract?.findMany !== 'function') return null;
+    const subject = parseCycleSubject(notice.subjectId);
+    const created = new Date(notice.createdAt).getTime();
+    const steps = (await db.contractCycleAlert.findMany({
+        where: subject ? { contractId: subject.contractId, step: 'FACTURACION' } : { step: 'FACTURACION', sentAt: { gte: new Date(created - BILLING_PASS_MS) } },
+        orderBy: { sentAt: 'desc' }, select: { contractId: true, cycleKey: true, sentAt: true }
+    })).filter(row => subject || Math.abs(new Date(row.sentAt).getTime() - created) <= BILLING_PASS_MS);
+    const rows = subject ? steps.slice(0, 1) : steps;
+    if (!rows.length) return null;
+    const contracts = await db.clientContract.findMany({ where: { id: { in: rows.map(row => row.contractId) } }, select: { id: true, clientId: true, client: { select: { name: true } } } });
+    const byId = new Map(contracts.map(contract => [contract.id, contract]));
+    const today = new Date(created - 5 * 3600 * 1000).toISOString().slice(0, 10);
+    const issued = await issuedMonthsByClient(db, contracts.map(contract => contract.clientId), today);
+    const pending = rows.filter(row => byId.has(row.contractId) && !clientCycleBilled(issued, byId.get(row.contractId).clientId, row.cycleKey));
+    if (!pending.length) return { reason: 'FACTURADO', subject: subject ? byId.get(rows[0].contractId)?.client?.name || null : null };
+    if (subject || pending.length === rows.length) return null;
+    const next = billingPendingNotice(pending.map(row => byId.get(row.contractId).client?.name || 'un cliente'), today);
+    return next.label === notice.label && next.message === notice.message ? null : { refresh: next };
+};
+
+// Un proyecto entregado (30 de noviembre de 2026): se cae al deshacer la entrega o al emitir después una cuenta de
+// cobro de ese cliente.
+const deliveryStillPending = async (db, notice) => {
+    const projectId = /^ENTREGA:(.+)$/.exec(String(notice.subjectId || ''))?.[1];
+    if (!projectId || typeof db.projectOperation?.findUnique !== 'function') return null;
+    const project = await db.projectOperation.findUnique({ where: { id: projectId }, select: { id: true, clientId: true, title: true, deliveredAt: true } });
+    if (!project?.deliveredAt) return { reason: 'ENTREGA_DESHECHA', subject: project?.title || null };
+    const issued = await db.accountsReceivable.findFirst({ where: { clientId: project.clientId, kind: 'CLIENTE', issuedAt: { gte: new Date(project.deliveredAt) } }, select: { id: true } });
+    return issued ? { reason: 'FACTURADO', subject: project.title } : null;
+};
+
 const cycleStillNeeded = async (db, notice) => {
     if (db.user?.findUnique) {
         const user = await db.user.findUnique({ where: { id: notice.userId }, select: { isActive: true, role: true, modulePermissions: true, teamMember: { select: { isActive: true } } } });
         if (!user?.isActive || !user.teamMember?.isActive || !hasModulePermission(user, 'financiero')) return { reason: 'ACCESO_ACTUALIZADO' };
     }
+    if (notice.kind === 'CICLO_FACTURACION') {
+        const billing = await billingStillPending(db, notice);
+        if (billing) return billing;
+    }
+    if (notice.kind === 'CICLO_ENTREGA') return deliveryStillPending(db, notice);
     const subject = parseCycleSubject(notice.subjectId);
     if (!subject || typeof db.clientContract?.findUnique !== 'function') return null;
     const contract = await db.clientContract.findUnique({
@@ -449,7 +498,7 @@ export const followUpNotice = async (db = prisma, id, body = {}, actor, { crm = 
 /**
  * Acuse personal, nunca declaración de cumplimiento ni autorización de trabajo: «Recibido» en una suspensión o
  * reactivación; «Ya la revisé» en la facturación o la renovación de la banda de Administrativa; abrir la revisión de mitad
- * de ciclo del project manager (no el cierre, que se resuelve al confirmarlo en la ficha).
+ * de ciclo o el aviso del cierre del project manager (no el del día del corte, que se resuelve al confirmar el cierre).
  */
 export const acknowledgeNotice = async (db, id, actor, { now = new Date(), log } = {}) => noticeDecisionTransaction(db, async db => {
     const notice = await ownOpenNotice(db, id, actor, now, { action: 'acknowledge' });
@@ -459,7 +508,7 @@ export const acknowledgeNotice = async (db, id, actor, { now = new Date(), log }
         const fresh = await whyNotNeeded(db, notice, now);
         if (fresh?.reason) throw httpError(409, 'El contrato cambió. Actualiza el aviso.');
     }
-    const outcome = isCycleNotice(notice) || isMidCycleReview(notice) ? 'REVISADO' : 'RECIBIDO';
+    const outcome = isCycleNotice(notice) || isCycleReview(notice) ? 'REVISADO' : 'RECIBIDO';
     await resolve(db, notice, outcome, now);
     await traceNotice(db, NOTICE_TRACE_EVENTS.CLOSED, { notice, actor, subject: await readSubjectName(db, notice), extra: { outcome }, now, log });
     return { ok: true };

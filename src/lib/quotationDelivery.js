@@ -3,6 +3,8 @@
 // PDF»). Hasta ese día «Emitir» solo emitía y Elisa descargaba el PDF y lo mandaba a mano.
 //
 // Lógica pura: la usan el servidor (correo) y la pantalla (WhatsApp), y las pruebas.
+import { agencyAccentForeground, readAgencyBranding } from './agencyBranding.js';
+import { agencyTimeZone } from './agencyTime.js';
 import { LEGAL_ENTITY } from '../components/public/legalEntity.js';
 
 // Rodny, 12 de noviembre de 2026: las propuestas salen de contacto@ (verificado como «Enviar como» en la cuenta labs@
@@ -20,7 +22,7 @@ const firstName = (value) => String(value || '').trim().split(/\s+/)[0] || '';
 const formatDay = (value) => {
     if (!value) return null;
     const date = value instanceof Date ? value : new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', year: 'numeric' });
+    return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('es-CO', { timeZone: agencyTimeZone(), day: 'numeric', month: 'long', year: 'numeric' });
 };
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -45,8 +47,15 @@ const summaryRow = (label, value) => `
 
 const downloadsHtml = (downloads, paragraph) => downloads.length ? paragraph(`Estos archivos pesan demasiado para ir adjuntos; descárgalos aquí:<br>${downloads.map(file => `<a href="${escapeHtml(file.url)}" target="_blank" style="color:${EMAIL.cyanDeep};">${escapeHtml(file.name)}</a>`).join('<br>')}`) : '';
 
-const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, attachedNames = [], downloads = [] }) => {
+const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, attachedNames = [], downloads = [], agencyEmail, branding }) => {
     const href = escapeHtml(link);
+    const accent = agencyEmail && readAgencyBranding(branding)?.accentColor;
+    const logo = agencyEmail && branding?.logoUrl === '/api/agency-logo'
+        ? new URL('/api/agency-logo', link).href : null;
+    const bannerStart = accent || EMAIL.cyan;
+    const bannerEnd = accent || EMAIL.green;
+    const button = accent || EMAIL.cyanDeep;
+    const buttonText = accent ? agencyAccentForeground(accent) : '#FFFFFF';
     const paragraph = (content, extra = '') => `<p style="margin:0 0 16px;font-family:${EMAIL.font};font-size:16px;line-height:1.55;color:${EMAIL.text};${extra}">${content}</p>`;
     const rows = [
         summaryRow('Propuesta', escapeHtml(code)),
@@ -60,7 +69,7 @@ const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, att
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Propuesta ${escapeHtml(code)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+${agencyEmail ? '' : '<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">'}
 </head>
 <body style="margin:0;padding:0;background:${EMAIL.page};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Tu propuesta ${escapeHtml(code)} está lista para revisar y aceptar.</div>
@@ -68,10 +77,11 @@ const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, att
   <tr>
     <td align="center" style="padding:32px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:${EMAIL.card};border:1px solid ${EMAIL.border};border-radius:16px;overflow:hidden;">
-        <tr><td height="5" bgcolor="${EMAIL.cyan}" style="height:5px;line-height:5px;font-size:0;background:${EMAIL.cyan};background-image:linear-gradient(90deg,${EMAIL.cyan},${EMAIL.green});">&nbsp;</td></tr>
+        <tr><td height="5" bgcolor="${bannerStart}" style="height:5px;line-height:5px;font-size:0;background:${bannerStart};background-image:linear-gradient(90deg,${bannerStart},${bannerEnd});">&nbsp;</td></tr>
         <tr>
           <td style="padding:28px 40px 8px;">
-            <img src="${LOGO_URL}" width="168" alt="Brain Studio" style="display:block;width:168px;max-width:100%;height:auto;border:0;">
+            ${logo ? `<img src="${escapeHtml(logo)}" height="40" alt="" style="display:block;height:40px;max-width:100%;width:auto;border:0;margin-bottom:12px;">` : ''}
+            ${agencyEmail ? paragraph(escapeHtml(issuerName)) : `<img src="${LOGO_URL}" width="168" alt="Brain Studio" style="display:block;width:168px;max-width:100%;height:auto;border:0;">`}
           </td>
         </tr>
         <tr>
@@ -88,22 +98,22 @@ const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, att
             </table>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
               <tr>
-                <td bgcolor="${EMAIL.cyanDeep}" style="border-radius:10px;background:${EMAIL.cyanDeep};">
-                  <a href="${href}" target="_blank" style="display:inline-block;padding:15px 30px;font-family:${EMAIL.font};font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">Ver y aceptar la propuesta</a>
+                <td bgcolor="${button}" style="border-radius:10px;background:${button};">
+                  <a href="${href}" target="_blank" style="display:inline-block;padding:15px 30px;font-family:${EMAIL.font};font-size:16px;font-weight:700;color:${buttonText};text-decoration:none;border-radius:10px;">Ver y aceptar la propuesta</a>
                 </td>
               </tr>
             </table>
             ${paragraph(`¿El botón no abre? Copia este enlace en tu navegador:<br><a href="${href}" target="_blank" style="color:${EMAIL.cyanDeep};word-break:break-all;">${href}</a>`, `font-size:13px;color:${EMAIL.muted};`)}
             ${paragraph(attachedNames.length ? `Adjuntamos también el PDF por si prefieres leerla así, junto con ${attachedNames.length === 1 ? 'este archivo' : 'estos archivos'}: ${attachedNames.map(escapeHtml).join(', ')}.` : 'Adjuntamos también el PDF por si prefieres leerla así.')}
             ${downloadsHtml(downloads, paragraph)}
-            ${paragraph(`Cualquier duda, respóndenos a este correo o <a href="${AGENCY_WHATSAPP}" target="_blank" style="color:${EMAIL.cyanDeep};">escríbenos por WhatsApp</a>.`)}
+            ${paragraph(`Cualquier duda, respóndenos a este correo${agencyEmail ? '.' : ` o <a href="${AGENCY_WHATSAPP}" target="_blank" style="color:${EMAIL.cyanDeep};">escríbenos por WhatsApp</a>.`}`)}
             ${paragraph(`Un saludo,<br><strong>${escapeHtml(issuerName)}</strong>`, 'margin-bottom:28px;')}
           </td>
         </tr>
         <tr>
           <td style="padding:20px 40px 28px;border-top:1px solid ${EMAIL.border};font-family:${EMAIL.font};font-size:13px;line-height:1.6;color:${EMAIL.muted};">
-            Brain Studio · Cartagena de Indias, Colombia<br>
-            <a href="mailto:${QUOTATION_SENDER_ADDRESS}" style="color:${EMAIL.muted};">${QUOTATION_SENDER_ADDRESS}</a> · ${escapeHtml(LEGAL_ENTITY.phone)}
+            ${agencyEmail ? `<a href="mailto:${escapeHtml(agencyEmail)}">${escapeHtml(agencyEmail)}</a>` : `Brain Studio · Cartagena de Indias, Colombia<br>
+            <a href="mailto:${QUOTATION_SENDER_ADDRESS}" style="color:${EMAIL.muted};">${QUOTATION_SENDER_ADDRESS}</a> · ${escapeHtml(LEGAL_ENTITY.phone)}`}
           </td>
         </tr>
       </table>
@@ -115,7 +125,7 @@ const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, att
 };
 
 /** Lo que recibe el cliente: saludo por su nombre, el enlace para ver y aceptar, y el PDF adjunto. */
-export const proposalEmail = ({ consecutive, clientName, clientCompany, link, issuerName = 'Brain Studio', expiresAt = null, attachedNames = [], downloads = [] }) => {
+export const proposalEmail = ({ consecutive, clientName, clientCompany, link, issuerName = 'Brain Studio', expiresAt = null, attachedNames = [], downloads = [], agencyEmail = null, branding }) => {
     const code = quotationCode(consecutive);
     const name = firstName(clientName);
     const company = String(clientCompany || '').trim();
@@ -132,11 +142,11 @@ export const proposalEmail = ({ consecutive, clientName, clientCompany, link, is
         ...(downloads.length ? ['', 'Estos archivos pesan demasiado para ir adjuntos; descárgalos aquí:', ...downloads.map(file => `${file.name}: ${file.url}`)] : []),
         until ? `La propuesta tiene vigencia hasta el ${until}.` : null,
         '',
-        'Cualquier duda, respóndenos a este correo o escríbenos por WhatsApp.',
+        agencyEmail ? 'Cualquier duda, respóndenos a este correo.' : 'Cualquier duda, respóndenos a este correo o escríbenos por WhatsApp.',
         '',
         `${issuerName}`
     ].filter((line) => line !== null);
-    const html = proposalEmailHtml({ code, name, recipient: company || String(clientName || '').trim(), link, issuerName, until, attachedNames, downloads });
+    const html = proposalEmailHtml({ code, name, recipient: company || String(clientName || '').trim(), link, issuerName, until, attachedNames, downloads, agencyEmail, branding });
     return { subject, text: lines.join('\n'), html, attachmentName: `Propuesta_${code}.pdf` };
 };
 

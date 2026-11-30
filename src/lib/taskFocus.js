@@ -4,7 +4,8 @@
 // administradores y project managers pueden fijar o quitar la hora, y nunca quedan bloqueados.
 // Lógica pura, compartida por el servidor y la interfaz.
 
-const BOGOTA = 'America/Bogota';
+import { agencyOffsetDateTime } from './agencyCalendar.js';
+import { agencyTimeZone, wallTimeToIso } from './agencyTime.js';
 
 export const FOCUS_ACTIVE_STATUSES = Object.freeze(['PENDIENTE', 'EN_CURSO', 'DEVUELTA']);
 export const MANAGER_ROLES = Object.freeze(['ADMIN', 'PROJECT_MANAGER', 'PM']);
@@ -54,18 +55,26 @@ export const findInProgressTaskFor = (tasks, { assigneeUserId, exceptId } = {}) 
 export const bogotaTimeOf = (value) => {
   if (!value) return '';
   try {
-    return new Intl.DateTimeFormat('es-CO', { timeZone: BOGOTA, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+    return new Intl.DateTimeFormat('es-CO', { timeZone: agencyTimeZone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value));
   } catch {
     return '';
   }
 };
 
-/** 'YYYY-MM-DD' + 'HH:mm' en hora de Bogotá → instante ISO. Sin hora no hay compromiso. */
+/** 'YYYY-MM-DD' + 'HH:mm' en hora de la agencia → instante ISO. Sin hora no hay compromiso. */
 export const focusDeadlineIso = (dateKey, time) => {
   if (!dateKey || !time || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !/^\d{2}:\d{2}$/.test(time)) return null;
-  const date = new Date(`${dateKey}T${time}:00-05:00`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return wallTimeToIso(dateKey, time);
 };
+
+// Edits that leave the wall time untouched keep the original occurrence of a repeated hour.
+export function focusDeadlineForSave(day, time, previous = null) {
+  if (!day || !time) return null;
+  if (previous && agencyOffsetDateTime(previous)?.slice(0, 16) === day + 'T' + time) return previous;
+  const instant = focusDeadlineIso(day, time);
+  if (!instant) throw Object.assign(new Error('Esa hora no existe en la zona horaria de la agencia. Elige otra.'), { status: 400 });
+  return instant;
+}
 
 export const focusTimeFromIso = (value) => bogotaTimeOf(value);
 

@@ -1,3 +1,4 @@
+import { registerAgencyRoutes, registerAgencyDirectories } from './agencyModuleRoutes.js';
 import express from 'express';
 import { serveAnnouncementFile } from '../services/announcementFileService.js';
 import { receivesFiles } from '../lib/uploadMarker.js';
@@ -41,6 +42,7 @@ import { reportClientErrorHandler } from '../controllers/clientErrorController.j
 import { createRateLimiter } from '../config/security.js';
 
 const guardTask = requireTaskAccess();
+guardTask.resourcePolicy = 'visibilidad de la tarea';
 const clientErrorRateLimiter = createRateLimiter({
     windowMs: 15 * 60 * 1000,
     max: 30,
@@ -99,12 +101,15 @@ const commentUpload = multer({
     limits: { fileSize: MAX_COMMENT_FILE_BYTES, files: MAX_COMMENT_FILES }
 });
 
+registerAgencyRoutes(router);
+
 // --- Public Routes (No Auth) ---
 router.get('/public/parrilla/:token', publicController.getPublicPlan);
 router.get('/public/parrilla/:token/items/:id/final-assets/:assetId', publicController.getPublicFinalAssetById);
 router.post('/public/parrilla/:token/items/:id/approve', publicController.approvePublicItem);
 router.post('/public/parrilla/:token/items/:id/comment', publicController.commentPublicItem);
 // Public commercial request form → CRM opportunity. Rate limited by the /api/public limiter in server.js.
+router.get('/public/commercial-request/config', commercialRequestController.config);
 router.post('/public/commercial-request', express.json({ limit: '200kb' }), commercialRequestController.receive);
 router.use('/quotations', quotationsRouter);
 router.use('/services', servicesRouter);
@@ -160,6 +165,7 @@ router.get('/announcement-files/:id', (req, res) => serveAnnouncementFile(req, r
     if (!res.headersSent) res.status(error?.$metadata?.httpStatusCode === 404 || error?.name === 'NoSuchKey' ? 404 : 500).json({ error: 'No se pudo abrir el archivo.' });
 }));
 router.use(authenticateToken);
+registerAgencyDirectories(router, prisma);
 // Quién y desde qué módulo, para el registro de uso de IA del control de salida.
 router.use(aiRequestContextMiddleware);
 router.use('/team-chat', createTeamChatRouter());

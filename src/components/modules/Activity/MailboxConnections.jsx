@@ -1,3 +1,5 @@
+import { SHARED_MAILBOXES } from '../../../../config/installation.js';
+import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail, X } from '@/components/ui/icons';
@@ -6,8 +8,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'react-hot-toast';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 
-// Buzones compartidos que lee Bria (Rodny, 11 de octubre de 2026): social.brainstudio@gmail.com y
-// contacto@brainstudioagencia.com, conectados con una contraseña de aplicación que se pega una sola vez y viaja al
+// Los buzones se conectan mediante una contraseña de aplicación que se envía al
 // servidor, donde se sella con la llave de la bóveda. Administradores y project managers ven la lista; conectar,
 // probar y quitar es de administradores. El campo de la contraseña nunca se rellena desde el servidor.
 const request = async (suffix = '', { method = 'GET', body } = {}) => {
@@ -17,8 +18,7 @@ const request = async (suffix = '', { method = 'GET', body } = {}) => {
   if (!response.ok) { console.error('[MailboxConnections]', data); throw new Error(data.message || 'No se pudo completar la operación con el buzón.'); }
   return data;
 };
-const clock = (value) => { try { return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); } catch { return ''; } };
-const SUGGESTED = ['social.brainstudio@gmail.com', 'contacto@brainstudioagencia.com'];
+const clock = (value) => { try { return new Intl.DateTimeFormat('es-CO', { timeZone: agencyTimeZone(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); } catch { return ''; } };
 
 export default function MailboxConnections({ isAdmin = false, className }) {
   const queryClient = useQueryClient();
@@ -52,7 +52,7 @@ export default function MailboxConnections({ isAdmin = false, className }) {
     finally { setBusy(false); }
   };
   const status = (account) => !account.isActive ? { tone: 'bg-destructive', text: 'Pide reconectar' } : account.lastError ? { tone: 'bg-brand-yellow', text: 'Con error' } : account.lastReadAt ? { tone: 'bg-status-positive', text: `Leído ${clock(account.lastReadAt)}` } : { tone: 'bg-brand-cyan', text: 'Conectado' };
-  const missing = SUGGESTED.filter((address) => !accounts.some((account) => account.email === address));
+  const missing = SHARED_MAILBOXES.filter((address) => !accounts.some((account) => account.email === address));
 
   return (
     <section className={cn('rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/10 dark:bg-zinc-900', className)} aria-labelledby="mailbox-connections-title" data-mailbox-connections>
@@ -86,8 +86,8 @@ export default function MailboxConnections({ isAdmin = false, className }) {
         <form onSubmit={connect} className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-white/10 dark:bg-zinc-950" data-mailbox-form>
           <p className="text-xs leading-5 text-zinc-600 dark:text-zinc-300">En la cuenta de Google: Seguridad → Verificación en dos pasos → Contraseñas de aplicaciones. Crea una para «Intelligence» y pégala aquí; se guarda cifrada y no vuelve a mostrarse.</p>
           <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-200"><span className="block">Correo del buzón</span>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} list="mailbox-suggested" placeholder="social.brainstudio@gmail.com" className="mt-1 min-h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm font-normal text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100" />
-            <datalist id="mailbox-suggested">{SUGGESTED.map((address) => <option key={address} value={address} />)}</datalist>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} list="mailbox-suggested" placeholder={SHARED_MAILBOXES[0] || 'equipo@agencia.example'} className="mt-1 min-h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm font-normal text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100" />
+            <datalist id="mailbox-suggested">{SHARED_MAILBOXES.map((address) => <option key={address} value={address} />)}</datalist>
           </label>
           <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-200"><span className="block">Etiqueta (opcional)</span>
             <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="Social, Contacto…" className="mt-1 min-h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm font-normal text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100" />

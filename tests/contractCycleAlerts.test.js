@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contractCycleAlerts, cycleAlertText, cycleDigestText } from '../src/lib/contractCycleAlerts.js';
+import { contractCycleAlerts, cycleAlertText, cycleDigestText, isCycleBilled } from '../src/lib/contractCycleAlerts.js';
 import { currentContracts, runContractCycleAlerts } from '../src/services/contractCycleAlertService.js';
 
 // Punto 5 de la solicitud de Elisa (29 de octubre de 2026): avisos antes del cierre de cada mes y antes de que termine el
@@ -117,7 +117,7 @@ test('más de tres cuentas van a la banda en un solo aviso del mes; un aviso de 
     const db = fakeDb(['a', 'b', 'c', 'd', 'e'].map((id) => contract({ id: `k-${id}`, clientId: id, client: clientOf(id) })));
     const { bells, band } = await run(db);
     assert.deepEqual(band.map((item) => [item.kind, item.subjectId]), [['CICLO_FACTURACION', 'CICLO:RESUMEN:2026-10']]);
-    assert.match(band[0].message, /^5 cuentas cierran el mes en dos días: revisa su facturación/);
+    assert.match(band[0].message, /^5 cuentas están cerrando el mes sin su cuenta de cobro emitida: revisa su facturación/);
     assert.equal(bells.filter((bell) => bell.userId === 'u-elisa').length, 1);
 
     const failing = fakeDb([contract({ client: clientOf('c-1') })]);
@@ -177,4 +177,25 @@ test('más de tres avisos del mismo paso para una persona salen en uno solo', as
     assert.match(kamila[0].message, /^5 cuentas cierran el mes en tres días/);
     assert.equal(kamila[0].url, '/clientes');
     assert.equal(bells.filter((bell) => bell.userId === 'u-elisa').length, 1);
+});
+
+// Rodny, 30 de noviembre de 2026: «eso no es tan cierto, la única cuenta que falta por enviar es la de Mio». Una cuenta con
+// su cuenta de cobro emitida (del mes del ciclo o del siguiente) no entra en el aviso de facturación.
+test('la facturación no se pide de las cuentas que ya tienen su cuenta de cobro emitida', async () => {
+    const db = fakeDb(['a', 'b', 'c', 'd', 'e', 'mio'].map((id) => contract({ id: `k-${id}`, clientId: id, client: clientOf(id) })));
+    const issued = [
+        { clientId: 'a', period: new Date('2026-10-01'), issuedAt: new Date('2026-10-20') },
+        { clientId: 'b', period: new Date('2026-11-01'), issuedAt: new Date('2026-10-28') },
+        { clientId: 'c', period: new Date('2026-10-01'), issuedAt: new Date('2026-10-25') },
+        { clientId: 'd', period: new Date('2026-11-01'), issuedAt: new Date('2026-10-29') },
+        // Una vieja o sin emitir no cuenta.
+        { clientId: 'e', period: new Date('2026-09-01'), issuedAt: new Date('2026-09-20') },
+        { clientId: 'mio', period: new Date('2026-10-01'), issuedAt: null }
+    ];
+    db.accountsReceivable = { findMany: async ({ where }) => issued.filter((row) => where.clientId.in.includes(row.clientId)) };
+    const { band } = await run(db);
+    assert.deepEqual(band.map((item) => item.subjectId), ['CICLO:k-e', 'CICLO:k-mio']);
+    assert.equal(isCycleBilled('2026-11-01', ['2026-12']), true);
+    assert.equal(isCycleBilled('2026-11-01', ['2026-10']), false);
+    assert.equal(isCycleBilled('2026-12-15', ['2027-01']), true);
 });

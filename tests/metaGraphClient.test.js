@@ -17,7 +17,7 @@ const scriptedFetch = (script) => {
   const fetchImpl = async (url, options = {}) => {
     const step = script.shift();
     if (!step) throw new Error(`Unexpected call to ${url}`);
-    calls.push({ url: String(url), method: options.method || 'GET', body: options.body ? Object.fromEntries(new URLSearchParams(options.body)) : null });
+    calls.push({ url: String(url), method: options.method || 'GET', headers: options.headers, body: options.body ? Object.fromEntries(new URLSearchParams(options.body)) : null });
     if (typeof step === 'function') return step({ url: String(url), options });
     return jsonResponse(step.body, step.status);
   };
@@ -62,7 +62,7 @@ test('a single image waits for Meta to finish processing it before publishing (1
     media: [{ url: 'https://files.example/post.jpg', isVideo: false }]
   });
   assert.equal(result.mediaId, 'media-i');
-  assert.match(calls[1].url, /\/container-i\?fields=status_code%2Cstatus&access_token=t$/);
+  assert.match(calls[1].url, /\/container-i\?fields=status_code%2Cstatus$/);
   assert.match(calls[3].url, /\/media_publish$/);
   assert.equal(calls[3].body.creation_id, 'container-i');
 });
@@ -82,7 +82,7 @@ test('a reel waits for Meta to finish processing the video before publishing', a
   });
   assert.equal(result.mediaId, 'media-r');
   assert.deepEqual(calls[0].body, { media_type: 'REELS', video_url: 'https://files.example/reel.mp4', caption: 'Reel', share_to_feed: 'true', access_token: 't' });
-  assert.match(calls[1].url, /\/container-r\?fields=status_code%2Cstatus&access_token=t$/);
+  assert.match(calls[1].url, /\/container-r\?fields=status_code%2Cstatus$/);
   assert.equal(calls[3].body.creation_id, 'container-r');
 });
 
@@ -204,6 +204,8 @@ test('listing the pages a token can manage returns each page with its Instagram 
   const meta = createMetaGraphClient({ fetchImpl, sleep: noSleep });
   const pages = await meta.listManagedPages('sys-token');
   assert.match(calls[0].url, /\/me\/accounts\?/);
+  assert.equal(new URL(calls[0].url).searchParams.has('access_token'), false);
+  assert.equal(calls[0].headers.Authorization, 'Bearer sys-token');
   assert.match(calls[0].url, /fields=id%2Cname%2Caccess_token%2Cinstagram_business_account%7Bid%2Cusername%7D/);
   assert.deepEqual(pages, [
     { pageId: '5555', pageName: 'Titanes', pageToken: 'page-token', instagram: { id: '1789', username: 'titanes' } },

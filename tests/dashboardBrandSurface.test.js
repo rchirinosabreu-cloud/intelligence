@@ -11,7 +11,7 @@ test('the glass surface and the brand ambient are shared utilities that work in 
   const css = await read('src/index.css');
 
   assert.match(css, /\.brain-glass\s*\{/, 'one shared glass surface');
-  assert.match(css, /\.brain-glass[\s\S]*?backdrop-blur/, 'glass blurs what sits behind it');
+  assert.match(css, /\.brain-glass\s*\{[^}]*backdrop-filter:\s*blur\(/, 'glass blurs what sits behind it');
   assert.match(css, /\.dark \.brain-glass|dark:bg-zinc-900/, 'glass has an explicit dark variant');
   assert.match(css, /\.brain-ambient\s*\{/, 'a soft brand ambient gives the glass something to blur');
   assert.match(css, /\.brain-ambient[\s\S]*?--brand-cyan/, 'the ambient is painted with brand tokens, never local hex');
@@ -19,7 +19,7 @@ test('the glass surface and the brand ambient are shared utilities that work in 
 });
 
 test('the rules record the palette, the gradients and the glass surface as approved styles', async () => {
-  const agents = await read('AGENTS.md');
+  const agents = await read('docs/reglas/diseno.md');
 
   assert.match(agents, /Paleta oficial de Brainstudio/);
   assert.match(agents, /#009BBF[\s\S]*#31AA8A[\s\S]*#A8118C[\s\S]*#FF6A68[\s\S]*#FCD200/, 'the five brand colors');

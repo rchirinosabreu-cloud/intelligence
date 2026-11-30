@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { existsSync, readFileSync } from 'node:fs';
 import {
     brandCompleteness,
@@ -168,7 +169,7 @@ test('Marcas es una pestaña de Clientes, no un módulo propio (Rodny: «no quie
     assert.match(section, /MEMBER_TABS = \['directorio', 'marcas'\]/, 'también quien no es manager la ve');
     assert.match(source('src/components/modules/DigitalIdentityWidget.jsx'), /\/clientes\?tab=marcas&cliente=/);
     assert.match(source('src/components/modules/ClientDetail.jsx'), /<DigitalIdentityWidget client={client} \/>/);
-    assert.match(source('package.json'), /ensure-client-brand-schema\.js/);
+    assert.ok(releaseSteps.includes('ensure-client-brand-schema.js'));
 });
 
 test('la pestaña sigue al módulo de Clientes: un archivado viene marcado y va aparte, plegado', async () => {

@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AgencyLogo, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
+import { useAgency } from '@/context/AgencyContext';
+import { LEGAL_ENTITY } from '@/components/public/legalEntity';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Lock, Mail } from '@/components/ui/icons';
 import OtpCodeInput from '@/components/ui/OtpCodeInput';
@@ -14,6 +17,8 @@ import {
 const deviceStorage = () => (typeof window === 'undefined' ? null : window.localStorage);
 
 const Login = ({ onLogin }) => {
+  const agency = useAgency();
+  const legacyLanding = agency.originalBrand && !agency.partial && !agency.branding;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
@@ -219,8 +224,8 @@ const Login = ({ onLogin }) => {
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white">
-      <div className="grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]">
-        <section className="relative hidden overflow-hidden bg-zinc-950 lg:block">
+      <div className={legacyLanding ? "grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]" : "min-h-screen"}>
+        {legacyLanding && <section className="relative hidden overflow-hidden bg-zinc-950 lg:block">
           <img
             src="/brainstudio-login-hero.png"
             alt=""
@@ -239,13 +244,13 @@ const Login = ({ onLogin }) => {
               La operación creativa de Brainstudio reunida en un solo lugar para convertir ideas en movimiento.
             </p>
           </div>
-        </section>
+        </section>}
 
-        <main className="flex min-h-screen items-center justify-center px-6 py-10">
+        <main data-agency-auth {...agencyBrandAttributes(agency)} className="flex min-h-screen items-center justify-center px-6 py-10">
           <div className="w-full max-w-md">
             <div className="mb-10">
-              <img src="/brainstudio-logo.png" alt="Brainstudio" className="mb-7 h-16 w-auto object-contain" />
-              <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Brainstudio Intelligence</p>
+              <AgencyLogo agency={agency} className="mb-7 h-16 w-auto max-w-full object-contain object-left" fallback={agency.originalBrand && <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-16 w-auto object-contain" />} />
+              <p className={`break-words text-sm font-semibold [overflow-wrap:anywhere] ${agency.branding ? "text-foreground" : "text-indigo-600 dark:text-indigo-300"}`}>{agency.originalBrand ? LEGAL_ENTITY.platform : agency.name}</p>
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-zinc-950 dark:text-white">
                 {authMode === 'login' ? 'Bienvenido de nuevo' : isMfa ? 'Verificación en dos pasos' : 'Recupera tu acceso'}
               </h1>
@@ -325,7 +330,7 @@ const Login = ({ onLogin }) => {
                   <button
                     type="button"
                     onClick={toggleBackupCode}
-                    className="min-h-11 text-xs font-semibold text-brand-cyan-deep transition-colors hover:text-brand-cyan dark:text-brand-cyan"
+                    className="agency-brand-link min-h-11 text-xs font-semibold text-brand-cyan-deep transition-colors hover:text-brand-cyan dark:text-brand-cyan"
                   >
                     {useBackupCode ? 'Usar el código de la app' : 'Usar un código de respaldo'}
                   </button>
@@ -419,7 +424,7 @@ const Login = ({ onLogin }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#009EB9] px-4 py-3 font-semibold text-white shadow-lg shadow-[#009EB9]/20 transition hover:bg-[#008CA4] disabled:cursor-not-allowed disabled:opacity-50"
+                className="agency-brand-action mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#009EB9] px-4 py-3 font-semibold text-white shadow-lg shadow-[#009EB9]/20 transition hover:bg-[#008CA4] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading
                   ? 'Verificando...'
@@ -441,7 +446,7 @@ const Login = ({ onLogin }) => {
                     clearMessages();
                     setAuthMode('reset-request');
                   }}
-                  className="text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
+                  className="agency-brand-link text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
                 >
                   Olvidé mi contraseña
                 </button>
@@ -449,7 +454,7 @@ const Login = ({ onLogin }) => {
                 <button
                   type="button"
                   onClick={switchToLogin}
-                  className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
+                  className="agency-brand-link inline-flex items-center gap-2 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-300 dark:hover:text-indigo-200"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Volver al login
@@ -457,7 +462,7 @@ const Login = ({ onLogin }) => {
               )}
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
+            {agency.originalBrand && <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
               <Link
                 to="/ayuda"
                 className="text-xs font-medium text-zinc-400 transition-colors hover:text-brand-green-deep dark:hover:text-brand-green"
@@ -482,18 +487,18 @@ const Login = ({ onLogin }) => {
               >
                 Términos
               </Link>
-            </div>
+            </div>}
 
-            <a
+            {legacyLanding && <a
               href="#producto"
               className="mt-8 inline-flex min-h-11 items-center text-xs font-semibold text-brand-cyan-deep transition-colors hover:text-brand-cyan dark:text-brand-cyan"
             >
               ¿Qué es Brainstudio Intelligence?
-            </a>
+            </a>}
           </div>
         </main>
       </div>
-      <ProductOverview />
+      {legacyLanding && <ProductOverview />}
     </div>
   );
 };

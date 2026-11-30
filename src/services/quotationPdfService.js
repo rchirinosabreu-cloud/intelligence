@@ -1,11 +1,24 @@
 import { readFileSync } from 'node:fs';
+import { agencyTimeZone } from '../lib/agencyTime.js';
+import { agencyAccentForeground, readAgencyBranding } from '../lib/agencyBranding.js';
 import { jsPDF } from 'jspdf';
 import { parseContractTermsText } from './quotationContractTerms.js';
 import { calculateQuotationTotals, groupQuotationScenarios } from './quotationDomainService.js';
-import { proposalRichTextBlocks, plainTextToProposalHtml, formatExecution, paymentPlanForScenario, calculateProposalPayments, formatInstallmentDue } from './quotationProposalDetails.js';
+import { proposalRichTextBlocks, plainTextToProposalHtml, formatExecution, formatHoursLimit, paymentPlanForScenario, calculateProposalPayments, formatInstallmentDue } from './quotationProposalDetails.js';
 
 const PAGE = { width: 210, height: 297, left: 18, right: 18, top: 18, bottom: 20 };
 const CONTENT_WIDTH = PAGE.width - PAGE.left - PAGE.right;
+// «Antes / ahora por mes» (Francisco, 28 de noviembre de 2026): con descuento, la mensualidad sale tachada y debajo la
+// que paga el cliente; sin descuento, una sola línea como siempre.
+const monthlyInvestmentLines = (amounts) => {
+  if (!(amounts.monthlySubtotal > 0)) return [];
+  if (amounts.discountAmount > 0 && amounts.monthlyAfterDiscount < amounts.monthlySubtotal) return [
+    { label: 'Mensualidad antes del descuento', amount: amounts.monthlySubtotal, isOriginal: true },
+    { label: 'Mensualidad con descuento', amount: amounts.monthlyAfterDiscount }
+  ];
+  return [{ label: 'Inversión mensual', amount: amounts.monthlySubtotal }];
+};
+
 export const PDF_LAYOUT = {
   serviceDescriptionWidth: 112,
   serviceTitleWidth: 94,
@@ -19,10 +32,28 @@ const COLORS = {
   surface: [250, 250, 250],
   brand: [0, 133, 156],
   brandSoft: [232, 247, 249],
+  brandInk: [0, 133, 156],
   discount: [4, 120, 87],
   discountSoft: [220, 252, 231],
   white: [255, 255, 255],
   highlight: [253, 230, 138]
+};
+
+// Helpers that draw additional pages reuse the palette of this particular PDF.
+const documentPalettes = new WeakMap();
+const paletteFor = doc => documentPalettes.get(doc) || COLORS;
+const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+const prepareAgencyPalette = (doc, accent) => {
+  if (!accent) return COLORS;
+  const brand = rgb(accent);
+  const onBrand = rgb(agencyAccentForeground(accent));
+  const colors = {
+    ...COLORS, brand, onBrand,
+    brandInk: onBrand[0] === 0 ? brand.map(channel => Math.round(channel * 0.42)) : brand,
+    brandSoft: brand.map(channel => Math.round(245 + channel * 10 / 255))
+  };
+  documentPalettes.set(doc, colors);
+  return colors;
 };
 
 let cachedFonts;
@@ -64,12 +95,12 @@ const moneyFormatter = (currency) => new Intl.NumberFormat('es-CO', {
 });
 
 const formatDate = (value) => value
-  ? new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(new Date(value))
+  ? new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'long', year: 'numeric', timeZone: agencyTimeZone() }).format(new Date(value))
   : 'No definida';
 
 const addPage = (doc) => {
   doc.addPage();
-  doc.setFillColor(...COLORS.brand);
+  doc.setFillColor(...paletteFor(doc).brand);
   doc.rect(0, 0, PAGE.width, 2, 'F');
   return PAGE.top;
 };
@@ -126,15 +157,15 @@ export const calculateServiceCardHeight = ({
 };
 
 const drawSectionHeading = (doc, y, eyebrow, title) => {
-  setText(doc, { size: 8, style: 'bold', color: COLORS.brand });
+  setText(doc, { size: 8, style: 'bold', color: paletteFor(doc).brandInk });
   doc.text(eyebrow.toUpperCase(), PAGE.left, y);
   setText(doc, { size: 17, style: 'bold' });
   doc.text(title, PAGE.left, y + 8);
   return y + 17;
 };
 
-const drawService = (doc, item, index, y, formatMoney) => {
-  if (item.descriptionHtml !== undefined || item.execution || item.group) return drawRichService(doc, item, index, y, formatMoney);
+const drawService = (doc, item, index, y, formatMoney, { hidePrices = false } = {}) => {
+  if (hidePrices || item.descriptionHtml !== undefined || item.execution || item.group || item.hoursLimit > 0) return drawRichService(doc, item, index, y, formatMoney, { hidePrices });
   const { body: description, serviceTime } = splitServiceTime(item.description);
   const note = String(item.note || '').trim();
   setText(doc, { size: 11, style: 'bold' });
@@ -196,10 +227,10 @@ const drawService = (doc, item, index, y, formatMoney) => {
 
   y += cardHeight;
   if (note) {
-    doc.setDrawColor(...COLORS.brand);
+    doc.setDrawColor(...paletteFor(doc).brand);
     doc.setLineWidth(0.7);
     doc.line(PAGE.left + 5, y + 4, PAGE.left + 5, y + noteHeight - 2);
-    setText(doc, { size: 7.5, style: 'bold', color: COLORS.brand });
+    setText(doc, { size: 7.5, style: 'bold', color: paletteFor(doc).brandInk });
     doc.text('NOTA ADICIONAL', PAGE.left + 10, y + 7);
     setText(doc, { size: 8.5, color: COLORS.muted });
     doc.text(noteLines, PAGE.left + 10, y + 13, { lineHeightFactor: 1.35 });
@@ -266,9 +297,9 @@ const drawTerms = (doc, terms, y, compact = false) => {
       let columnY = pageY;
       const x = columnStarts[column];
       entries.forEach(({ lines, blockHeight, number }) => {
-        doc.setFillColor(...COLORS.brandSoft);
+        doc.setFillColor(...paletteFor(doc).brandSoft);
         doc.roundedRect(x, columnY, 6.5, 6.5, 1.3, 1.3, 'F');
-        setText(doc, { size: 6.5, style: 'bold', color: COLORS.brand });
+        setText(doc, { size: 6.5, style: 'bold', color: paletteFor(doc).brandInk });
         doc.text(String(number), x + 3.25, columnY + 4.45, { align: 'center' });
         setText(doc, { size: 7.2, color: COLORS.muted });
         doc.text(lines, x + 9, columnY + 3.4, { lineHeightFactor: 1.22 });
@@ -285,45 +316,57 @@ const drawFooters = (doc, issuer) => {
     doc.setDrawColor(...COLORS.border);
     doc.line(PAGE.left, PAGE.height - 13, PAGE.width - PAGE.right, PAGE.height - 13);
     setText(doc, { size: 7.5, color: COLORS.subtle });
-    doc.text(`${issuer.email || ''}  ·  ${issuer.whatsapp || ''}`, PAGE.left, PAGE.height - 7);
+    doc.text([issuer.email, issuer.whatsapp].filter(Boolean).join('  ·  '), PAGE.left, PAGE.height - 7);
     doc.text(`${page} / ${pages}`, PAGE.width - PAGE.right, PAGE.height - 7, { align: 'right' });
   }
 };
 
-export const generateQuotationPdfBuffer = (quotation, issuer) => {
+export const generateQuotationPdfBuffer = (quotation, issuer, branding) => {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   registerFonts(doc);
+  const brand = issuer.agencyIssuer ? branding : null;
+  const colors = prepareAgencyPalette(doc, readAgencyBranding(brand)?.accentColor);
   const formatMoney = moneyFormatter(quotation.currency || 'COP');
   const consecutive = `COT-${String(quotation.consecutive).padStart(4, '0')}`;
-  const isBrain = quotation.emisor_type === 'BRAIN_STUDIO';
+  const isBrain = quotation.emisor_type === 'BRAIN_STUDIO' && !issuer.agencyIssuer;
 
   doc.setProperties({
     title: `Propuesta comercial ${consecutive}`,
-    author: isBrain ? 'Brainstudio' : issuer.nombre,
+    author: isBrain ? 'Brainstudio' : issuer.razonSocial || issuer.nombre,
     subject: `Cotización para ${quotation.client_company || quotation.client_name}`
   });
-  doc.setFillColor(...COLORS.brand);
+  doc.setFillColor(...paletteFor(doc).brand);
   doc.rect(0, 0, PAGE.width, 36, 'F');
 
   let y = 16;
+  let issuerX = PAGE.left;
+  if (brand?.logo) {
+    const { width, height } = doc.getImageProperties(brand.logo);
+    const ratio = Math.min(24 / width, 16 / height);
+    doc.setFillColor(...COLORS.white);
+    doc.roundedRect(PAGE.left, 6, 28, 20, 1, 1, 'F');
+    doc.addImage(brand.logo, 'PNG', PAGE.left + (28 - width * ratio) / 2,
+      6 + (20 - height * ratio) / 2, width * ratio, height * ratio, undefined, 'FAST');
+    issuerX += 32;
+  }
   if (isBrain) {
     doc.addImage(getBrainstudioWordmark(), 'PNG', PAGE.left, 5.5, 66, 19.8, undefined, 'FAST');
   } else {
-    setText(doc, { size: 15, style: 'bold', color: COLORS.white });
-    doc.text(issuer.nombre, PAGE.left, y);
+    setText(doc, { size: brand?.logo ? 12 : 15, style: 'bold', color: colors.onBrand || COLORS.white });
+    doc.text(issuer.razonSocial || issuer.nombre, issuerX, brand?.logo ? 12 : y, { maxWidth: 148 - issuerX });
   }
-  setText(doc, { size: 8, color: [213, 241, 245] });
-  const identity = isBrain ? `${issuer.razonSocial} · NIT ${issuer.nit}` : issuer.identificacion;
-  doc.text(identity || '', PAGE.left, isBrain ? 31 : y + 5);
-  setText(doc, { size: 8, style: 'bold', color: [213, 241, 245] });
+  setText(doc, { size: 8, color: colors.onBrand || [213, 241, 245] });
+  const identity = issuer.agencyIssuer ? `NIT ${issuer.nit}` : isBrain ? `${issuer.razonSocial} · NIT ${issuer.nit}` : issuer.identificacion;
+  doc.text(identity || '', issuerX, isBrain || issuer.agencyIssuer ? 31 : y + 5);
+  setText(doc, { size: 8, style: 'bold', color: colors.onBrand || [213, 241, 245] });
   doc.text('PROPUESTA', PAGE.width - PAGE.right, y - 1, { align: 'right' });
-  setText(doc, { size: 11, style: 'bold', color: COLORS.white });
+  setText(doc, { size: 11, style: 'bold', color: colors.onBrand || COLORS.white });
   doc.text(consecutive, PAGE.width - PAGE.right, y + 5, { align: 'right' });
 
   y = 51;
-  doc.setFillColor(...COLORS.brandSoft);
+  doc.setFillColor(...paletteFor(doc).brandSoft);
   doc.roundedRect(PAGE.left, y, 42, 8, 1.5, 1.5, 'F');
-  setText(doc, { size: 7.5, style: 'bold', color: COLORS.brand });
+  setText(doc, { size: 7.5, style: 'bold', color: paletteFor(doc).brandInk });
   doc.text('PROPUESTA COMERCIAL', PAGE.left + 21, y + 5.3, { align: 'center' });
   y += 18;
   setText(doc, { size: 25, style: 'bold' });
@@ -356,7 +399,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
   if (scenarios.length) {
     scenarios.forEach((scenario, scenarioIndex) => {
       y = scenarioIndex > 0 ? addPage(doc) : ensureSpace(doc, y, 30);
-      setText(doc, { size: 8, style: 'bold', color: COLORS.brand });
+      setText(doc, { size: 8, style: 'bold', color: paletteFor(doc).brandInk });
       doc.text(`OPCIÓN ${scenarioIndex + 1}`, PAGE.left, y);
       setText(doc, { size: 15, style: 'bold' });
       doc.text(scenario.name, PAGE.left, y + 7);
@@ -367,14 +410,14 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
         y += lines.length * 3.7;
       }
       y += 18;
-      y = drawServices(doc, scenario.items, y, formatMoney, quotation.duration_months || 1);
+      y = drawServices(doc, scenario.items, y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices) });
       const amounts = calculateQuotationTotals(scenario.items, quotation.is_tax_exempt || quotation.currency === 'USD', {
         durationMonths: quotation.duration_months || 1,
         discountType: scenario.discountType,
         discountValue: scenario.discountValue
       });
       const commercialLines = [
-        ...(amounts.monthlySubtotal > 0 ? [{ label: 'Inversión mensual', amount: amounts.monthlySubtotal }] : []),
+        ...monthlyInvestmentLines(amounts),
         ...(amounts.monthlySubtotal > 0 && amounts.durationMonths > 1 ? [{ label: `${amounts.durationMonths} meses × mensualidad`, amount: amounts.monthlySubtotal * amounts.durationMonths }] : []),
         ...(amounts.oneTimeSubtotal > 0 ? [{ label: 'Servicios de pago único', amount: amounts.oneTimeSubtotal }] : []),
         ...(amounts.discountAmount > 0 ? [{ label: 'Valor antes del descuento', amount: amounts.grossSubtotal, isOriginal: true }] : []),
@@ -401,7 +444,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
         y += 5;
       });
       y += 3;
-      setText(doc, { size: 8, style: 'bold', color: COLORS.brand });
+      setText(doc, { size: 8, style: 'bold', color: paletteFor(doc).brandInk });
       doc.text(amounts.discountAmount > 0 ? 'VALOR FINAL CON DESCUENTO' : 'VALOR DE ESTA OPCIÓN', PAGE.left, y);
       setText(doc, { size: amounts.discountAmount > 0 ? 16 : 14, style: 'bold' });
       doc.text(formatMoney.format(amounts.totalAmount), PDF_LAYOUT.rightEdge, y, { align: 'right' });
@@ -419,7 +462,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
       y += 7;
     });
   } else {
-    y = drawServices(doc, quotation.items || [], y, formatMoney, quotation.duration_months || 1);
+    y = drawServices(doc, quotation.items || [], y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices) });
   }
 
   const hasPendingScenarioSelection = scenarios.length > 0 && !selectedScenario;
@@ -432,7 +475,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
       discountValue: quotation.discount_value
     });
     const summaryLines = [
-      ...(amounts.monthlySubtotal > 0 ? [{ label: 'Inversión mensual', amount: amounts.monthlySubtotal }] : []),
+      ...monthlyInvestmentLines(amounts),
       ...(amounts.monthlySubtotal > 0 && amounts.durationMonths > 1 ? [{ label: `${amounts.durationMonths} meses × mensualidad`, amount: amounts.monthlySubtotal * amounts.durationMonths }] : []),
       ...(amounts.oneTimeSubtotal > 0 ? [{ label: 'Servicios de pago único', amount: amounts.oneTimeSubtotal }] : []),
       ...(amounts.discountAmount > 0 ? [{ label: 'Valor antes del descuento', amount: amounts.grossSubtotal, isOriginal: true }] : []),
@@ -453,32 +496,32 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
     doc.text(String(quotation.client_email || 'No proporcionado'), PAGE.left, y + 25);
     doc.text(String(quotation.client_phone || 'No proporcionado'), PAGE.left, y + 31);
 
-    doc.setFillColor(...COLORS.brand);
+    doc.setFillColor(...paletteFor(doc).brand);
     doc.roundedRect(105, y, 87, investmentHeight, 2, 2, 'F');
     let summaryY = y + 9;
-    setText(doc, { size: 7.5, color: [237, 233, 254] });
+    setText(doc, { size: 7.5, color: colors.onBrand || [237, 233, 254] });
     summaryLines.forEach(({ label, amount, isDiscount, isOriginal }) => {
       if (isDiscount) {
         doc.setFillColor(...COLORS.discount);
         doc.roundedRect(110, summaryY - 3.6, 77, 5.2, 1, 1, 'F');
         setText(doc, { size: 7.5, style: 'bold', color: COLORS.white });
       } else {
-        setText(doc, { size: 7.5, color: [237, 233, 254] });
+        setText(doc, { size: 7.5, color: colors.onBrand || [237, 233, 254] });
       }
       doc.text(isDiscount ? `AHORRO · ${label}` : label, 112, summaryY);
       const formattedAmount = formatMoney.format(amount);
       doc.text(formattedAmount, 185, summaryY, { align: 'right' });
       if (isOriginal) {
         const amountWidth = doc.getTextWidth(formattedAmount);
-        doc.setDrawColor(237, 233, 254);
+        doc.setDrawColor(...(colors.onBrand || [237, 233, 254]));
         doc.setLineWidth(0.25);
         doc.line(185 - amountWidth, summaryY - 1, 185, summaryY - 1);
       }
       summaryY += 5;
     });
-    setText(doc, { size: 8, style: 'bold', color: [221, 214, 254] });
+    setText(doc, { size: 8, style: 'bold', color: colors.onBrand || [221, 214, 254] });
     doc.text(amounts.discountAmount > 0 ? 'VALOR FINAL CON DESCUENTO' : 'INVERSIÓN TOTAL', 112, summaryY + 7);
-    setText(doc, { size: amounts.discountAmount > 0 ? 23 : 21, style: 'bold', color: COLORS.white });
+    setText(doc, { size: amounts.discountAmount > 0 ? 23 : 21, style: 'bold', color: colors.onBrand || COLORS.white });
     doc.text(formatMoney.format(amounts.totalAmount), 112, summaryY + 19);
     summaryBottom = y + investmentHeight + 14;
     summaryBottom = drawPayments(doc, paymentPlanForScenario(details, selectedScenario?.id), amounts, summaryBottom, formatMoney);
@@ -504,7 +547,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer) => {
       y += 5;
     }
   }
-  for (const [key, title] of [['bonusHtml', 'Beneficios incluidos'], ['exclusionsHtml', 'Exclusiones'], ['referencesHtml', 'Referencias y trabajos de Brainstudio']]) {
+  for (const [key, title] of [['bonusHtml', 'Beneficios incluidos'], ['exclusionsHtml', 'Exclusiones'], ['referencesHtml', issuer.agencyIssuer ? 'Referencias y trabajos' : 'Referencias y trabajos de Brainstudio']]) {
     if (!details?.[key]) continue;
     y = drawSectionHeading(doc, ensureSpace(doc, y + 5, 40), 'Información adicional', title);
     y = drawRichText(doc, details[key], y);
@@ -529,7 +572,7 @@ const drawRichText = (doc, html, startY, { left = PAGE.left, width = CONTENT_WID
     if (block.bullet && !block.continuation) { setText(doc, { size: fontSize }); doc.text(block.ordinal ? `${block.ordinal}.` : '-', markerLeft, y); }
     for (const run of block.runs) {
       const bold = run.bold || Boolean(block.heading);
-      setText(doc, { size: fontSize, style: bold ? 'bold' : 'normal', color: run.href ? COLORS.brand : COLORS.muted });
+      setText(doc, { size: fontSize, style: bold ? 'bold' : 'normal', color: run.href ? paletteFor(doc).brandInk : COLORS.muted });
       if (run.italic) doc.setFont('helvetica', bold ? 'bolditalic' : 'italic');
       for (const token of run.text.split(/(\s+)/)) {
         if (!token) continue;
@@ -543,7 +586,7 @@ const drawRichText = (doc, html, startY, { left = PAGE.left, width = CONTENT_WID
           const measured = doc.getTextWidth(piece);
           if (run.highlight) { doc.setFillColor(...COLORS.highlight); doc.rect(x, y - fontSize * 0.33, measured, fontSize * 0.45, 'F'); }
           doc.text(piece, x, y);
-          if (run.underline || run.href) { doc.setDrawColor(...(run.href ? COLORS.brand : COLORS.muted)); doc.setLineWidth(0.15); doc.line(x, y + 0.7, x + measured, y + 0.7); }
+          if (run.underline || run.href) { doc.setDrawColor(...(run.href ? paletteFor(doc).brandInk : COLORS.muted)); doc.setLineWidth(0.15); doc.line(x, y + 0.7, x + measured, y + 0.7); }
           if (run.href) doc.link(x, y - fontSize * 0.35, measured, lineHeight, { url: run.href });
           x += measured; remaining = remaining.slice(piece.length);
         }
@@ -553,7 +596,7 @@ const drawRichText = (doc, html, startY, { left = PAGE.left, width = CONTENT_WID
   }
   return y;
 };
-const drawRichService = (doc, item, index, y, money) => {
+const drawRichService = (doc, item, index, y, money, { hidePrices = false } = {}) => {
   y = ensureSpace(doc, y, 34);
   doc.setDrawColor(...COLORS.border); doc.setLineWidth(0.2); doc.line(PAGE.left, y, PDF_LAYOUT.rightEdge, y);
   y += 7;
@@ -561,24 +604,28 @@ const drawRichService = (doc, item, index, y, money) => {
   const title = doc.splitTextToSize(`${index + 1}. ${item.name}`, 122);
   const titleY = y;
   for (const line of title) { y = ensureSpace(doc, y, 6); doc.text(line, PAGE.left, y); y += 5; }
-  setText(doc, { size: 10, style: 'bold', color: COLORS.brand });
-  doc.text(money.format(Number(item.price) * Number(item.quantity)), PDF_LAYOUT.rightEdge, titleY, { align: 'right' });
-  setText(doc, { size: 7, color: COLORS.subtle });
-  doc.text(`${item.quantity} unidad(es) · ${item.billingType === 'ONE_TIME' ? 'Pago único' : 'Mensual'}`, PDF_LAYOUT.rightEdge, titleY + 5, { align: 'right' });
+  // Con «solo el valor total» (Francisco, 28 de noviembre de 2026) cada servicio dice qué incluye, sin su precio.
+  if (!hidePrices) {
+    setText(doc, { size: 10, style: 'bold', color: paletteFor(doc).brandInk });
+    doc.text(money.format(Number(item.price) * Number(item.quantity)), PDF_LAYOUT.rightEdge, titleY, { align: 'right' });
+    setText(doc, { size: 7, color: COLORS.subtle });
+    doc.text(`${item.quantity} unidad(es) · ${item.billingType === 'ONE_TIME' ? 'Pago único' : 'Mensual'}`, PDF_LAYOUT.rightEdge, titleY + 5, { align: 'right' });
+  }
   y = drawRichText(doc, item.descriptionHtml ?? plainTextToProposalHtml(item.description), y + 4);
   if (item.execution) y = drawRichText(doc, plainTextToProposalHtml(`Ejecución: ${formatExecution(item.execution)}`), y + 1, { size: 8 });
+  if (item.hoursLimit > 0) y = drawRichText(doc, plainTextToProposalHtml(formatHoursLimit(item.hoursLimit)), y + 1, { size: 8 });
   if (item.note) y = drawRichText(doc, plainTextToProposalHtml(`Nota: ${item.note}`), y + 1, { size: 8 });
   return y + 5;
 };
-const drawServices = (doc, items, y, money, durationMonths) => {
+const drawServices = (doc, items, y, money, durationMonths, { hidePrices = false } = {}) => {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (item.group && item.group !== items[i - 1]?.group) {
       y = ensureSpace(doc, y + (i ? 5 : 0), 45);
       y = drawRichText(doc, `<h2>${plainTextToProposalHtml(item.group).replace(/^<p>|<\/p>$/g, '')}</h2>`, y);
     }
-    y = drawService(doc, item, i, y, money);
-    if (item.group && !items.slice(i + 1).some(next => next.group === item.group)) {
+    y = drawService(doc, item, i, y, money, { hidePrices });
+    if (!hidePrices && item.group && !items.slice(i + 1).some(next => next.group === item.group)) {
       const subtotal = calculateQuotationTotals(items.filter(next => next.group === item.group), true, { durationMonths }).subtotal;
       y = drawRichText(doc, plainTextToProposalHtml(`Subtotal del desarrollo: ${money.format(subtotal)} (antes de descuentos e impuestos)`), y, { size: 8 });
     }

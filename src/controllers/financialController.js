@@ -1,5 +1,6 @@
 import { withReceivablePeople } from '../services/financialPersonService.js';
 import prisma from '../lib/prisma.js';
+import { receivableDocumentSummary } from '../lib/receivableDocument.js';
 import { withPayrollMonthlyBasis } from '../services/payrollMonthlyBasis.js';
 import { withFinancialSearch, financialMonthFilter, ACTIVE_RECEIVABLE_PAYMENT, LIVE_PAYROLL_CONTRACT } from '../services/financialQueryFilters.js';
 import { setReceivableCollectionArchive, updateReceivable } from '../services/financialReceivableService.js';
@@ -86,7 +87,8 @@ const serializeReceivable = (receivable) => {
         ...(receivable.loanRecord && receivable.loanRecord.status !== 'VOIDED' ? {
             loanRecord: {
                 accountId: receivable.loanRecord.accountId || null,
-                date: receivable.loanRecord.date instanceof Date ? receivable.loanRecord.date.toISOString() : receivable.loanRecord.date
+                date: receivable.loanRecord.date instanceof Date ? receivable.loanRecord.date.toISOString() : receivable.loanRecord.date,
+                documents: (receivable.loanRecord.documents || []).map((document) => ({ id: document.id, name: document.name, mimeType: document.mimeType, size: document.size }))
             }
         } : {}),
         updatedAt: receivable.updatedAt instanceof Date ? receivable.updatedAt.toISOString() : (receivable.updatedAt || null),
@@ -122,11 +124,8 @@ const serializeReceivable = (receivable) => {
         exchangeRate: receivable.exchangeRate === null || receivable.exchangeRate === undefined ? null : toNum(receivable.exchangeRate),
         exchangeRateSource: receivable.exchangeRateSource || null,
         exchangeRateDate: receivable.exchangeRateDate || null,
-        // Emitida: la suma de sus conceptos. Sin emitir, en dólares: el valor en dólares con
-        // que se registró (30 de septiembre de 2026).
-        documentTotal: (receivable.items || []).length
-            ? roundFloat(receivable.items.reduce((sum, item) => sum + toNum(item.amount), 0))
-            : roundFloat(toNum(receivable.foreignAmount)),
+        // Emitida: la suma de sus conceptos menos su descuento. Sin emitir, en dólares: el valor en dólares con que se registró.
+        ...receivableDocumentSummary(receivable),
         foreignAmount: receivable.foreignAmount === null || receivable.foreignAmount === undefined ? null : toNum(receivable.foreignAmount),
         // En dólares, las veces que la cartera en pesos se ajustó a lo que de verdad entró
         // (20 de octubre de 2026): la tarjeta lo dice en vez de dejar un valor que no cuadra.
@@ -417,7 +416,9 @@ export const getFinancialReceivablesLedger = async (req, res, dependencies = {})
                 },
                 items: { orderBy: { sortOrder: 'asc' } },
                 // De qué cuenta y en qué fecha salió un préstamo, para corregirlo desde Cartera.
-                loanRecord: { select: { id: true, accountId: true, date: true, status: true } }
+                loanRecord: { select: { id: true, accountId: true, date: true, status: true,
+                    // El comprobante de la transferencia del préstamo (Rodny, 30 de noviembre de 2026).
+                    documents: { where: { voidedAt: null }, orderBy: { uploadedAt: 'asc' }, select: { id: true, name: true, mimeType: true, size: true } } } }
             },
             orderBy: [
                 { status: 'asc' },

@@ -367,3 +367,40 @@ test('el arqueo de cortes lee cada cuenta medida y no escribe nada', async () =>
   assert.equal(rows[1].limpio, true);
   assert.equal(writes.length, 0);
 });
+
+test('el corte del mes depende de la hora de la agencia y el día civil de la tarea se conserva', async t => {
+  const previous = process.env.AGENCY_TIMEZONE;
+  t.after(() => { if (previous === undefined) delete process.env.AGENCY_TIMEZONE; else process.env.AGENCY_TIMEZONE = previous; });
+  const { db } = fixture();
+  const service = createClientOperationsService({ db, now: () => new Date('2026-09-30T22:10:00Z') });
+  for (const [zone, expectedMonth, overdue] of [['Europe/Madrid', 'Octubre', true], ['America/New_York', 'Septiembre', false]]) {
+    process.env.AGENCY_TIMEZONE = zone;
+    const [client] = await service.listOperations();
+    assert.equal(client.cycles.current.label, expectedMonth);
+    assert.equal(client.openTasks[0].dueDate, '2026-09-30');
+    assert.equal(client.openTasks[0].overdue, overdue);
+  }
+});
+
+test('el operador de la instalación se refleja en la API, y editar o renovar conserva la asignación histórica', async t => {
+  const previous = process.env.AGENCY_NAME;
+  t.after(() => { if (previous === undefined) delete process.env.AGENCY_NAME; else process.env.AGENCY_NAME = previous; });
+  process.env.AGENCY_NAME = 'Estudio Faro';
+  const { db, service, writes } = fixture();
+  const [stored, second] = await db.client.findMany();
+  stored.agency = 'MIO';
+  second.agency = null;
+  stored.externalPlanUrl = 'https://docs.google.com/spreadsheets/d/ficticio';
+  stored.externalPlanSnapshots = [{ year: 2026, month: 10, pieces: [] }];
+  const list = await service.listOperations();
+  assert.ok(list.length >= 2 && list.every(client => client.agency === 'Estudio Faro'));
+  const detail = await service.getOperation(stored.slug);
+  assert.equal(detail.agency, 'Estudio Faro');
+  assert.equal(detail.cycles.current.source.kind, 'HOJA_GOOGLE');
+  for (const input of [{ description: 'Cambio' }, { agency: 'BRAIN' }, { agency: 'Otro operador', renew: true, contract: stored.contracts[0] }]) {
+    const saved = await service.saveProfile({ clientId: stored.id, actorUserId: 'u1', input });
+    assert.equal(saved.agency, 'Estudio Faro');
+  }
+  for (const [, args] of writes.filter(([kind]) => kind === 'client.update')) assert.equal(Object.hasOwn(args.data, 'agency'), false);
+  assert.equal(stored.agency, 'MIO');
+});

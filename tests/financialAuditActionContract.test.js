@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -65,9 +66,8 @@ test('toda acción escrita en la bitácora financiera existe en el enum de Prism
 
 // Un valor nuevo en un enum de PostgreSQL no llega solo: sin el `ALTER TYPE` en el
 // arranque, el esquema y la base de datos de producción dejan de decir lo mismo.
-test('los valores del enum añadidos después existen también en el arranque', () => {
+test('los valores del enum añadidos después se aplican en la migración', () => {
     const ensure = readFileSync(new URL('../scripts/ensure-receivable-document-schema.js', import.meta.url), 'utf8');
     assert.match(ensure, /ALTER TYPE "FinancialAuditAction" ADD VALUE IF NOT EXISTS 'DELETE'/);
-    const startScript = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.start;
-    assert.match(startScript, /ensure-receivable-document-schema\.js/, 'el script tiene que correr al arrancar');
+    assert.ok(releaseSteps.includes('ensure-receivable-document-schema.js'));
 });

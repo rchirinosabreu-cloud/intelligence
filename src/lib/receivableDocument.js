@@ -1,3 +1,5 @@
+import { ORIGINAL_ISSUER } from '../../config/installation.js';
+
 // Lo que la cuenta de cobro necesita tanto en el servidor como en la pantalla. Vive
 // aquí y no en el servicio para que el formulario no arrastre código de servidor.
 
@@ -12,23 +14,49 @@ export const RECEIVABLE_CONCEPT_MAX = 4000;
 export const RECEIVABLE_ITEM_DESCRIPTION_MAX = 20000;
 export const RECEIVABLE_SERVICE_PERIOD_MAX = 120;
 
+// Un descuento debajo de los conceptos (Elisa, 30 de noviembre de 2026, cuenta de Mio): cada cliente va con su valor
+// real y la comisión se resta al final, así el documento dice subtotal, descuento y total a pagar. Se guarda en
+// `metadata.documentDiscount` con su valor en la moneda del documento; la cartera vale el total ya descontado.
+export const RECEIVABLE_DISCOUNT_LABEL_DEFAULT = 'Comisión';
+export const RECEIVABLE_DISCOUNT_LABEL_MAX = 200;
+/** El descuento de una cuenta emitida, o `null`: `{ label, amount }` en la moneda del documento. */
+export const receivableDocumentDiscount = (receivable) => {
+    const raw = receivable?.metadata?.documentDiscount;
+    const amount = Number(raw?.amount);
+    if (!raw || !Number.isFinite(amount) || amount <= 0) return null;
+    return { label: String(raw.label || '').trim() || RECEIVABLE_DISCOUNT_LABEL_DEFAULT, amount };
+};
+
+/**
+ * El total del documento y su descuento para la cartera. Emitida: la suma de sus conceptos menos el descuento. Sin
+ * emitir, en dólares: el valor en dólares con que se registró (30 de septiembre de 2026). Redondeado al centavo.
+ */
+export const receivableDocumentSummary = (receivable) => {
+    const documentDiscount = receivableDocumentDiscount(receivable);
+    const items = receivable?.items || [];
+    const total = items.length
+        ? items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) - (documentDiscount?.amount || 0)
+        : Number(receivable?.foreignAmount) || 0;
+    return { documentTotal: Math.round((total + Number.EPSILON) * 100) / 100, documentDiscount };
+};
+
 /**
  * Quien cobra. Brain Studio como empresa no emite cuentas de cobro (Rodny, 22 de
  * septiembre de 2026): las firma Francisco Villa como persona natural, y eso es lo
  * que las hace cuenta de cobro y no factura — por eso nunca llevan IVA.
  * Se puede cambiar por entorno sin tocar el código.
  */
-export const RECEIVABLE_ISSUER_DEFAULT_NAME = 'FRANCISCO VILLA ZÚÑIGA';
+export const RECEIVABLE_ISSUER_DEFAULT_NAME = ORIGINAL_ISSUER.name;
 
 export const receivableIssuer = (env = {}) => ({
-    city: env.RECEIVABLE_ISSUER_CITY || 'Cartagena de Indias D.T y C.',
+    city: env.RECEIVABLE_ISSUER_CITY || ORIGINAL_ISSUER.city,
     name: env.RECEIVABLE_ISSUER_NAME || RECEIVABLE_ISSUER_DEFAULT_NAME,
-    documentLabel: env.RECEIVABLE_ISSUER_DOCUMENT || "CC. 1'235.038.569",
-    role: env.RECEIVABLE_ISSUER_ROLE || 'Representante Brain Studio',
-    signatureLine: env.RECEIVABLE_ISSUER_SIGNATURE_LINE || 'C.C. 1235038569 - Celular: 3015201362',
-    email: env.RECEIVABLE_ISSUER_EMAIL || 'fvilladigita@gmail.com',
+    documentLabel: env.RECEIVABLE_ISSUER_DOCUMENT || ORIGINAL_ISSUER.documentLabel,
+    role: env.RECEIVABLE_ISSUER_ROLE || ORIGINAL_ISSUER.role,
+    signatureLine: env.RECEIVABLE_ISSUER_SIGNATURE_LINE || ORIGINAL_ISSUER.signatureLine,
+    email: env.RECEIVABLE_ISSUER_EMAIL || ORIGINAL_ISSUER.email,
     bankLine: env.RECEIVABLE_ISSUER_BANK_LINE
-        || "Por favor, consignar a la Cuenta de Ahorros Bancolombia 08579170345 a nombre de Francisco Villa Zúñiga, CC 1'235,038,569 de Cartagena.",
+        || ORIGINAL_ISSUER.bankLine,
     // Cómo pagar una cuenta en dólares, si es distinto de consignar en pesos. Sin
     // configurar, el documento usa la instrucción de siempre.
     bankLineUsd: env.RECEIVABLE_ISSUER_BANK_LINE_USD || null

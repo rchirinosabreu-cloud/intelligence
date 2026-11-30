@@ -15,15 +15,15 @@ test('Brainstudio exposes an installable standalone web app manifest', async () 
   assert.equal(manifest.scope, '/');
   assert.ok(manifest.icons.some((icon) => icon.sizes === '192x192'));
   assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose.includes('maskable')));
-  assert.match(index, /rel="manifest" href="\/manifest\.webmanifest"/);
+  assert.match(index, /rel="manifest" data-agency-href="\/manifest\.webmanifest"/);
   assert.match(index, /name="theme-color" content="#009EB9"/);
-  assert.match(index, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png"/);
+  assert.match(index, /rel="apple-touch-icon" data-agency-href="\/icons\/apple-touch-icon\.png"/);
 });
 
 test('service worker keeps authenticated API data online-first and offers only a shell fallback', async () => {
   const worker = await read('public/sw.js');
   const registration = await read('src/pwa/registerServiceWorker.js');
-  const main = await read('src/main.jsx');
+  const agency = await read('src/context/AgencyContext.jsx');
 
   assert.match(worker, /request\.method !== 'GET'/);
   assert.match(worker, /url\.pathname\.startsWith\('\/api\/'\)/);
@@ -32,7 +32,7 @@ test('service worker keeps authenticated API data online-first and offers only a
   assert.doesNotMatch(worker, /cache\.put\(request[^,]*,\s*response[^)]*\).*\/api/s);
   assert.match(registration, /navigator\.serviceWorker\.register/);
   assert.match(registration, /__BUILD_SHA__/);
-  assert.match(main, /registerBrainstudioServiceWorker/);
+  assert.match(agency, /registerAgencyServiceWorker\(legacyPwa \? null : agency\.name\)/);
 });
 
 test('shared page headers wrap long titles instead of truncating them', async () => {

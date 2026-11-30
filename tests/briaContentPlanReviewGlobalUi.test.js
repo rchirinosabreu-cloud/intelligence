@@ -102,7 +102,7 @@ test('a failed manual rerun answers with a readable message and the panel never 
 });
 
 test('the project design contract forbids black AI banners globally', async () => {
-  const agents = await read('AGENTS.md');
+  const agents = await read('docs/reglas/diseno.md');
   assert.match(agents, /nunca usar banners negros/i);
   assert.match(agents, /superficies.*IA.*degradado/i);
 });

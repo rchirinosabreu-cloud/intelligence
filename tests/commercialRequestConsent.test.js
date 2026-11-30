@@ -44,3 +44,15 @@ test('el formulario dibuja la casilla con enlace a la política', async () => {
     assert.match(source, /type="checkbox"/);
     assert.match(source, /question\.policyHref/);
 });
+
+test('el cuestionario de la agencia conserva los servicios sin identidad ni referencias comerciales del operador', async () => {
+  const { SERVICE_CATEGORIES } = await import('../src/lib/commercialRequestForm.js');
+  const policy = { controller: 'Agencia Norte', consentText: 'Autorizo a Agencia Norte', url: 'https://norte.example/aviso', version: '4' };
+  for (const { value } of SERVICE_CATEGORIES) {
+    const steps = visibleSteps({ services: [value] }, policy);
+    const consent = steps.flatMap(step => step.questions).find(question => question.id === 'dataAuthorization');
+    assert.equal(consent.policyHref, policy.url);
+    assert.equal(consent.label, policy.consentText);
+    assert.doesNotMatch(JSON.stringify(steps), /Brain ?Studio|Francisco/i);
+  }
+});

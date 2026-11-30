@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 import { createDocumentStorage } from '../src/services/documentStorageService.js';
 
@@ -210,11 +211,10 @@ test('Drive supports folders, uploads, rename, move and recoverable trash', asyn
   assert.equal(restored.deletedAt, null);
 });
 
-test('Drive schema and startup bootstrap are additive and preserve recoverable files', async () => {
-  const [schema, bootstrap, packageJson] = await Promise.all([
+test('Drive schema and database release are additive and preserve recoverable files', async () => {
+  const [schema, bootstrap] = await Promise.all([
     read('prisma/schema.prisma'),
-    read('scripts/ensure-drive-schema.js'),
-    read('package.json')
+    read('scripts/ensure-drive-schema.js')
   ]);
 
   assert.match(schema, /model DriveFolder \{/);
@@ -223,7 +223,7 @@ test('Drive schema and startup bootstrap are additive and preserve recoverable f
   assert.match(bootstrap, /CREATE TABLE IF NOT EXISTS "DriveFolder"/);
   assert.match(bootstrap, /CREATE TABLE IF NOT EXISTS "DriveFile"/);
   assert.doesNotMatch(bootstrap, /DROP\s+(TABLE|COLUMN)/i);
-  assert.match(packageJson, /ensure-drive-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-drive-schema.js'));
 });
 
 test('Bria asks for editorial titles and brief subtitles for summary and analysis', async () => {

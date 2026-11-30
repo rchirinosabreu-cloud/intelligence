@@ -119,6 +119,7 @@ test('getFinancialReceivablesLedger returns editable receivable rows of the year
         exchangeRateSource: null,
         exchangeRateDate: null,
         documentTotal: 0,
+        documentDiscount: null,
         foreignAmount: null,
         // En dólares, las veces que la cartera en pesos se ajustó a lo que entró (20 de octubre de 2026).
         exchangeAdjustments: [],

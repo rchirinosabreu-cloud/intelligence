@@ -249,7 +249,7 @@ test('el vigilante externo se lee de su última corrida en GitHub: al día, dete
   assert.equal(ok.status, 'OK');
   assert.match(ok.message, /hace 6 minutos/);
   const request = fresh.requests.find((item) => item.url?.includes('api.github.com'));
-  assert.match(request.url, /repos\/agencia\/plataforma\/actions\/workflows\/uptime\.yml\/runs\?per_page=1&status=completed/);
+  assert.match(request.url, /repos\/agencia\/plataforma\/actions\/workflows\/uptime\.yml\/runs\?per_page=1&status=completed&event=schedule/);
   assert.equal(request.options.headers.Authorization, undefined, 'un repositorio público se lee sin llave');
 
   const stale = await build({ env, fetchImpl: runs({ conclusion: 'success', updated_at: '2026-10-04T13:30:00.000Z' }) }).probes.watcher();
@@ -289,4 +289,39 @@ test('a probe that throws becomes a failure with a human message, never a crash'
   assert.equal(result.status, 'FAIL');
   assert.equal(result.errorCode, 'NETWORK');
   assert.equal(result.critical, false);
+});
+
+test('las hojas de MIO no avisan en fin de semana ni antes de la primera lectura del día', async () => {
+  const sheetsAt = (nowIso, lastIso, rows) => createServiceHealthProbes({
+    env: {}, now: () => new Date(nowIso),
+    db: {
+      client: { findMany: async () => [{ name: 'Verona' }] },
+      externalPlanSnapshot: {
+        findFirst: async () => (lastIso ? { readAt: new Date(lastIso) } : null),
+        findMany: async () => rows || [{ problem: null, okAt: new Date(lastIso), readAt: new Date(lastIso), client: { name: 'Verona' } }]
+      }
+    }
+  })['google-sheets']();
+  // Sábado 8:45 a. m. en Bogotá, última lectura el viernes a las 5:40 p. m.
+  assert.equal((await sheetsAt('2026-11-28T13:45:00Z', '2026-11-27T22:40:00Z')).status, 'OK');
+  // Lunes 8:10 a. m., todavía sin la primera lectura del día.
+  assert.equal((await sheetsAt('2026-11-30T13:10:00Z', '2026-11-27T22:40:00Z')).status, 'OK');
+  // Viernes 3:00 p. m. y la última lectura fue a las 9:00 a. m.: sí falta.
+  assert.equal((await sheetsAt('2026-11-27T20:00:00Z', '2026-11-27T14:00:00Z')).status, 'WARN');
+  // Una hoja que Google no dejó leer en la última tanda se sigue avisando.
+  const failed = await sheetsAt('2026-11-28T13:45:00Z', '2026-11-27T22:40:00Z', [{ problem: 'No pudimos conectarnos con Google.', okAt: new Date('2026-11-27T20:00:00Z'), readAt: new Date('2026-11-27T22:40:00Z'), client: { name: 'Verona' } }]);
+  assert.equal(failed.status, 'WARN');
+  assert.match(failed.message, /Verona/);
+});
+
+// Meta marca EXPIRED el código con que se registró el número tiempo después, aunque Bria siga contestando
+// (28 de noviembre de 2026). Solo NOT_VERIFIED es un aviso.
+test('WhatsApp only warns about verification when Meta says NOT_VERIFIED, not when the code expired', async () => {
+  const env = { ...baseEnv, META_WHATSAPP_TOKEN: 'token', META_WHATSAPP_PHONE_NUMBER_ID: '123' };
+  const status = async code_verification_status => (await build({ env, fetchImpl: () => jsonResponse(200, { display_phone_number: '57 304 378 6298', quality_rating: 'GREEN', code_verification_status }) }).probes.whatsapp());
+  assert.equal((await status('EXPIRED')).status, 'OK');
+  assert.equal((await status('VERIFIED')).status, 'OK');
+  const pending = await status('NOT_VERIFIED');
+  assert.equal(pending.status, 'WARN');
+  assert.match(pending.message, /\+573043786298 todavía no está verificado/);
 });

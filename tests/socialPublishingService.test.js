@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFileSync } from 'node:fs';
 import { createSocialPublishingService } from '../src/services/socialPublishingService.js';
 import { initSocialPublishingScheduler, SOCIAL_PUBLISHING_INTERVAL_MS } from '../src/services/socialPublishingScheduler.js';
@@ -494,6 +495,6 @@ test('the schema, the ensure script and the server wire the queue in', () => {
   assert.match(script, /ADD COLUMN IF NOT EXISTS "publishTime"/);
   assert.match(script, /CREATE TABLE IF NOT EXISTS "ClientSocialAccount"/);
   assert.match(script, /CREATE TABLE IF NOT EXISTS "SocialPublication"/);
-  assert.match(readFileSync('package.json', 'utf8'), /ensure-social-publishing-schema\.js && /);
+  assert.ok(releaseSteps.includes('ensure-social-publishing-schema.js'));
   assert.match(readFileSync('server.js', 'utf8'), /initSocialPublishingScheduler\(\)/);
 });

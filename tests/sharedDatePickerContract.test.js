@@ -94,7 +94,7 @@ test('the month picker is the shared dropdown, like a plan period, and keeps a p
 });
 
 test('the rule is written down for future work', async () => {
-  const agents = await readFile(new URL('../AGENTS.md', import.meta.url), 'utf8');
+  const agents = await readFile(new URL('../docs/reglas/diseno.md', import.meta.url), 'utf8');
   assert.match(agents, /BrainDatePicker/);
   assert.match(agents, /type="date"/);
 });

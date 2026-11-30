@@ -1,3 +1,4 @@
+import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -13,7 +14,7 @@ export function ContractContinuitySummary({ client }) {
   return <div className="rounded-xl border border-zinc-200 p-4 text-sm dark:border-white/10" data-contract-continuity>
     {contract.renewalDecision === 'NO_RENOVAR' && <>
       <p className="font-semibold">No renovará · {shortDate(contract.endDate, { year: true })}</p>
-      <p className="mt-1 text-zinc-500">Registrado por {contract.renewalDecisionByName || 'el equipo'}{contract.renewalDecisionAt ? ` · ${new Date(contract.renewalDecisionAt).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' })}` : ''}</p>
+      <p className="mt-1 text-zinc-500">Registrado por {contract.renewalDecisionByName || 'el equipo'}{contract.renewalDecisionAt ? ` · ${new Date(contract.renewalDecisionAt).toLocaleString('es-CO', { timeZone: agencyTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}` : ''}</p>
       {contract.renewalDecisionNote && <p className="mt-2 whitespace-pre-line">{contract.renewalDecisionNote}</p>}
       <p className="my-2 text-zinc-600 dark:text-zinc-300">Los pendientes del contrato se mantienen hasta resolverlos.</p>
     </>}

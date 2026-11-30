@@ -57,14 +57,17 @@ const CrmLayout = () => {
   return (
     <div className="space-y-6">
       <PageHeader title="CRM comercial" subtitle="Bitácora SDR de Brain Studio: cada oportunidad con su siguiente paso.">
-        <Button variant="outline" onClick={copyRequestLink} className="flex items-center gap-2 rounded-xl" title={requestLink} data-crm-copy-link>
-          <Link2 className="h-4 w-4" /> Copiar enlace del formulario
-        </Button>
-        {isAdmin && (
-          <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex items-center gap-2 rounded-xl" data-crm-alert-settings-open>
-            <Bell className="h-4 w-4" /> Alertas
+        {/* En el celular los dos secundarios van en una fila y «Nueva oportunidad» queda a lo ancho debajo. */}
+        <div className="flex gap-2 sm:contents">
+          <Button variant="outline" onClick={copyRequestLink} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl sm:flex-none" title={requestLink} data-crm-copy-link>
+            <Link2 className="h-4 w-4 shrink-0" /> <span className="truncate"><span className="sm:hidden">Copiar formulario</span><span className="hidden sm:inline">Copiar enlace del formulario</span></span>
           </Button>
-        )}
+          {isAdmin && (
+            <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex shrink-0 items-center gap-2 rounded-xl" data-crm-alert-settings-open>
+              <Bell className="h-4 w-4" /> Alertas
+            </Button>
+          )}
+        </div>
         <Button onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-xl">
           <Plus className="h-4 w-4" /> Nueva oportunidad
         </Button>
@@ -93,7 +96,7 @@ const CrmLayout = () => {
       </Tabs>
 
       {alertSettingsOpen && <CrmFollowUpAlertSettings open onOpenChange={setAlertSettingsOpen} current={alertDays} />}
-      <CrmLeadForm open={creating}onOpenChange={setCreating} team={team} onSaved={lead => { setCreating(false); navigateFrom(`/crm/oportunidades/${lead.id}`); }} />
+      <CrmLeadForm open={creating} onOpenChange={setCreating} team={team} onSaved={lead => { setCreating(false); navigateFrom(`/crm/oportunidades/${lead.id}`); }} />
     </div>
   );
 };

@@ -5,6 +5,7 @@ import Sidebar from './Sidebar';
 import DemoBadge from './DemoBadge';
 import BriaAssistant from '@/components/bria/BriaAssistant';
 import { Menu, Bell, Search, MessageSquare, Loader2, RotateCcw, CheckCircle2, Zap, Star, Check, Eye, Clock, Users, Activity, AlertTriangle } from '@/components/ui/icons';
+import { useAgency } from '@/context/AgencyContext';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -54,6 +55,7 @@ const AppLayout = ({ children }) => {
   const [isReturnedTaskAlertBlocking, setIsReturnedTaskAlertBlocking] = useState(true);
   const [isOnboardingBlocking, setIsOnboardingBlocking] = useState(true);
   const { currentUser } = useAuth();
+  const agency = useAgency();
   const navigate = useNavigate();
   // Lo que se abre desde una notificación lleva de dónde se salió: la pantalla de llegada ofrece volver (30 de octubre de 2026).
   const navigateFrom = useNavigateFrom();
@@ -333,7 +335,7 @@ const AppLayout = ({ children }) => {
       />
 
       {/* Header - z-50 */}
-      <header className={cn("h-16 fixed top-0 left-0 right-0 z-50 bg-white/50 dark:bg-zinc-950/50 backdrop-blur-md border-b border-zinc-200 dark:border-white/5 transition-all", isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64')}>
+      <header className={cn("h-16 fixed top-0 left-0 right-0 z-50 bg-white/35 dark:bg-zinc-950/35 backdrop-blur-md border-b border-zinc-200/60 dark:border-white/5 transition-all", isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64')}>
         <div className="h-full px-4 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Button
@@ -364,7 +366,7 @@ const AppLayout = ({ children }) => {
               <input
                 type="text"
                 placeholder="Buscar tareas…"
-                aria-label="Buscar en Brainstudio"
+                aria-label={`Buscar en ${agency.name}`}
                 title="Busca entre las tareas. Las oportunidades del CRM se buscan en su propio módulo."
                 onChange={(e) => {
                     window.dispatchEvent(new CustomEvent('global-search-changed', { detail: { query: e.target.value } }));
@@ -573,7 +575,7 @@ const AppLayout = ({ children }) => {
                                                 )}
                                             </div>
                                             <span className="text-xs text-zinc-400 mt-1 block font-medium">
-                                                {new Date(notif.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                                {new Date(notif.createdAt).toLocaleDateString('es-ES', { timeZone: agency.timeZone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                                             </span>
                                         </div>
                                     </div>

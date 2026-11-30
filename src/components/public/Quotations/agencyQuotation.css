@@ -1,0 +1,21 @@
+@media (forced-colors: none) {
+  .agency-quotation[data-agency-accent] .quotation-stripe {
+    background-color: var(--agency-accent);
+  }
+
+  .agency-quotation[data-agency-accent] .quotation-accent-ink {
+    color: color-mix(in srgb, var(--agency-accent) 40%, #18181b);
+  }
+  .dark .agency-quotation[data-agency-accent] .quotation-accent-ink {
+    color: color-mix(in srgb, var(--agency-accent) 40%, white);
+  }
+  .agency-quotation[data-agency-accent] .quotation-accent-tint {
+    background-color: color-mix(in srgb, var(--agency-accent) 12%, transparent);
+  }
+
+  /* This panel also carries small white figures and status labels. Keeping its
+     background dark lets an agency choose a pale accent without obscuring them. */
+  .agency-quotation[data-agency-accent] .quotation-investment {
+    background-color: color-mix(in srgb, var(--agency-accent) 30%, #18181b);
+  }
+}

@@ -1,7 +1,7 @@
 // Cierre de mes y renovación en la banda de Administrativa (Elisa, 13 de noviembre de 2026: «que me invadan la
 // pantalla, en la campanita si no entro no lo veo»). Protocolo: fuente ClientContract/ContractCycleAlert; destinataria
 // Administrativa con Financiero; respuestas abrir, «Ya la revisé» y «Recordarme»; se cae solo cuando el contrato deja
-// de estar vigente, se renueva o el cliente no continúa. Nada acredita que la cuenta de cobro se emitió.
+// de estar vigente, se renueva o el cliente no continúa. La facturación se cae además cuando sale la cuenta de cobro del mes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { operationalNoticeMemory } from './helpers/operationalNoticeMemory.js';
@@ -94,4 +94,43 @@ test('se cae solo cuando el contrato deja de estar vigente o se renovó; pospone
     assert.equal(snoozed.data.importantNotice[0].resolvedAt, null);
     const digest = fixture({ subjectId: 'CICLO:RESUMEN:2026-11' });
     assert.equal((await currentImportantNotice(digest.db, digest.actor.id, now)).notice?.id, 'ciclo', 'el resumen no se cae solo');
+});
+
+// Rodny, 30 de noviembre de 2026: el aviso se cae solo cuando sale la cuenta de cobro del mes; el resumen se actualiza
+// con las que siguen sin emitir.
+test('la facturación se cae al emitir la cuenta de cobro; el resumen dice cuántas faltan', async () => {
+    const single = fixture();
+    single.data.contractCycleAlert.push({ id: 'p-1', contractId: 'k-1', cycleKey: '2026-11-01', step: 'FACTURACION', sentAt: new Date('2026-11-12') });
+    assert.equal((await currentImportantNotice(single.db, single.actor.id, now)).notice?.id, 'ciclo', 'sin cuenta emitida sigue');
+    single.data.accountsReceivable.push({ id: 'r-1', clientId: 'c-1', kind: 'CLIENTE', period: new Date('2026-12-01'), issuedAt: new Date('2026-11-13') });
+    assert.equal((await currentImportantNotice(single.db, single.actor.id, now)).notice, null);
+    assert.equal(single.data.importantNotice[0].resolution, 'YA_ATENDIDO');
+
+    const digest = fixture({ subjectId: 'CICLO:RESUMEN:2026-11' });
+    const created = digest.data.importantNotice[0].createdAt;
+    Object.assign(digest.data.importantNotice[0], { label: 'Facturación · 4 cuentas', message: '4 cuentas están cerrando el mes sin su cuenta de cobro emitida: revisa su facturación.' });
+    for (const id of ['1', '2', '3', '4']) {
+        if (id !== '1') digest.data.clientContract.push({ ...contract, id: `k-${id}`, clientId: `c-${id}`, client: { name: id === '4' ? 'MIO' : `Cliente ${id}`, isArchived: false } });
+        digest.data.contractCycleAlert.push({ id: `p-${id}`, contractId: `k-${id}`, cycleKey: '2026-11-01', step: 'FACTURACION', sentAt: created });
+    }
+    for (const id of ['1', '2', '3']) digest.data.accountsReceivable.push({ id: `r-${id}`, clientId: `c-${id}`, kind: 'CLIENTE', period: new Date('2026-11-01'), issuedAt: new Date('2026-11-10') });
+    const shown = (await currentImportantNotice(digest.db, digest.actor.id, now)).notice;
+    assert.equal(shown.label, 'Facturación · MIO');
+    assert.match(shown.message, /La cuenta de cobro de MIO sigue sin emitir/);
+    digest.data.accountsReceivable.push({ id: 'r-4', clientId: 'c-4', kind: 'CLIENTE', period: new Date('2026-12-01'), issuedAt: new Date('2026-11-13') });
+    assert.equal((await currentImportantNotice(digest.db, digest.actor.id, now)).notice, null);
+});
+
+test('el aviso de un proyecto entregado se cae al emitir una cuenta de cobro del cliente o al deshacer la entrega', async () => {
+    const f = fixture({ kind: 'CICLO_ENTREGA', subjectId: 'ENTREGA:p-1' });
+    f.data.projectOperation = [{ id: 'p-1', clientId: 'c-1', title: 'Catálogo', deliveredAt: new Date('2026-11-12T15:00:00Z') }];
+    f.db.projectOperation = { findUnique: async ({ where }) => f.data.projectOperation.find(row => row.id === where.id) || null };
+    f.data.accountsReceivable.push({ id: 'vieja', clientId: 'c-1', kind: 'CLIENTE', issuedAt: new Date('2026-11-01') });
+    assert.equal((await currentImportantNotice(f.db, f.actor.id, now)).notice?.kind, 'CICLO_ENTREGA', 'una cuenta de antes de la entrega no cuenta');
+    f.data.accountsReceivable.push({ id: 'nueva', clientId: 'c-1', kind: 'CLIENTE', issuedAt: new Date('2026-11-13T14:00:00Z') });
+    assert.equal((await currentImportantNotice(f.db, f.actor.id, now)).notice, null);
+
+    const undone = fixture({ kind: 'CICLO_ENTREGA', subjectId: 'ENTREGA:p-1' });
+    undone.db.projectOperation = { findUnique: async () => ({ id: 'p-1', clientId: 'c-1', title: 'Catálogo', deliveredAt: null }) };
+    assert.equal((await currentImportantNotice(undone.db, undone.actor.id, now)).notice, null);
 });

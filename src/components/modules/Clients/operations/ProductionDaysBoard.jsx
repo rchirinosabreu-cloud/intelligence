@@ -4,7 +4,7 @@ import { CalendarDays, ExternalLink, FileText, Loader2, MapPin, Plus } from '@/c
 import { BrainMonthPicker } from '@/components/ui/BrainDatePicker';
 import { useNavigateFrom } from '@/components/layout/BackToOrigin';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
-import { bogotaDate } from '@/lib/colombiaBusinessDays';
+import { agencyCalendarDay } from '@/lib/agencyCalendar';
 import { cn } from '@/lib/utils';
 import { PRODUCTION_DAY_STATES, monthBoardRows, proposedJornadaDate } from '@/lib/productionDays';
 import { shortDate } from '@/lib/clientOperations';
@@ -99,13 +99,13 @@ function DayRow({ item, onOpen, onSchedule }) {
 
 export default function ProductionDaysBoard() {
   const navigateFrom = useNavigateFrom();
-  const [monthKey, setMonthKey] = useState(() => `${bogotaDate(Date.now()).slice(0, 7)}-01`);
+  const [monthKey, setMonthKey] = useState(() => `${agencyCalendarDay(Date.now()).slice(0, 7)}-01`);
   const [scheduling, setScheduling] = useState(null);
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['production-days-month', monthKey], queryFn: () => fetchMonth(monthKey), staleTime: 30_000 });
   const rows = useMemo(() => (data ? monthBoardRows(data.items, data.pending) : []), [data]);
   const unscheduled = rows.length - (data?.items?.length || 0);
   const schedule = (item) => setScheduling({
-    date: proposedJornadaDate(monthKey, bogotaDate(Date.now())),
+    date: proposedJornadaDate(monthKey, agencyCalendarDay(Date.now())),
     clientId: item.clientId,
     clientName: item.clientName,
   });

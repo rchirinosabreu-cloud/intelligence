@@ -1,10 +1,11 @@
+import { useAgency } from '@/context/AgencyContext';
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ExternalLink, Loader2 } from '@/components/ui/icons';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
-import { MONTH_NAMES, shortDate } from '@/lib/clientOperations';
+import { clientSheetOwner, MONTH_NAMES, shortDate } from '@/lib/clientOperations';
 import { cn } from '@/lib/utils';
 import { LongText, PieceCard } from '@/components/modules/ContentGrids/ExternalPlanView';
 import { PIECE_STATUS } from './operationTones';
@@ -160,6 +161,7 @@ function SheetPiece({ piece, clientSlug, period }) {
  * de dónde se sale, para que allá se ofrezca volver.
  */
 export default function PiecePeekDialog({ piece, cycle, clientSlug, onClose, onOpenFull, onUnavailable, nested = false, allowDelivery = false, returnFocusRef }) {
+  const sheetOwner = clientSheetOwner(useAgency());
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
   const fromSheet = Boolean(piece.external);
@@ -203,7 +205,7 @@ export default function PiecePeekDialog({ piece, cycle, clientSlug, onClose, onO
             <span>{currentPiece.format}{fromSheet ? '' : ` · ${currentPiece.title}`}</span>
             {status && <span className={cn('inline-flex rounded-md px-2 py-0.5 text-xs font-semibold', status.chip)}>{status.label}</span>}
           </DialogTitle>
-          <DialogDescription>{currentPiece.date ? `Sale el ${shortDate(String(currentPiece.date).slice(0, 10))}` : !fromSheet && !currentItem ? 'Consulta de la pieza vinculada' : 'Sin fecha'}{fromSheet ? ' · de la hoja de MIO' : ''}</DialogDescription>
+          <DialogDescription>{currentPiece.date ? `Sale el ${shortDate(String(currentPiece.date).slice(0, 10))}` : !fromSheet && !currentItem ? 'Consulta de la pieza vinculada' : 'Sin fecha'}{fromSheet ? ` · de la hoja de ${sheetOwner || 'Google'}` : ''}</DialogDescription>
         </DialogHeader>
         {fromSheet && piece.row ? <SheetPiece piece={piece} clientSlug={clientSlug} period={period} /> : piece.planId ? <NativePiece piece={piece} plan={nativeQuery.data} isLoading={nativeQuery.isLoading} error={nativeQuery.error} onRetry={() => nativeQuery.refetch()} allowDelivery={allowDelivery} onBusyChange={setBusy} /> : null}
         <div className="-mb-2 mt-2 flex justify-end border-t border-zinc-100 pt-2 dark:border-white/5">

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
+import { defaultAgency } from '../src/lib/publicAgency.js';
 import { dashboardDemoClients, dashboardDemoCompletedTasks, dashboardDemoDashboard, dashboardDemoKanbanTasks, dashboardDemoLeague, dashboardDemoTaskComments, dashboardDemoTeam, dashboardDemoUser } from '../tests/fixtures/dashboardPreviewData.js';
 import { LEAGUE_ROSTER, leagueDemoRecognitions } from '../tests/fixtures/leaguePreviewData.js';
 
@@ -60,6 +61,10 @@ export async function createDashboardPreview({ port = 3200 } = {}) {
         if (pathname.startsWith('/api/')) {
           res.setHeader('Content-Type', 'application/json');
           res.setHeader('Cache-Control', 'no-store');
+          if (req.method === 'GET' && pathname === '/api/agency-config') {
+            res.end(JSON.stringify(defaultAgency));
+            return;
+          }
           // El regalo del mes de la liga (3 de noviembre de 2026): la muestra lo acepta y responde como el servidor, sin guardar nada.
           if (req.method === 'POST' && pathname === '/api/league/kudos') {
             let raw = '';

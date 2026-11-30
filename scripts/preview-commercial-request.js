@@ -10,6 +10,7 @@ export async function createCommercialRequestPreview({ port = 3300 } = {}) {
   const received = [];
   const api = express();
   api.use(express.json({ limit: '200kb' }));
+  api.get('/api/public/commercial-request/config', (_req, res) => res.json({ available: true, policy: null }));
   api.post('/api/public/commercial-request', (req, res) => {
     const { answers = {} } = req.body || {};
     const draft = buildLeadDraft(answers);

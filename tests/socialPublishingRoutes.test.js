@@ -23,7 +23,10 @@ const buildApp = ({ role = 'ADMIN' } = {}) => {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.user = { userId: 'actual-actor', role: role === 'NOTOKEN' ? 'ADMIN' : role }; next(); });
-  app.use('/social', createSocialPublishingRouter({ publishing, accounts, logger: { error() {} } }));
+  app.use('/social', createSocialPublishingRouter({ publishing, accounts: { ...accounts, isConfigured: () => false },
+    metaAuthorization: { isConfigured: () => true, ...Object.fromEntries(['start', 'exchange', 'link'].map(name => [name, async args => {
+      calls.push([name, args]); return { ok: true };
+    }])) }, logger: { error() {} } }));
   return { app, calls };
 };
 
@@ -99,4 +102,26 @@ test('anyone with the module can see a client\'s accounts; only managers see ava
 test('the router is mounted under the parrillas permission', () => {
   const index = readFileSync('src/routes/index.js', 'utf8');
   assert.match(index, /router\.use\('\/social', requireModulePermission\('parrillas'\), socialPublishingRouter\)/);
+});
+
+
+test('el consentimiento de Meta exige un gestor y toma la identidad de la sesión', async () => {
+  const editor = buildApp({ role: 'EDITOR' });
+  const data = { code: 'test', state: 'state', clientId: 'client', pageId: '34', pending: 'one-time', actorId: 'spoofed' };
+  await withServer(editor.app, async base => {
+    assert.equal((await fetch(base + '/meta/status')).status, 403);
+    for (const path of ['start', 'exchange', 'link']) assert.equal((await fetch(base + '/meta/' + path, json('POST', data))).status, 403);
+    assert.deepEqual(editor.calls, []);
+  });
+  const admin = buildApp();
+  await withServer(admin.app, async base => {
+    assert.deepEqual(await (await fetch(base + '/meta/status')).json(), { configured: true, assisted: false });
+    for (const path of ['start', 'exchange', 'link']) {
+      const response = await fetch(base + '/meta/' + path, json('POST', data));
+      assert.equal(response.status, path === 'link' ? 201 : 200);
+      if (path === 'exchange') assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(admin.calls.at(-1)[1].actorId, 'actual-actor');
+    }
+    assert.deepEqual(admin.calls.at(-1)[1], { pending: 'one-time', pageId: '34', actorId: 'actual-actor' });
+  });
 });

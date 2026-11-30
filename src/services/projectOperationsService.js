@@ -3,6 +3,9 @@ import prisma from '../lib/prisma.js';
 import { isManagerRole } from '../lib/taskEditPermissions.js';
 import { normalizeProjectOperation, projectOperationMissing } from '../lib/projectOperations.js';
 import { proposalPlainText } from './quotationProposalDetails.js';
+import { createNotification } from './notificationService.js';
+import { queueImportantNotice } from './importantNoticeService.js';
+import { activeAreaUserIds } from './teamAreaService.js';
 
 const httpError = (status, message, code) => Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
 const snapshot = value => JSON.parse(JSON.stringify(value));
@@ -103,6 +106,7 @@ const serialize = async (db, row, formalization) => {
     deliverables: row.deliverables, notes: row.notes, productionDays: row.productionDays, productionHours: row.productionHours, reportRequired: row.reportRequired,
     reviewStatus: row.reviewStatus, revision: row.revision, reviewedAt: row.reviewedAt || null,
     reviewedBy: reviewer ? { id: reviewer.id, name: reviewer.name } : null,
+    deliveredAt: row.deliveredAt || null, deliveredBy: row.deliveredByName || null,
     createdAt: row.createdAt, updatedAt: row.updatedAt,
     formalizationStatus: formalization?.status === 'HABILITADO' ? 'HABILITADO' : 'PENDIENTE', enabledAt: formalization?.enabledAt || null,
     source: row.sourceSnapshot, missing: projectOperationMissing(row, { projectManagerActive: pm?.isActive === true }),
@@ -147,7 +151,57 @@ export const updateProjectOperation = async (db, clientId, projectId, input, act
   });
 };
 
+/** Lo que Administrativa lee en la banda cuando un proyecto se entrega. */
+export const deliveryBandNotice = (row, clientName) => ({
+  kind: 'CICLO_ENTREGA', level: 'IMPORTANTE', subjectId: `ENTREGA:${row.id}`,
+  label: `Cobro · ${clientName || 'un cliente'}`,
+  message: `«${row.title}» se entregó: emite su cuenta de cobro.`, url: '/financiero?tab=cartera',
+});
+
+/**
+ * Marca un proyecto como entregado, o lo deshace. Al marcarlo se le avisa a Administrativa (campana y banda) para que
+ * emita la cuenta de cobro (Rodny, 30 de noviembre de 2026, con el catálogo de FoobeSpain). Un aviso que no se
+ * entrega nunca deshace la marca.
+ */
+export const setProjectDelivered = async (db, clientId, projectId, input, actor, {
+  now = new Date(), notify = createNotification, queueBand = queueImportantNotice, administrative = activeAreaUserIds, log = console.error,
+} = {}) => {
+  const delivered = input?.delivered === true;
+  const { changed, formalization, previous, clientName } = await db.$transaction(async tx => {
+    const user = await requireManager(tx, actor);
+    const client = await requireClient(tx, clientId);
+    const row = await tx.projectOperation.findUnique({ where: { id: String(projectId || '') } });
+    if (!row || row.clientId !== clientId) throw httpError(404, 'El proyecto no pertenece a este cliente.');
+    const formalization = await tx.projectFormalization.findUnique({ where: { id: row.formalizationId }, select: { id: true, clientId: true, status: true, enabledAt: true } });
+    if (formalization?.clientId !== clientId || formalization.status !== 'HABILITADO') throw httpError(409, 'Administración todavía no ha habilitado este proyecto.', 'PROJECT_NOT_ENABLED');
+    if (Boolean(row.deliveredAt) === delivered) return { changed: row, formalization, previous: row, clientName: null };
+    const update = await tx.projectOperation.updateMany({ where: { id: row.id, clientId, revision: row.revision }, data: delivered
+      ? { deliveredAt: now, deliveredById: user.id, deliveredByName: user.name || null, updatedAt: now }
+      : { deliveredAt: null, deliveredById: null, deliveredByName: null, updatedAt: now } });
+    if (!update.count) throw httpError(409, 'La ficha cambió. Recarga y revisa la versión actual.', 'PROJECT_REVISION_CONFLICT');
+    const changed = await tx.projectOperation.findUnique({ where: { id: row.id } });
+    await audit(tx, changed, row, user.id);
+    const named = await tx.client.findUnique({ where: { id: clientId }, select: { name: true } });
+    return { changed, formalization, previous: row, clientName: named?.name || client.name || null };
+  });
+  if (delivered && !previous.deliveredAt) {
+    const band = deliveryBandNotice(changed, clientName);
+    let recipients = [];
+    try { recipients = await administrative(db, 'ADMINISTRATIVA', { module: 'financiero' }); }
+    catch (error) { log('[Proyectos] No se pudo leer a Administrativa para avisar la entrega:', error?.message || error); }
+    if (!recipients.length) log(`[Proyectos] «${changed.title}» se entregó y nadie de Administrativa recibió el aviso.`);
+    for (const userId of recipients) {
+      try {
+        const bell = await notify({ userId, type: 'FACTURACION_ENTREGA', relatedId: changed.clientId, url: band.url, message: `${band.label.replace('Cobro · ', '')}: ${band.message}` });
+        await queueBand(db, { userId, ...band, notificationId: bell?.id || null }, now);
+      } catch (error) { log('[Proyectos] Aviso de entrega no guardado:', error?.message || error); }
+    }
+  }
+  return serialize(db, changed, formalization);
+};
+
 export const projectOperationsService = {
+  setProjectDelivered: (clientId, projectId, input, actor) => setProjectDelivered(prisma, clientId, projectId, input, actor),
   listClientProjects: (clientId, actor) => listClientProjects(prisma, clientId, actor),
   updateProjectOperation: (clientId, projectId, input, actor) => updateProjectOperation(prisma, clientId, projectId, input, actor),
 };

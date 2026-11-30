@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import {
     closeReviewNotice, currentImportantNotice, followUpNotice, queueImportantNotice, reassignCrmNotices, snoozeNotice
@@ -224,10 +225,9 @@ test('el reloj de alertas deja el aviso en la banda del responsable, ligado a su
     ]);
 });
 
-test('la tabla se crea al arrancar, sin tocar nada de lo que ya existe', () => {
+test('la migración crea la tabla y conserva los datos existentes', () => {
     const ensure = fs.readFileSync(new URL('../scripts/ensure-important-notices-schema.js', import.meta.url), 'utf8');
     assert.match(ensure, /CREATE TABLE IF NOT EXISTS "ImportantNotice"/);
     assert.doesNotMatch(ensure, /DROP |TRUNCATE|DELETE FROM/);
-    const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-    assert.match(pkg.scripts.start, /ensure-important-notices-schema\.js/);
+    assert.ok(releaseSteps.includes('ensure-important-notices-schema.js'));
 });

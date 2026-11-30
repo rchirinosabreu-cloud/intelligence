@@ -33,6 +33,9 @@ try {
     );
     CREATE INDEX IF NOT EXISTS "ProjectOperation_client_created_idx" ON "ProjectOperation"("clientId", "createdAt");
     CREATE INDEX IF NOT EXISTS "ProjectOperation_manager_idx" ON "ProjectOperation"("projectManagerId");
+    ALTER TABLE "ProjectOperation" ADD COLUMN IF NOT EXISTS "deliveredAt" TIMESTAMPTZ;
+    ALTER TABLE "ProjectOperation" ADD COLUMN IF NOT EXISTS "deliveredById" TEXT;
+    ALTER TABLE "ProjectOperation" ADD COLUMN IF NOT EXISTS "deliveredByName" TEXT;
   `);
   console.log('[Project operations] schema ready.');
 } catch (error) {

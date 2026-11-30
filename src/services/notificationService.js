@@ -15,7 +15,7 @@ const visibleNotificationsWhere = async (db, userId) => {
         { OR: [
             { type: null },
             { type: 'CARTERA_RIESGO' }, // Riesgo operativo del PM, sin importes ni enlace a Financiero.
-            { AND: [{ NOT: { type: { startsWith: 'CARTERA_' } } }, { type: { notIn: ['FORMALIZACION_PENDIENTE', 'FACTURACION_MENSUAL'] } }] },
+            { AND: [{ NOT: { type: { startsWith: 'CARTERA_' } } }, { type: { notIn: ['FORMALIZACION_PENDIENTE', 'FACTURACION_MENSUAL', 'FACTURACION_ENTREGA'] } }] },
         ] },
         { OR: [{ url: null }, { NOT: { OR: [
             { url: '/financiero' }, { url: { startsWith: '/financiero?' } },

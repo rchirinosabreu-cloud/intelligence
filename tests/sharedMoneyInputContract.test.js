@@ -16,9 +16,9 @@ const NON_MONEY_NUMBER_FIELDS = {
     'src/components/modules/TaskWorkHistory.jsx': 2,
     // Año de la parrilla.
     'src/components/modules/ContentGrids/CreatePlanModal.jsx': 1,
-    // Cantidad de un servicio, meses de duración y el descuento cuando es un porcentaje
-    // (en el escenario y en el resumen).
-    'src/components/modules/Quotations/QuotationForm.jsx': 4,
+    // Cantidad de un servicio, meses de duración, el descuento cuando es un porcentaje (en el escenario y en el
+    // resumen) y el tope de horas al mes de un servicio.
+    'src/components/modules/Quotations/QuotationForm.jsx': 5,
     // Duración «desde» y «hasta», días de una cuota y la cuota cuando es un porcentaje.
     'src/components/modules/Quotations/ProposalDetailsEditor.jsx': 4,
     // Variación porcentual de una métrica.

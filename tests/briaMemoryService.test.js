@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 
 import {
@@ -149,16 +150,15 @@ test('trash and excluded records are removed from usable memory immediately', as
 });
 
 test('schema, bootstrap and protected API expose a first-class Bria memory', async () => {
-  const [schema, startScript, routes] = await Promise.all([
+  const [schema, routes] = await Promise.all([
     readFile('prisma/schema.prisma', 'utf8'),
-    readFile('package.json', 'utf8'),
     readFile('src/routes/index.js', 'utf8')
   ]);
 
   assert.match(schema, /model BriaMemorySource/);
   assert.match(schema, /model BriaMemoryChunk/);
   assert.match(schema, /Unsupported\("vector\(1536\)"\)/);
-  assert.match(startScript, /ensure-bria-memory-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-bria-memory-schema.js'));
   assert.match(routes, /\/manager\/bria-memory/);
   assert.match(routes, /requireManagerRole/);
 });

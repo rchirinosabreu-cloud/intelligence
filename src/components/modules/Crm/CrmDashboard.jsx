@@ -145,14 +145,14 @@ const CrmDashboard = ({ filters, onFiltersChange, team, onOpenLead, onShowTab })
             </section>
           )}
 
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Números principales">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Números principales">
             <CrmStatCard tone="hero" icon={Users} label="Total de leads" value={total} detail={`LinkedIn ${metrics.linkedin} · Brain Studio ${metrics.brainStudio}`} />
             <CrmStatCard icon={Target} label="Oportunidades abiertas" value={metrics.open} detail={`${moneyValues(metrics, 'quotedOpenValue').map(value => value.text).join(' · ')} cotizado en pipeline`} onClick={() => onShowTab?.('oportunidades')} />
             <CrmStatCard tone="positive" icon={CheckCircle2} label="Aprobadas por formalizar" value={metrics.approved} detail="Contrato, pago inicial y onboarding pendientes" />
             <CrmStatCard tone="magenta" icon={Trophy} label="Ganadas" value={metrics.won} detail={`${moneyValues(metrics, 'wonValue').map(value => value.text).join(' · ')} · ${metrics.lost} no aprobadas o descartadas`} />
           </section>
 
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Semáforo y seguimientos">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Semáforo y seguimientos">
             <CrmStatCard tone="negative" icon={AlertTriangle} label="Seguimientos vencidos" value={metrics.followUps.VENCIDO} detail="Requieren acción inmediata" onClick={() => onShowTab?.('seguimientos')} />
             <CrmStatCard icon={CalendarClock} label="Para hoy" value={metrics.followUps.HOY} detail={`${metrics.followUps.SEMANA} más esta semana · ${metrics.followUps.SIN_FECHA} sin fecha`} onClick={() => onShowTab?.('seguimientos')} />
             <CrmStatCard icon={Clock} label="Ingreso → contacto" value={formatDays(metrics.avgDaysToFirstContact)} detail="Promedio de días hasta el primer contacto" />
@@ -234,7 +234,30 @@ const CrmDashboard = ({ filters, onFiltersChange, team, onOpenLead, onShowTab })
             {metrics.priorities.length === 0 ? (
               <p className="rounded-xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">Nada urgente. Todas las oportunidades tienen su seguimiento al día.</p>
             ) : (
-              <div className="-mx-5 overflow-x-auto px-5">
+              <>
+              {/* En el celular cada prioridad es una tarjeta: la tabla de siete columnas obligaba a desplazarse de lado. */}
+              <ul className="space-y-2 md:hidden" data-crm-priorities-cards>
+                {metrics.priorities.map(lead => (
+                  <li key={lead.id}>
+                    <button type="button" onClick={() => onOpenLead?.(lead.id)} className="w-full rounded-xl border border-zinc-200 p-3 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:border-zinc-800 dark:hover:bg-zinc-900/60">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-zinc-900 dark:text-zinc-50">{leadTitle(lead)}</p>
+                          <p className="truncate text-xs text-zinc-500">{leadSubtitle(lead) || lead.code}</p>
+                        </div>
+                        <TrafficLightBadge light={lead.trafficLight} showMode={false} />
+                      </div>
+                      <div className="mt-2"><StageBadge stage={lead.stage} /></div>
+                      <p className="mt-2 line-clamp-2 text-sm text-zinc-700 dark:text-zinc-200">{lead.nextAction || <span className="text-zinc-400">Sin próxima acción</span>}</p>
+                      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                        <FollowUpLabel lead={lead} />
+                        {lead.owner && <TeamAvatar member={lead.owner} className="h-6 w-6" size={24} />}
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="-mx-5 hidden overflow-x-auto px-5 md:block">
                 <table className="w-full min-w-[56rem] text-left text-sm">
                   <thead className="text-xs font-medium text-zinc-500">
                     <tr className="border-b border-zinc-200 dark:border-zinc-800">
@@ -265,6 +288,7 @@ const CrmDashboard = ({ filters, onFiltersChange, team, onOpenLead, onShowTab })
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </Panel>
         </>

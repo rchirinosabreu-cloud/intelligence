@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quickInstructions, quickMessages, quickTurn, quickChannels, QUICK_HANDOFF, QUICK_TOOL } from '../src/lib/briaQuick.js';
+import { quickInstructions, quickMessages, quickTurn, quickChannels, quickNeedsFull, quickRecentAction, quickDefers, QUICK_HANDOFF, QUICK_TOOL } from '../src/lib/briaQuick.js';
 import { runAssistant } from '../src/lib/briaAssistant.js';
 import { createQuickBrain, QUICK_MODEL } from '../src/services/briaQuickBrain.js';
 import { createGovernedFetch } from '../src/services/aiEgress.js';
@@ -267,4 +267,26 @@ test('la vía rápida no puede llamar lo que no se le ofreció, y no consulta si
   assert.match(outputs[0], /no está disponible aquí/);
   assert.equal(step, 3, 'una respuesta y dos rondas de consulta como máximo');
   assert.match(lines.find(line => /Tiempos/.test(line)), /rapida=rondas:\d+ms consultas=/);
+});
+
+// 28 de noviembre de 2026, Rodny: por WhatsApp Bria creó una reunión y minutos después, a «Agéndalo», la vía rápida
+// dijo que no puede agendar reuniones desde aquí. Un pedido de hacer algo nunca pasa por el modelo pequeño.
+test('un pedido de hacer algo, un «sí» a una pregunta de Bria o una acción reciente van directo al camino completo', async () => {
+  for (const question of ['Agéndalo', 'Crea la reunión con Kamila el lunes', 'Ponle la reunión el martes a las 10', 'mueve esa tarea a mañana', 'Bórrala'])
+    assert.equal(quickNeedsFull({ question }), true, question);
+  for (const question of ['¿Qué tengo hoy?', 'cuántas piezas lleva Soul Partners', 'creo que mañana llueve', 'gracias'])
+    assert.equal(quickNeedsFull({ question, history: [{ role: 'assistant', text: '¿Algo más?' }] }), false, question);
+  assert.equal(quickNeedsFull({ question: 'Sí, dale', history: [{ role: 'assistant', text: '¿Lo creo así?' }] }), true);
+  assert.equal(quickNeedsFull({ question: 'Sí, dale', history: [{ role: 'assistant', text: 'Listo.' }] }), false);
+  assert.equal(quickNeedsFull({ question: 'Acabas de hacer la de Sunparnerts', recentAction: true }), true);
+  assert.equal(quickRecentAction([{ role: 'assistant', text: 'Quedó preparada.', pendingAction: { type: 'PLATFORM', status: 'DRAFT' } }, { role: 'user', text: 'ok' }, { role: 'assistant', text: 'Hola.' }]), true);
+  assert.equal(quickRecentAction([{ role: 'assistant', text: 'Creé la reunión.', toolsUsed: ['operar_en_plataforma'] }]), true);
+  assert.equal(quickRecentAction([{ role: 'assistant', text: 'Tienes dos tareas.', toolsUsed: ['mis_tareas'] }]), false);
+  assert.equal(quickDefers('Francisco, no puedo agendar reuniones de calendario desde aquí.'), true, 'decir que no se puede también pasa el turno');
+
+  const lines = [];
+  const result = await turn({ lines, question: 'Agéndalo', quick: { answer: async () => { throw new Error('la vía rápida no debía correr'); } },
+    generate: async () => ({ text: 'Listo, la reunión quedó preparada.', functionCalls: [], output: [] }) });
+  assert.equal(result.answer, 'Listo, la reunión quedó preparada.');
+  assert.match(lines.find(line => /Tiempos/.test(line)), /rapida=pedido:0ms ronda1=/);
 });

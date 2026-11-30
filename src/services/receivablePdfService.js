@@ -5,7 +5,7 @@ import { formatPartyDocument, formatPartyName } from '../lib/partyIdentity.js';
 import { pathToFileURL } from 'node:url';
 import {
     formatReceivableNumber, parseReceivableConcept, receivableIssuer, RECEIVABLE_ISSUER_DEFAULT_NAME,
-    isReceivableConceptHtml, receivableDocumentFilename
+    isReceivableConceptHtml, receivableDocumentFilename, receivableDocumentDiscount
 } from '../lib/receivableDocument.js';
 import {
     DEFAULT_RECEIVABLE_CURRENCY, formatReceivableMoney, normalizeReceivableCurrency, receivableAmountInWords
@@ -61,7 +61,7 @@ const SIGNATURE_HEIGHT_MM = 15;
  */
 export const receivableSignatureImage = (issuer, env = {}) => {
     if (env.RECEIVABLE_ISSUER_SIGNATURE_IMAGE) return pathToFileURL(env.RECEIVABLE_ISSUER_SIGNATURE_IMAGE);
-    return issuer.name === RECEIVABLE_ISSUER_DEFAULT_NAME ? DEFAULT_SIGNATURE : null;
+    return RECEIVABLE_ISSUER_DEFAULT_NAME && issuer.name === RECEIVABLE_ISSUER_DEFAULT_NAME ? DEFAULT_SIGNATURE : null;
 };
 
 const signatureCache = new Map();
@@ -121,7 +121,11 @@ export const buildReceivableDocumentModel = (receivable, env = {}) => {
     // valor en pesos para la cartera, y el documento —que dice dólares— es la suma de sus
     // conceptos, en centavos para no arrastrar error de coma flotante.
     const itemCents = (receivable.items || []).reduce((sum, item) => sum + Math.round((Number(item.amount) || 0) * 100), 0);
-    const total = usd ? itemCents / 100 : Number(receivable.amount) || 0;
+    // El descuento (Elisa, 30 de noviembre de 2026) se resta de la suma de los conceptos: el documento dice subtotal,
+    // descuento y total a pagar. En pesos la obligación ya vale el total descontado.
+    const discount = receivableDocumentDiscount(receivable);
+    const discountCents = discount ? Math.round(discount.amount * 100) : 0;
+    const total = usd ? (itemCents - discountCents) / 100 : Number(receivable.amount) || 0;
     const format = (value) => (usd ? formatReceivableMoney(value, currency) : money.format(value));
     const items = (receivable.items || []).map((item) => ({
         description: item.description,
@@ -138,8 +142,15 @@ export const buildReceivableDocumentModel = (receivable, env = {}) => {
         amountInWords: usd ? receivableAmountInWords(total, currency) : amountInWords(total),
         amountInFigures: `(${format(total)})`,
         concept: receivableConceptBlocks(receivable.concept),
-        // Con un solo concepto el documento no lleva tabla, como el de Elvira Utria.
-        items: items.length > 1 ? items : [],
+        // Con un solo concepto el documento no lleva tabla, como el de Elvira Utria; con descuento sí, para que se vea
+        // de dónde sale el total.
+        items: items.length > 1 || discount ? items : [],
+        discount: discount ? {
+            label: discount.label,
+            amount: discount.amount,
+            formatted: `-${format(discount.amount)}`,
+            formattedSubtotal: format(itemCents / 100)
+        } : null,
         total,
         formattedTotal: format(total),
         servicePeriod: receivable.servicePeriod || null,
@@ -427,7 +438,15 @@ const drawReceivable = (receivable, model, layout) => {
         };
         const header = prepareRow('Descripción', 'Valor', { head: true });
         const rows = model.items.map(item => prepareRow(item.description, item.formatted));
-        const total = prepareRow('Total', model.formattedTotal, { bold: true });
+        // Con descuento, el cierre de la tabla son tres filas: subtotal, descuento y total a pagar.
+        const closing = model.discount
+            ? [
+                prepareRow('Subtotal', model.discount.formattedSubtotal),
+                prepareRow(`Descuento: ${model.discount.label}`, model.discount.formatted),
+                prepareRow('Total a pagar', model.formattedTotal, { bold: true })
+            ]
+            : [prepareRow('Total', model.formattedTotal, { bold: true })];
+        const total = { height: closing.reduce((sum, row) => sum + row.height, 0) };
         // La cabecera nunca queda sola al pie de una página. Cada continuación la
         // repite y conserva juntos la última fila y su total.
         y = ensureSpace(doc, y, header.height + rows[0].height);
@@ -454,7 +473,7 @@ const drawReceivable = (receivable, model, layout) => {
                 if (lines.length) newPage();
             }
         }
-        drawRow(total);
+        closing.forEach(drawRow);
     }
 
     // El concepto ya paginaba, pero el resto seguía dibujándose por debajo del

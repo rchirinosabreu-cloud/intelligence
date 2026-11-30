@@ -158,6 +158,7 @@ test('quotation totals multiply monthly services by duration and charge one-time
   ], false, { durationMonths: 3 }), {
     durationMonths: 3,
     monthlySubtotal: 1000000,
+    monthlyAfterDiscount: 1000000,
     oneTimeSubtotal: 500000,
     grossSubtotal: 3500000,
     discountAmount: 0,
@@ -183,6 +184,7 @@ test('quotation discounts apply before tax and cannot exceed the contractual gro
   }), {
     durationMonths: 2,
     monthlySubtotal: 1000000,
+    monthlyAfterDiscount: 0,
     oneTimeSubtotal: 0,
     grossSubtotal: 2000000,
     discountAmount: 2000000,
@@ -190,6 +192,16 @@ test('quotation discounts apply before tax and cannot exceed the contractual gro
     taxAmount: 0,
     totalAmount: 0
   });
+});
+
+test('el descuento se ve por mes: antes y ahora (Francisco, 28 de noviembre de 2026)', async () => {
+  const domain = await loadQuotationDomain();
+  const yearly = domain.calculateQuotationTotals([{ price: 3000, quantity: 1, billingType: 'MONTHLY' }], true, { durationMonths: 12, discountType: 'PERCENTAGE', discountValue: 20 });
+  assert.equal(yearly.monthlySubtotal, 3000);
+  assert.equal(yearly.monthlyAfterDiscount, 2400);
+  assert.equal(yearly.totalAmount, 28800);
+  const mixed = domain.calculateQuotationTotals([{ price: 1000, quantity: 1, billingType: 'MONTHLY' }, { price: 2000, quantity: 1, billingType: 'ONE_TIME' }], true, { durationMonths: 2, discountType: 'FIXED', discountValue: 400 });
+  assert.equal(mixed.monthlyAfterDiscount, 900, 'el descuento fijo se reparte en proporción entre mensualidad y pagos únicos');
 });
 
 test('commercial configuration validates duration, billing type and discount values', async () => {

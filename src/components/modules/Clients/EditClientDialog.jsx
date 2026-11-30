@@ -1,3 +1,4 @@
+import { useAgency } from '@/context/AgencyContext';
 import React, { useId, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import ClientProfileFields from './ClientProfileFields';
 const PLATFORM_FIELD = 'min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 
 export default function EditClientDialog({ client, onSaved, onClose }) {
+  const installation = useAgency();
   const [name, setName] = useState(client.name);
   const [slug, setSlug] = useState(client.slug || '');
   // La ficha completa (30 de septiembre de 2026): identidad para la cuenta de cobro,
@@ -77,7 +79,7 @@ export default function EditClientDialog({ client, onSaved, onClose }) {
   return <Dialog open onOpenChange={open => { if (!open && !saving) onClose(); }}>
     <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto rounded-2xl" showCloseButton={!saving}>
       <DialogTitle className="pr-8">Editar cliente</DialogTitle>
-      <DialogDescription>Cambiar el nombre no modifica automáticamente el slug.</DialogDescription>
+      <DialogDescription>{!installation.originalBrand && `Cuenta de ${installation.name}. `}Cambiar el nombre no modifica automáticamente el slug.</DialogDescription>
       <form onSubmit={save} className="space-y-5" aria-busy={saving}>
         <div className="space-y-2">
           <label htmlFor={nameId} className="block text-sm font-medium">Nombre del cliente</label>

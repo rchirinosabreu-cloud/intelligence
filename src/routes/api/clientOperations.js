@@ -67,6 +67,13 @@ export const createClientOperationsRouter = ({ service = clientOperationsService
     } catch (error) { return reply(res, error, logger); }
   });
 
+  // Marcar un proyecto como entregado le avisa a Administrativa para cobrarlo (30 de noviembre de 2026).
+  router.post('/:clientId/projects/:projectId/delivery', async (req, res) => {
+    try {
+      return res.json(await projectService.setProjectDelivered(req.params.clientId, req.params.projectId, { delivered: req.body?.delivered === true }, { userId: req.user.userId, role: req.user.role }));
+    } catch (error) { return reply(res, error, logger); }
+  });
+
   router.get('/:slug', async (req, res) => {
     try { return res.json(await service.getOperation(req.params.slug, { viewerUserId: req.user.userId })); } catch (error) { return reply(res, error, logger); }
   });

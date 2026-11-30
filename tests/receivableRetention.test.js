@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import {
     RETENTION_KIND, RETENTION_TYPES, SETTLEMENT_KINDS, isNonCashSettlement, isRetentionPayment, normalizeRetentions,
@@ -151,10 +152,10 @@ test('el certificado se adjunta a la retención, nunca a un pago en dinero', asy
     await assert.rejects(attachReceivablePaymentDocument(reversed, {}, 'ret-1', {}, { id: 'u' }), (error) => error.code === 'RECEIVABLE_PAYMENT_REVERSED');
 });
 
-test('el esquema, el arranque, las rutas, el catálogo y la pantalla conocen las retenciones', () => {
+test('el esquema, la migración, las rutas, el catálogo y la pantalla conocen las retenciones', () => {
     assert.match(read('../prisma/schema.prisma'), /^model ReceivablePaymentDocument \{/m);
     assert.match(read('../scripts/ensure-receivable-retention-schema.js'), /CREATE TABLE IF NOT EXISTS "ReceivablePaymentDocument"/);
-    assert.match(JSON.parse(read('../package.json')).scripts.start, /ensure-receivable-retention-schema\.js/);
+    assert.ok(releaseSteps.includes('ensure-receivable-retention-schema.js'));
     const routes = read('../src/routes/api/financials.js');
     assert.ok(routes.includes("'/receivable-payments/:paymentId/documents', requireFinancialWrite, receiveFinancialDocument"));
     // Desde el 22 de octubre de 2026 Bria adjunta el certificado que llegó al chat; bajarlo sigue fuera.

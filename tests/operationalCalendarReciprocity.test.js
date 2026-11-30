@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile } from 'node:fs/promises';
 
 import {
@@ -18,6 +19,7 @@ import {
   explainGoogleSyncError,
   getExternalAttendeeEmails,
   getGoogleConnectionHealth,
+  isGoogleAccountConnected,
   getCalendarPopoverPosition,
   getDayEventDisplay,
   normalizeCalendarDescription,
@@ -216,9 +218,17 @@ test('calendar dialogs use the shared modal system, wide layout and scroll conta
 test('calendar header hides connect actions for accounts that are already linked', async () => {
   const calendar = await readFile(new URL('../src/components/modules/Activity/OperationalCalendar.jsx', import.meta.url), 'utf8');
 
-  assert.match(calendar, /isGoogleAccountConnected/);
-  assert.match(calendar, /!isGoogleAccountConnected\('coordinadorbrainstudio@gmail.com'\)/);
-  assert.match(calendar, /!isGoogleAccountConnected\('social.brainstudio@gmail.com'\)/);
+  assert.match(calendar, /COORDINATOR_EMAIL && !isGoogleAccountConnected\(googleConnections, COORDINATOR_EMAIL\)/);
+  assert.match(calendar, /SHARED_MAILBOXES\[0\] && !isGoogleAccountConnected\(googleConnections, SHARED_MAILBOXES\[0\]\)/);
+  const accounts = [
+    { email: 'SOCIAL@example.test', isActive: true },
+    { email: 'coordinacion@example.test', reconnectRequired: true },
+    { email: 'archivo@example.test', isActive: false }
+  ];
+  assert.equal(isGoogleAccountConnected(accounts, 'social@example.test'), true);
+  assert.equal(isGoogleAccountConnected(accounts, 'coordinacion@example.test'), false);
+  assert.equal(isGoogleAccountConnected(accounts, 'archivo@example.test'), false);
+  assert.equal(isGoogleAccountConnected(accounts, ''), false);
   assert.doesNotMatch(calendar, /Actualizaci[oó]n autom[aá]tica[\s\S]{0,80}<\/button>/i);
 });
 
@@ -459,11 +469,10 @@ test('calendar meetings always carry the Fireflies guest into Google', async () 
   assert.match(service, /captureWithFireflies: shouldInviteFireflies\(validated\.type\)/);
 });
 
-test('production startup restores calendar invitation schema idempotently', async () => {
-  const packageJson = await readFile(new URL('../package.json', import.meta.url), 'utf8');
+test('the database release applies the calendar invitation schema idempotently', async () => {
   const bootstrap = await readFile(new URL('../scripts/ensure-calendar-invitations-schema.js', import.meta.url), 'utf8');
 
-  assert.match(packageJson, /ensure-calendar-invitations-schema\.js/);
+  assert.ok(releaseSteps.includes('ensure-calendar-invitations-schema.js'));
   assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS "captureWithFireflies"/);
   assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS "attendeeEmails"/);
   assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS "googleConnectionId"/);

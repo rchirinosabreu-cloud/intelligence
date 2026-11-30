@@ -1,4 +1,5 @@
 import express from 'express';
+import { metaPageAuthorization } from '../../services/metaPageAuthorization.js';
 import { isAllowedOrigin, isManagerRole, normalizeOrigin } from '../../config/security.js';
 import { socialPublishingService } from '../../services/socialPublishingService.js';
 import { socialAccountService } from '../../services/socialAccountService.js';
@@ -28,6 +29,7 @@ const reply = (res, error, logger) => {
 export const createSocialPublishingRouter = ({
   publishing = socialPublishingService,
   accounts = socialAccountService,
+  metaAuthorization = metaPageAuthorization,
   linkedinAccounts = linkedinAccountService,
   tiktokAccounts = tiktokAccountService,
   logger = console
@@ -103,6 +105,30 @@ export const createSocialPublishingRouter = ({
     } catch (error) {
       return reply(res, error, logger);
     }
+  });
+
+  router.get('/meta/status', requireManager, (_req, res) => res.json({ configured: metaAuthorization.isConfigured(), assisted: accounts.isConfigured() }));
+
+  router.post('/meta/start', requireManager, async (req, res) => {
+    try {
+      const clientId = String(req.body?.clientId || '').trim();
+      if (!clientId) return res.status(400).json({ error: 'Falta el cliente.' });
+      return res.json(await metaAuthorization.start({ clientId, actorId: req.user.userId, origin: req.get('origin') }));
+    } catch (error) { return reply(res, error, logger); }
+  });
+  router.post('/meta/exchange', requireManager, async (req, res) => {
+    try {
+      const { code, state } = req.body || {};
+      if (typeof code !== 'string' || !code || typeof state !== 'string' || !state) return res.status(400).json({ error: 'Falta la autorización de Meta.' });
+      return res.set('Cache-Control', 'no-store').json(await metaAuthorization.exchange({ code, state, actorId: req.user.userId }));
+    } catch (error) { return reply(res, error, logger); }
+  });
+  router.post('/meta/link', requireManager, async (req, res) => {
+    try {
+      const { pending, pageId } = req.body || {};
+      if (typeof pending !== 'string' || typeof pageId !== 'string' || !pageId) return res.status(400).json({ error: 'Elige una página.' });
+      return res.status(201).json(await metaAuthorization.link({ pending, pageId, actorId: req.user.userId }));
+    } catch (error) { return reply(res, error, logger); }
   });
 
   router.get('/accounts/available', requireManager, async (_req, res) => {

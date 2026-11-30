@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import {
     PAYABLE_CATEGORY_OPTIONS, THIRD_PARTY_KINDS, isPayableClosed, payableDueState, payablePaymentProblem, payableProblem, payableStatusAfter, thirdPartyProblem
@@ -203,13 +204,13 @@ test('el egreso de un pago no se edita ni se anula desde Movimientos: se dice a 
     assert.match(read('../src/components/modules/financial/FinancialLedger.jsx'), /record\?\.payablePayment/);
 });
 
-test('el esquema, el arranque, las rutas, el catálogo de Bria y la caché conocen las cuentas por pagar', () => {
+test('el esquema, la migración, las rutas, el catálogo de Bria y la caché conocen las cuentas por pagar', () => {
     const schema = read('../prisma/schema.prisma');
     for (const model of ['ThirdParty', 'AccountsPayable', 'PayablePayment', 'AccountsPayableDocument']) assert.match(schema, new RegExp(`^model ${model} \\{`, 'm'));
     assert.match(schema, /payablePayment\s+PayablePayment\?\s+@relation\("PayablePaymentRecord"\)/);
     const ensure = read('../scripts/ensure-accounts-payable-schema.js');
     for (const table of ['ThirdParty', 'AccountsPayable', 'PayablePayment', 'AccountsPayableDocument']) assert.match(ensure, new RegExp(`CREATE TABLE IF NOT EXISTS "${table}"`));
-    assert.match(JSON.parse(read('../package.json')).scripts.start, /ensure-accounts-payable-schema\.js/);
+    assert.ok(releaseSteps.includes('ensure-accounts-payable-schema.js'));
     const routes = read('../src/routes/api/financials.js');
     for (const route of ["'/third-parties', requireFinancialAccess", "'/third-parties', requireFinancialWrite", "'/payables-ledger', requireFinancialAccess", "'/payables', requireFinancialWrite", "'/payables/:id/payments', requireFinancialWrite", "'/payable-payments/:paymentId/reverse', requireFinancialWrite", "'/payables/:id/documents', requireFinancialWrite, receiveFinancialDocument"]) {
         assert.ok(routes.includes(route), route);

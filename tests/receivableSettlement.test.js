@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import fs from 'node:fs';
 import {
     SETTLEMENT_KINDS,
@@ -187,7 +188,7 @@ test('revertir el ajuste reabre la deuda y no toca ningún ingreso', async () =>
     assert.equal(calls.some(([name]) => name === 'record.update'), false);
 });
 
-test('el esquema, el arranque y el catálogo de Bria conocen el cierre de deuda', () => {
+test('el esquema, la migración y el catálogo de Bria conocen el cierre de deuda', () => {
     const schema = read('../prisma/schema.prisma');
     assert.match(schema, /enum ReceivableStatus \{[^}]*SALDADO/);
     assert.match(schema, /model ReceivablePayment \{[\s\S]*kind\s+String\s+@default\("PAGO"\)/);
@@ -196,8 +197,7 @@ test('el esquema, el arranque y el catálogo de Bria conocen el cierre de deuda'
     assert.match(ensure, /ALTER TYPE "ReceivableStatus" ADD VALUE IF NOT EXISTS 'SALDADO'/);
     assert.match(ensure, /ADD COLUMN IF NOT EXISTS "kind" TEXT NOT NULL DEFAULT 'PAGO'/);
     assert.match(ensure, /ADD COLUMN IF NOT EXISTS "detail" JSONB/);
-    const start = JSON.parse(read('../package.json')).scripts.start;
-    assert.match(start, /ensure-receivable-settlement-schema\.js/);
+    assert.ok(releaseSteps.includes('ensure-receivable-settlement-schema.js'));
     assert.match(read('../scripts/pre-push-enum.js'), /'DEBE', 'PAGADO', 'PROMESADO', 'SALDADO'/);
     assert.match(read('../src/lib/platformCatalog.js'), /'POST \/financials\/receivables\/:id\/settlements'/);
     assert.match(read('../src/routes/api/financials.js'), /receivables\/:id\/settlements', requireFinancialWrite/);

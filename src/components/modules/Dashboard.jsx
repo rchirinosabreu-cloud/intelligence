@@ -1,4 +1,5 @@
 import Select from '@/components/ui/Select';
+import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -46,13 +47,13 @@ const item = {
   show: { y: 0, opacity: 1 }
 };
 
-// Task summary tiles painted with the official gradients (decision of 18 September 2026): white number, no ornaments.
+// Task summary tiles as tinted glass in the brand colours (Rodny, 30 November 2026; before, solid since 18 September): white number, no ornaments.
 const statConfig = [
-  { key: 'active', label: 'Activas', icon: CircleDot, surface: 'brain-gradient-primary' },
-  { key: 'dueToday', label: 'Para hoy', icon: CalendarClock, surface: 'bg-brand-cyan' },
-  { key: 'overdue', label: 'Vencidas', icon: AlertTriangle, surface: 'bg-brand-coral' },
-  { key: 'returned', label: 'Devueltas', icon: MessageSquareText, surface: 'brain-gradient-energy' },
-  { key: 'completedToday', label: 'Logros hoy', icon: Trophy, surface: 'bg-brand-green' }
+  { key: 'active', label: 'Activas', icon: CircleDot, surface: 'brain-stat-glass-primary' },
+  { key: 'dueToday', label: 'Para hoy', icon: CalendarClock, surface: 'brain-stat-glass-cyan' },
+  { key: 'overdue', label: 'Vencidas', icon: AlertTriangle, surface: 'brain-stat-glass-coral' },
+  { key: 'returned', label: 'Devueltas', icon: MessageSquareText, surface: 'brain-stat-glass-energy' },
+  { key: 'completedToday', label: 'Logros hoy', icon: Trophy, surface: 'brain-stat-glass-green' }
 ];
 
 const dashboardPanelClass = 'brain-glass';
@@ -60,12 +61,12 @@ const topDashboardPanelClass = cn(dashboardPanelClass, 'h-[470px] max-h-[470px]'
 // One grid for the whole body: every row stretches its widgets to the same height, so bottoms always align.
 const dashboardColumnsClass = 'grid grid-cols-1 gap-5 items-stretch xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(300px,0.85fr)]';
 
-const BOGOTA = 'America/Bogota';
+
 // Only the latest achievements of the day: the widget must not stretch its row (Rodny, 18 September 2026). The rest lives in the history modal.
 const RECENT_ACHIEVEMENTS_LIMIT = 5;
 
 const formatTodayLabel = (now = new Date()) => {
-  const label = new Intl.DateTimeFormat('es-CO', { timeZone: BOGOTA, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  const label = new Intl.DateTimeFormat('es-CO', { timeZone: agencyTimeZone(), weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
@@ -171,7 +172,7 @@ const Dashboard = () => {
 
   const completedFeed = useMemo(() => {
     const bogotaFormatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone: BOGOTA,
+      timeZone: agencyTimeZone(),
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
@@ -305,7 +306,7 @@ const Dashboard = () => {
               <div
                 key={key}
                 data-stat={key}
-                className={cn('flex min-h-[108px] snap-start flex-col justify-between rounded-2xl p-4 text-white shadow-md shadow-zinc-950/10', surface)}
+                className={cn('brain-stat-glass flex min-h-[108px] snap-start flex-col justify-between rounded-2xl p-4 text-white', surface)}
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
                   <Icon className="w-4 h-4 text-white" />

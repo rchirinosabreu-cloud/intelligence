@@ -6,7 +6,7 @@ import DraftNotice from '@/components/ui/DraftNotice';
 import { useFormDraft } from '@/hooks/useFormDraft';
 import { shortDate } from '@/lib/clientOperations';
 import { PROJECT_MODALITIES } from '@/lib/projectOperations';
-import { bogotaDate } from '@/lib/colombiaBusinessDays';
+import { agencyCalendarDay } from '@/lib/agencyCalendar';
 
 const FIELD = 'min-h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100';
 const ACTION = 'min-h-11 rounded-lg px-3 text-sm font-medium text-brand-cyan-deep hover:bg-brand-cyan/10 disabled:opacity-50 dark:text-brand-cyan';
@@ -26,7 +26,7 @@ function ApprovedScope({ source }) {
   if (!source) return null;
   return <details className="rounded-xl border border-zinc-200 p-3 text-sm dark:border-white/10">
     <summary className="min-h-9 cursor-pointer font-semibold">Alcance de origen · {source.code}</summary>
-    <p className="my-2 text-xs text-zinc-500 dark:text-zinc-400">{source.scenarioName || 'Propuesta aprobada'}{source.acceptedAt ? ` · ${shortDate(bogotaDate(source.acceptedAt))}` : ''}. Las cantidades de servicios no equivalen a cantidades de piezas.</p>
+    <p className="my-2 text-xs text-zinc-500 dark:text-zinc-400">{source.scenarioName || 'Propuesta aprobada'}{source.acceptedAt ? ` · ${shortDate(agencyCalendarDay(source.acceptedAt))}` : ''}. Las cantidades de servicios no equivalen a cantidades de piezas.</p>
     <ul className="space-y-3">
       {(source.services || []).map((service) => <li key={service.id}>
         <p className="font-medium">{service.label}{service.quantity != null ? ` · ${service.quantity} servicio(s)` : ''}</p>
@@ -138,7 +138,33 @@ function ProjectEditor({ project, latest, team, onClose, onSave, onReload }) {
   </Dialog>;
 }
 
-export default function ClientProjects({ projects = [], team = [], loading = false, error, onRetry, onSave }) {
+// Entregar el proyecto (Rodny, 30 de noviembre de 2026: «debía avisarle cuando fue entregado ese servicio para poder
+// cobrarlo»). Marcarlo le avisa a Administrativa; deshacerlo quita el aviso.
+function DeliveryControl({ project, onDeliver }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  if (!onDeliver) return null;
+  const toggle = async (delivered) => {
+    setBusy(true); setProblem('');
+    try { await onDeliver(project, delivered); }
+    catch (failure) {
+      console.error('[ProjectOperations] No se pudo cambiar la entrega:', failure.response?.data || failure.message);
+      setProblem(failure.message || 'No se pudo guardar la entrega.');
+    } finally { setBusy(false); }
+  };
+  return <div className="space-y-1">
+    {project.deliveredAt
+      ? <p className="flex flex-wrap items-center gap-x-2 text-sm" data-project-delivered>
+        <span className="font-medium text-status-positive-fg">Entregado el {shortDate(agencyCalendarDay(project.deliveredAt))}{project.deliveredBy ? ` · ${project.deliveredBy}` : ''}</span>
+        <button type="button" disabled={busy} onClick={() => toggle(false)} className="min-h-9 rounded-md px-1 text-xs font-medium text-brand-cyan-deep hover:underline disabled:opacity-50 dark:text-brand-cyan">Deshacer</button>
+      </p>
+      : <button type="button" data-project-deliver disabled={busy} onClick={() => toggle(true)} className={`${ACTION} -ml-3`}>{busy ? 'Guardando…' : 'Marcar como entregado'}</button>}
+    {!project.deliveredAt && <p className="text-xs text-zinc-500 dark:text-zinc-400">Al marcarlo, Administrativa recibe el aviso para emitir la cuenta de cobro.</p>}
+    {problem && <p role="alert" className="text-sm text-destructive brain-destructive-text">{problem}</p>}
+  </div>;
+}
+
+export default function ClientProjects({ projects = [], team = [], loading = false, error, onRetry, onSave, onDeliver }) {
   const [editing, setEditing] = useState(null);
   const [readProblem, setReadProblem] = useState('');
   const latestProjects = useRef(projects); latestProjects.current = projects;
@@ -168,9 +194,11 @@ export default function ClientProjects({ projects = [], team = [], loading = fal
               <span className={`rounded-md px-2 py-1 text-xs font-medium ${project.formalizationStatus === 'HABILITADO' ? 'bg-status-positive/10 text-status-positive-fg' : 'bg-zinc-100 text-zinc-700 dark:bg-white/5 dark:text-zinc-200'}`}>{project.formalizationStatus === 'HABILITADO' ? 'Habilitado para iniciar' : 'Formalización pendiente'}</span>
             </div>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{project.projectManager?.name || 'Project manager por asignar'} · {project.startDate ? `Inicio ${shortDate(project.startDate)}` : 'Inicio por definir'}{project.endDate ? ` · Cierre ${shortDate(project.endDate)}` : ''}</p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{project.reviewStatus === 'REVISADO' ? `Ficha revisada${project.reviewedBy?.name ? ` por ${project.reviewedBy.name}` : ''}${project.reviewedAt ? ` el ${shortDate(bogotaDate(project.reviewedAt))}` : ''}` : 'Ficha pendiente de revisión'}</p>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{project.reviewStatus === 'REVISADO' ? `Ficha revisada${project.reviewedBy?.name ? ` por ${project.reviewedBy.name}` : ''}${project.reviewedAt ? ` el ${shortDate(agencyCalendarDay(project.reviewedAt))}` : ''}` : 'Ficha pendiente de revisión'}</p>
             {project.missing?.length > 0 && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Por definir: {project.missing.join(', ')}.</p>}
             {project.formalizationStatus === 'HABILITADO' && <button type="button" data-project-edit className={`${ACTION} mt-2 -ml-3`} onClick={() => setEditing(project)}>Revisar ficha</button>}
+            {/* Un servicio mensual no se «entrega»: se cobra con el cierre de cada mes. */}
+            {project.formalizationStatus === 'HABILITADO' && project.modality !== 'MENSUAL' && <DeliveryControl project={project} onDeliver={onDeliver} />}
           </article>)}</div>}
     {editing && <ProjectEditor key={`${editing.id}:${editing.revision}`} project={editing} latest={projects.find((row) => row.id === editing.id)} team={team}
       onClose={() => setEditing(null)} onSave={onSave} onReload={reload} />}

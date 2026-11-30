@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { releaseSteps } from './support/dbReleaseSteps.js';
 import { readFile, access } from 'node:fs/promises';
 
 const script = new URL('../scripts/ensure-crm-schema.js', import.meta.url);
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('production startup prepares the CRM tables before serving requests', async () => {
-  const { scripts } = JSON.parse(await read('package.json'));
-  assert.ok(scripts.start.includes('node scripts/ensure-crm-schema.js &&'));
-  assert.ok(scripts.start.indexOf('ensure-crm-schema.js') < scripts.start.indexOf('node server.js'));
+test('the database release prepares the CRM tables before serving requests', async () => {
+  assert.ok(releaseSteps.includes('ensure-crm-schema.js'));
 });
 
 test('CRM schema bootstrap is additive, transactional and fails closed', async () => {

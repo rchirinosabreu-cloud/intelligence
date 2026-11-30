@@ -51,6 +51,9 @@ const CLEARED_REASONS = {
     ACCESO_ACTUALIZADO: 'el aviso ya no corresponde al acceso vigente de esta persona',
     PAUTA_ATENDIDA: 'ya se actualizó el gasto, se revisó la campaña o se ajustó el presupuesto en Meta',
     PAUTA_INACTIVA: 'la pauta ya no está activa',
+    // Facturación y entregas (30 de noviembre de 2026): se caen al emitir la cuenta de cobro.
+    FACTURADO: 'ya se emitió la cuenta de cobro',
+    ENTREGA_DESHECHA: 'el proyecto ya no está marcado como entregado',
     // Cierre de mes y renovación en la banda de Administrativa (13 de noviembre de 2026).
     CONTRATO_ACTUALIZADO: 'el contrato ya no está vigente, se renovó o el cliente no continúa'
 };

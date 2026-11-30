@@ -153,6 +153,14 @@ const DashboardReminders = ({ dashboard, user: currentUser, className, now }) =>
           </ul>
         )}
       </div>
+      {/* Una oportunidad atendida sale de aquí; el enlace lleva a todas para encontrar la de ayer (Francisco, 28 de
+          noviembre de 2026: «me salía este man y ya no me salen las oportunidades»). */}
+      {dashboard?.crmAttention?.enabled && (
+        <a href="/crm" data-dashboard-crm-all className="flex min-h-11 shrink-0 items-center justify-between gap-3 border-t border-zinc-200/70 px-5 py-3 text-xs font-semibold text-brand-cyan-deep hover:bg-zinc-100/60 dark:border-white/10 dark:text-brand-cyan dark:hover:bg-white/5">
+          <span className="min-w-0">Ver todas las oportunidades, también las ya atendidas</span>
+          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+        </a>
+      )}
     </section>
   );
 };

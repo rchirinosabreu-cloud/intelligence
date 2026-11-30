@@ -1,4 +1,6 @@
-import React, { useLayoutEffect, useState } from 'react';
+import { isSheetCycle } from '@/lib/externalPlan';
+import { useAgency } from '@/context/AgencyContext';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { CheckCircle2, CheckSquare, Edit, ExternalLink, FileBarChart, LayoutGrid, Plus, RotateCcw } from '@/components/ui/icons';
 import { InstagramLogo } from '@/components/ui/SocialBrandLogos';
 import PageHeader from '@/components/ui/PageHeader';
@@ -8,7 +10,7 @@ import TeamAvatar from '@/components/ui/TeamAvatar';
 import { ContractContinuitySummary } from './ContractContinuityDecision';
 import { cn } from '@/lib/utils';
 import {
-  CLIENT_AGENCIES, CLIENT_COMPLEXITY, CONTRACT_STATUSES, MONTH_NAMES, OPERATION_STAGES, SERVICE_TYPES,
+  clientOperatorLabel, clientSheetOwner, CLIENT_COMPLEXITY, CONTRACT_STATUSES, MONTH_NAMES, OPERATION_STAGES, SERVICE_TYPES,
   canMarkPublished, contractQuota, isMeasured, labelOf, progressPercent, shortDate,
 } from '@/lib/clientOperations';
 import { LEVEL_META, PIECE_STATUS, STAGE_TONE } from './operationTones';
@@ -121,7 +123,8 @@ function CloseStatus({ cycle, today, onClose, onReopen, compact = false }) {
 
 function CurrentCycle({ cycle, next, today, monthlyReport, onReport, onClose, onReopen, externalPlanUrl, onMarkPublished, onUndoPublished, onOpenPlan, onPeek }) {
   // Sin parrilla aquí, el mes sale de la hoja de MIO: sus piezas se leen, no se marcan desde la plataforma.
-  const fromSheet = cycle.source?.kind === 'HOJA_MIO';
+  const sheetOwner = clientSheetOwner(useAgency());
+  const fromSheet = isSheetCycle(cycle);
   return (
     <section className={CARD} aria-label={`Parrilla de ${cycle.label}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -137,8 +140,8 @@ function CurrentCycle({ cycle, next, today, monthlyReport, onReport, onClose, on
             </p>
           )}
           {fromSheet && (
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400" data-cycle-source="HOJA_MIO">
-              Leído de la hoja de MIO{cycle.source.tab ? `, pestaña ${cycle.source.tab}` : ''}{cycle.source.readAt ? ` · ${shortDate(cycle.source.readAt)}` : ''}
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400" data-cycle-source={cycle.source.kind}>
+              Leído de la hoja de {sheetOwner || 'Google'}{cycle.source.tab ? `, pestaña ${cycle.source.tab}` : ''}{cycle.source.readAt ? ` · ${shortDate(cycle.source.readAt)}` : ''}
               {cycle.source.problem && <span className="text-zinc-600 dark:text-zinc-300"> · {cycle.source.problem}</span>}
             </p>
           )}
@@ -322,6 +325,7 @@ function UnbackedWork({ client, today, onAuthorize }) {
 // La parrilla de MIO en su hoja de Google (29 de octubre de 2026): lo leído del mes en curso y del siguiente, que es el
 // que ya se está preparando. Solo lectura: lo que se cambia, se cambia en la hoja.
 function ExternalPlan({ client, onRefresh }) {
+  const sheetOwner = clientSheetOwner(useAgency());
   const [reading, setReading] = useState(false);
   if (!client.externalPlanUrl) return null;
   const refresh = async () => {
@@ -331,7 +335,7 @@ function ExternalPlan({ client, onRefresh }) {
   return (
     <div className="mb-4 rounded-xl border border-zinc-200 p-3 text-sm dark:border-white/10" data-external-plan>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold">Parrilla de MIO</p>
+        <p className="font-semibold">{sheetOwner ? `Parrilla de ${sheetOwner}` : 'Parrilla en hoja de Google'}</p>
         <div className="flex items-center gap-1">
           <a href={client.externalPlanUrl} target="_blank" rel="noreferrer" className={cn(TEXT_ACTION, 'min-h-9 px-2 text-xs')}>Abrir la hoja</a>
           {onRefresh && <button type="button" onClick={refresh} disabled={reading} data-external-plan-refresh className={cn(TEXT_ACTION, 'min-h-9 px-2 text-xs disabled:opacity-50')}>{reading ? 'Leyendo…' : 'Leer ahora'}</button>}
@@ -357,6 +361,7 @@ function ExternalPlan({ client, onRefresh }) {
 }
 
 function Profile({ client, evaluation, canManage, onEdit, today, onAuthorizeWork, onSuspension, onRefreshExternalPlan, adBudgetsSection }) {
+  const installation = useAgency();
   const { contract } = client;
   const quota = contractQuota(contract);
   const sharedQuota = quota > 0 && contract?.deliverables?.length === 1
@@ -379,7 +384,7 @@ function Profile({ client, evaluation, canManage, onEdit, today, onAuthorizeWork
         </a>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Agencia">{labelOf(CLIENT_AGENCIES, client.agency)}</Field>
+        <Field label="Agencia">{clientOperatorLabel(installation, client.agency)}</Field>
         <Field label="Complejidad">{labelOf(CLIENT_COMPLEXITY, client.complexity)}</Field>
         <Field label="Tipo">{labelOf(SERVICE_TYPES, contract?.serviceType)}</Field>
         <Field label="Estado del contrato">{contract?.status === 'ACTIVO' && contract.renewalDecision === 'NO_RENOVAR'
@@ -456,7 +461,7 @@ function Tasks({ tasks, onNewTask, onOpenTask }) {
 }
 
 export default function ClientOperationPage({
-  client, evaluation, today, canManage, currentUserId, isAdmin, projectsSection, adBudgetsSection,
+  client, evaluation, today, canManage, confirmCloseStart = null, onConfirmCloseRequested, currentUserId, isAdmin, projectsSection, adBudgetsSection,
   onEditProfile, onMarkPublished, onUndoPublished, onSaveReport, onConfirmClose, onReopenClose, onRefreshExternalPlan, onAuthorizeWork, onSuspend, onLiftSuspension, onOpenPlan, onOpenPiece, onNewTask, onOpenTask, onOpenWorkspace, onAddObservation, onDeleteObservation,
 }) {
   // `canManage` es poder trabajar esta página: quien entra, entra a editar (Rodny, 13 de noviembre de 2026:
@@ -464,6 +469,7 @@ export default function ClientOperationPage({
   // cartera, autorizar trabajo sin propuesta, la no renovación— llegan ya resueltas del servidor
   // (`canSuspend`, `canAuthorizeWork`, `canDecideContinuity`) y se siguen respetando.
 
+  const installation = useAgency();
   const measured = isMeasured(client);
   const { current } = client.cycles || {};
   const history = client.history || [];
@@ -477,12 +483,20 @@ export default function ClientOperationPage({
   const [peeking, setPeeking] = useState(null);
   // Entrar a un cliente es entrar a una página: arriba del todo, no donde iba la lista.
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [client.id]);
+  // Desde el aviso del cierre: abre la confirmación de ese ciclo si todavía se puede confirmar.
+  useEffect(() => {
+    if (!confirmCloseStart) return;
+    const month = confirmCloseStart.slice(0, 7);
+    const cycle = [current, client.cycles?.previous, ...history].find(c => c && (c.start === confirmCloseStart || `${c.year}-${String(c.month).padStart(2, '0')}` === month));
+    if (cycle && !cycle.close && canConfirmClose(cycle, today)) setCloseFor(cycle);
+    onConfirmCloseRequested?.();
+  }, [confirmCloseStart]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-20 animate-in fade-in duration-200">
       <PageHeader
         breadcrumbs={[{ label: 'Clientes', href: '/clientes' }, { label: 'Operación', href: '/clientes?tab=operacion' }, { label: client.name }]}
         title={<span className="flex items-center gap-4"><ClientAvatar client={client} size={48} className="rounded-xl border border-zinc-200 dark:border-white/10" /><span>{client.name}</span></span>}
-        subtitle={[labelOf(CLIENT_AGENCIES, client.agency), labelOf(SERVICE_TYPES, client.contract?.serviceType), client.complexity && `complejidad ${labelOf(CLIENT_COMPLEXITY, client.complexity).toLowerCase()}`].filter(Boolean).join(' · ')}>
+        subtitle={[clientOperatorLabel(installation, client.agency), labelOf(SERVICE_TYPES, client.contract?.serviceType), client.complexity && `complejidad ${labelOf(CLIENT_COMPLEXITY, client.complexity).toLowerCase()}`].filter(Boolean).join(' · ')}>
         <Button variant="outline" className="min-h-11 rounded-xl" onClick={onOpenWorkspace}><LayoutGrid className="mr-2 h-4 w-4" />Espacio del cliente</Button>
         <Button className="min-h-11 rounded-xl" onClick={onNewTask}><Plus className="mr-2 h-4 w-4" />Nueva tarea</Button>
       </PageHeader>

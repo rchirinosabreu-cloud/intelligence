@@ -7,6 +7,9 @@ import fs from 'fs';
 import prisma from './src/lib/prisma.js';
 import { initTaskClassificationCron } from './src/services/taskClassificationService.js';
 import { initFocusOverdueCron } from './src/services/taskFocusService.js';
+import { loadAgencyLogo, serveAgencyLogo } from './src/config/agencyLogo.js';
+import { isAgencyInstallation, publicAgencyConfig } from './src/config/agencyProfile.js';
+import { hasFullAgencyCatalog, installationHasModule } from './src/lib/agencyModules.js';
 import { startTaskAttachmentRetention } from './src/services/taskAttachmentRetentionService.js';
 import { startDeliveryCleanup } from './src/services/deliveryCleanupService.js';
 import { startTempUploadSweep } from './src/services/tempUploadRetentionService.js';
@@ -93,6 +96,11 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
+
+const agencyProfile = publicAgencyConfig();
+await loadAgencyLogo(agencyProfile);
+app.get('/api/agency-logo', serveAgencyLogo);
+app.get('/api/agency-config', (_req, res) => res.set('Cache-Control', 'no-store').json(agencyProfile));
 
 app.get('/api/health', (_req, res) => res.json({
   status: 'ok',
@@ -203,8 +211,11 @@ async function bootstrap() {
     assertDemoDatabase(process.env);
     if (isDemoMode()) console.log('[Modo demo] Esta instancia enseña una agencia inventada; no es producción.');
 
+    const has = module => installationHasModule(agencyProfile.modules, module);
+    const fullCatalog = hasFullAgencyCatalog(agencyProfile.modules);
+    const originalAgency = !isAgencyInstallation();
     // 1. System Checklist & Configuration
-    const ESSENTIAL_KEYS = ['DATABASE_URL', 'JWT_SECRET', 'OPENAI_API_KEY'];
+    const ESSENTIAL_KEYS = ['DATABASE_URL', 'JWT_SECRET', ...(fullCatalog ? ['OPENAI_API_KEY'] : [])];
     const missingKeys = ESSENTIAL_KEYS.filter(key => !process.env[key]);
 
     if (missingKeys.length > 0) {
@@ -226,7 +237,7 @@ async function bootstrap() {
     // 3. AI Service Initialization (Non-blocking)
     try {
         const { initialize } = await import('./src/services/aiService.js');
-        const client = await initialize();
+        const client = fullCatalog || has('minutas') || has('parrillas') ? await initialize() : null;
         if (client) {
             const health = getAIHealth();
             console.log(`[Service: AI] OpenAI operativo (${health.model}, ${health.latencyMs}ms).`);
@@ -242,50 +253,50 @@ async function bootstrap() {
 
     // 4. Background Tasks & Cron
     try {
-        initTaskClassificationCron();
-        initFocusOverdueCron();
-        initGoogleCalendarSyncScheduler();
-        initAutomatedMinutesScheduler();
-        initBriaMemoryScheduler();
-        initBriaObserverScheduler();
-        initBriaContentPlanReviewScheduler();
-        initSocialPublishingScheduler();
-        initServiceHealthScheduler();
+        if (has('gestion')) initTaskClassificationCron();
+        if (has('gestion')) initFocusOverdueCron();
+        if (has('actividad')) initGoogleCalendarSyncScheduler();
+        if (has('minutas')) initAutomatedMinutesScheduler();
+        if (fullCatalog) initBriaMemoryScheduler();
+        if (fullCatalog) initBriaObserverScheduler();
+        if (has('parrillas')) initBriaContentPlanReviewScheduler();
+        if (has('parrillas')) initSocialPublishingScheduler();
+        if (fullCatalog) initServiceHealthScheduler();
         // La lectura semanal de Ritmo ya no tiene tarjeta (10-nov-2026): sus decisiones viven en Manager → Decisiones.
-        initWeeklyFocusScheduler();
-        initBriaPulseScheduler();
-        initDailyCloseScheduler();
-        initMonthlyReviewScheduler();
-        initDailyReadingScheduler();
-        initPlatformLeagueScheduler();
-        initCaughtUpScheduler();
-        initConversationLearningScheduler();
-        initCrmFollowUpAlertScheduler();
-        initCollectionAlertScheduler();
-        initFormalizationScheduler();
-        initContractCycleAlertScheduler();
+        if (fullCatalog) initWeeklyFocusScheduler();
+        if (fullCatalog) initBriaPulseScheduler();
+        if (fullCatalog) initDailyCloseScheduler();
+        if (fullCatalog) initMonthlyReviewScheduler();
+        if (fullCatalog) initDailyReadingScheduler();
+        if (fullCatalog) initPlatformLeagueScheduler();
+        if (fullCatalog) initCaughtUpScheduler();
+        if (fullCatalog) initConversationLearningScheduler();
+        if (has('crm')) initCrmFollowUpAlertScheduler();
+        if (has('financiero')) initCollectionAlertScheduler();
+        if (fullCatalog) initFormalizationScheduler();
+        if (fullCatalog) initContractCycleAlertScheduler();
         // Piezas sin publicar que quedaron en otra parrilla por el mes calendario: vuelven a la suya al desplegar
         // (20 de noviembre de 2026). No frena el arranque; si falla, la parrilla sigue ofreciendo el botón.
-        realignPendingContentItems()
+        if (has('parrillas')) realignPendingContentItems()
             .then(({ moved, failed }) => { if (moved || failed.length) console.log(`[Parrillas] Piezas llevadas a su parrilla: ${moved}; sin mover: ${failed.length} ${JSON.stringify(failed.slice(0, 20))}`); })
             .catch(error => console.error('[Parrillas] No se pudieron reubicar las piezas al arrancar:', error.message));
-        initPlanCloseNoticeScheduler();
+        if (has('parrillas')) initPlanCloseNoticeScheduler();
         // Arqueo de cortes (23 de noviembre de 2026): una línea por cuenta medida, para validar cliente por cliente.
         // Solo lee y solo escribe en el registro; si falla no frena nada.
-        clientOperationsService.auditClientCuts()
+        if (has('clientes')) clientOperationsService.auditClientCuts()
             .then(rows => rows.forEach(row => console.log(`[Arqueo de cortes] ${JSON.stringify(row)}`)))
             .catch(error => console.error('[Arqueo de cortes] No se pudo leer:', error.message));
-        initAdBudgetAlertScheduler();
-        initAdMetaSyncScheduler();
-        initClientSuspensionScheduler();
-        initProductionDayReminderScheduler();
-        initUnbackedWorkAlertScheduler();
-        initExternalPlanScheduler();
-        startTaskAttachmentRetention();
-        startDeliveryCleanup();
-        startTempUploadSweep();
-        startAnnouncementFileSweep();
-        startQuotationFileSweep();
+        if (has('pautas')) initAdBudgetAlertScheduler();
+        if (has('pautas')) initAdMetaSyncScheduler();
+        if (fullCatalog) initClientSuspensionScheduler();
+        if (fullCatalog) initProductionDayReminderScheduler();
+        if (fullCatalog) initUnbackedWorkAlertScheduler();
+        if (has('parrillas')) initExternalPlanScheduler();
+        if (has('gestion')) startTaskAttachmentRetention();
+        if (has('parrillas')) startDeliveryCleanup();
+        if (has('parrillas')) startTempUploadSweep();
+        if (fullCatalog) startAnnouncementFileSweep();
+        if (has('cotizaciones')) startQuotationFileSweep();
         console.log("[Service: Cron] Tareas en segundo plano inicializadas.");
     } catch (cronError) {
         console.error("[Service: Cron] Fallo al iniciar tareas programadas:", cronError.message);
@@ -298,11 +309,11 @@ async function bootstrap() {
     configurePlatformStorageCors();
     // Resume durable file deletion even when nobody opens Bria after a restart.
     const { getApplicationConversationService } = await import('./src/services/briaConversationApplication.js');
-    getApplicationConversationService();
+    if (fullCatalog) getApplicationConversationService();
     // Bria en WhatsApp (20 de octubre de 2026): el puente usa ese mismo motor; sin él, el webhook responde que
     // Bria todavía no está lista en vez de perder el mensaje en silencio.
     const { connectWhatsAppBridge } = await import('./src/services/whatsappBridgeService.js');
-    await connectWhatsAppBridge();
+    if (has('crm')) await connectWhatsAppBridge();
 
     // 5. Start Express Server
     const PORT = process.env.PORT || 3000;
@@ -312,7 +323,7 @@ async function bootstrap() {
 
     // 6. Marcas (18 de noviembre de 2026): completa lo que falte de las fichas de los manuales del Drive con sus
     // logos (idempotente). Después del arranque y sin esperarla: bajar los logos no puede retrasar el servidor.
-    if (process.env.DEMO_MODE !== 'true') {
+    if (originalAgency && process.env.DEMO_MODE !== 'true') {
         setTimeout(async () => {
             try {
                 const [{ seedBrandsOnBoot }, { clientBrandService }, { default: prismaClient }, { readFile }] = await Promise.all([
@@ -331,14 +342,14 @@ async function bootstrap() {
 
     // 6b. Reconocimientos (20 de noviembre de 2026): retira lo que Rodny pidió retirar (`RECOGNITION_CORRECTIONS`).
     // Idempotente: lo ya retirado cambió de tipo y no vuelve a aparecer.
-    if (process.env.DEMO_MODE !== 'true') {
+    if (has('parrillas') && process.env.DEMO_MODE !== 'true') {
         setTimeout(async () => {
             try {
                 const [{ applyRecognitionCorrections }, { default: prismaClient }] = await Promise.all([
                     import('./src/services/recognitionCorrections.js'),
                     import('./src/lib/prisma.js')
                 ]);
-                const retired = await applyRecognitionCorrections(prismaClient);
+                const retired = originalAgency ? await applyRecognitionCorrections(prismaClient) : [];
                 if (retired.length) console.log('[Reconocimientos] Retirados:', JSON.stringify(retired));
                 // «Parrilla terminada» (Rodny, 26 de noviembre de 2026): el primer repaso entrega las parrillas que ya
                 // estaban terminadas; los siguientes, las que se terminan sin pasar por el editor (hojas de MIO).
@@ -361,7 +372,7 @@ async function bootstrap() {
 
     // 7. Parrillas (19 de noviembre de 2026): el responsable de cada parrilla abierta es el community del cliente.
     // Idempotente; corrige lo que haya quedado distinto, sin bloquear el arranque.
-    setTimeout(async () => {
+    if (has('parrillas')) setTimeout(async () => {
         try {
             const [{ syncPlanOwnersOnBoot }, { default: prismaClient }] = await Promise.all([
                 import('./src/services/planOwnerService.js'),

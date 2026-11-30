@@ -1,3 +1,4 @@
+import { useAgency } from '@/context/AgencyContext';
 import React, { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -12,11 +13,11 @@ import ClientProjects from './ClientProjects';
 import ClientAdBudgets from '@/components/modules/AdBudgets/ClientAdBudgets';
 import {
   useAddObservation, useAuthorizeWork, useClientOperation, useConfirmMonthlyClose, useLiftSuspension, useRefreshExternalPlan, useReopenMonthlyClose, useDeleteObservation, useMarkPiecePublished, useSaveOperationProfile, useSetMonthlyReport, useSuspendClient,
-  useUndoPiecePublished, useClientProjects, useSaveClientProject,
+  useUndoPiecePublished, useClientProjects, useSaveClientProject, useSetProjectDelivered,
 } from './clientOperationsApi';
-import { bogotaDate } from '@/lib/colombiaBusinessDays';
+import { agencyCalendarDay } from '@/lib/agencyCalendar';
 import { clientOperationPlanPath } from '@/lib/clientOperationAlerts';
-import { canSeeClientOperations } from '@/lib/clientOperations';
+import { clientSheetOwner, canSeeClientOperations } from '@/lib/clientOperations';
 import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin';
 
 // `/clientes/operacion/:slug`: la página completa de un cliente (Rodny, 2 de octubre de 2026: «necesito
@@ -24,6 +25,7 @@ import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin'
 // casilla de la operación de clientes en Equipo (12 de noviembre de 2026).
 
 export default function ClientOperationRoute() {
+  const sheetOwner = clientSheetOwner(useAgency());
   const { slug } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -35,6 +37,7 @@ export default function ClientOperationRoute() {
   const viewerId = currentUser?.id || currentUser?.userId;
   const projectQuery = useClientProjects(canManage ? client?.id : null, viewerId);
   const saveProject = useSaveClientProject(client?.id, viewerId);
+  const deliverProject = useSetProjectDelivered(client?.id, viewerId);
   const { data: team = [] } = useQuery({
     queryKey: ['team-active'],
     enabled: canManage,
@@ -60,9 +63,12 @@ export default function ClientOperationRoute() {
   const [editing, setEditing] = useState(false);
   const renewing = searchParams.get('action') === 'renew-contract';
   const closeEditing = () => { setEditing(false); if (renewing) { const next = new URLSearchParams(searchParams); next.delete('action'); setSearchParams(next, { replace: true }); } };
+  // El botón del aviso del cierre llega con el ciclo a confirmar; se abre su diálogo una vez y se limpia la dirección.
+  const confirmCloseStart = searchParams.get('action') === 'confirm-close' ? searchParams.get('ciclo') : null;
+  const clearConfirmClose = () => { const next = new URLSearchParams(searchParams); next.delete('action'); next.delete('ciclo'); setSearchParams(next, { replace: true }); };
   const [creatingTask, setCreatingTask] = useState(false);
   // El día se fija una vez por visita, nunca un `new Date()` en cada render (incidente del 18 de septiembre).
-  const [today] = useState(() => bogotaDate());
+  const [today] = useState(() => agencyCalendarDay());
   usePageLabel(client?.name ? `Operación · ${client.name}` : null);
 
   if (!canManage) return <Navigate to="/clientes" replace />;
@@ -80,6 +86,7 @@ export default function ClientOperationRoute() {
     <>
       {/* Quien llega hasta aquí pasó `canSeeClientOperations`, y eso incluye editar la ficha. */}
       <ClientOperationPage client={client} evaluation={client.evaluation} today={today} canManage
+        confirmCloseStart={confirmCloseStart} onConfirmCloseRequested={clearConfirmClose}
         currentUserId={currentUser?.id} isAdmin={String(currentUser?.role || '').toUpperCase() === 'ADMIN'}
         adBudgetsSection={<ClientAdBudgets clientId={client.id} className="mt-4 border-t border-zinc-100 dark:border-white/5 pt-3" />}
         projectsSection={<ClientProjects key={`${client.id}:${viewerId}`} projects={projectQuery.data || []} team={team}
@@ -92,6 +99,11 @@ export default function ClientOperationRoute() {
           onSave={async (project, input) => {
             const saved = await saveProject.mutateAsync({ projectId: project.id, input });
             toast.success(input.review ? 'Ficha del proyecto revisada.' : 'Borrador del proyecto guardado.');
+            return saved;
+          }}
+          onDeliver={async (project, delivered) => {
+            const saved = await deliverProject.mutateAsync({ projectId: project.id, delivered });
+            toast.success(delivered ? 'Proyecto entregado. Administrativa ya tiene el aviso para cobrarlo.' : 'Entrega deshecha.');
             return saved;
           }} />}
         onAddObservation={async (text) => {
@@ -138,7 +150,7 @@ export default function ClientOperationRoute() {
           try {
             await refreshExternalPlan.mutateAsync({ clientId: client.id });
             await refetch();
-            toast.success('Hoja de MIO leída.');
+            toast.success(`Hoja de ${sheetOwner || 'Google'} leída.`);
           } catch (failure) {
             toast.error(failure.message);
           }

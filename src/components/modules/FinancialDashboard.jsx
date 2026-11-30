@@ -59,10 +59,11 @@ import { hasFinancialPermission } from '@/utils/financialPermissions';
 import { invalidateFinancialQueries } from '@/utils/financialQueryCache';
 import { groupFinancialReceivables, financialDebtStatus, formatFinancialPeriod } from '@/utils/financialReceivables';
 import { clientOptions } from '@/utils/financialClients';
-import { RECEIVABLE_CONCEPT_DEFAULT, RECEIVABLE_ITEM_MAX, formatReceivableNumber, receivableConceptToHtml, receivableDocumentFilename } from '@/lib/receivableDocument';
+import { RECEIVABLE_CONCEPT_DEFAULT, formatReceivableNumber, receivableConceptToHtml, receivableDocumentFilename } from '@/lib/receivableDocument';
 import { formatExchangeRate, formatReceivableMoney, pesosFromRate } from '@/lib/receivableCurrency';
 import CurrencyToggle from '@/components/ui/CurrencyToggle';
 import MoneyInput from '@/components/ui/MoneyInput';
+import ReceivableIssueItems, { receivableIssueTotals } from './financial/ReceivableIssueItems';
 import FinancialPartiesDirectory from '@/components/modules/financial/FinancialPartiesDirectory';
 import UsdToPesosFields from '@/components/modules/financial/UsdToPesosFields';
 import { PayrollPaymentDialog, PayrollPaymentList } from '@/components/modules/financial/PayrollPayments';
@@ -93,13 +94,6 @@ import { clearReceivableDraft, readReceivableDraft, receivableDraftFingerprint, 
 // Un clic fuera de un formulario de cartera no lo cierra (Rodny, 30 de septiembre de 2026:
 // «hice click afuera, y se me borró todo»). Se cierra con Cancelar, la X o Escape.
 const keepOpenOnOutsideClick = (event) => event.preventDefault();
-
-// El concepto de una cuenta de cobro crece con su texto, sin límite de caracteres (Rodny, 27 de noviembre de 2026).
-const growToFit = (element) => {
-    if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight + 2}px`;
-};
 
 const draftSavedTime = (savedAt) => {
     const date = new Date(savedAt);
@@ -495,11 +489,24 @@ const FinancialDashboard = () => {
         try {
             const baseUrl = getApiBaseUrl();
             const token = localStorage.getItem('authToken');
-            const { data: result } = await axios.post(`${baseUrl}/api/financials/loans`, payload, { headers: { Authorization: `Bearer ${token}` } });
+            const { file, ...loanPayload } = payload;
+            const { data: result } = await axios.post(`${baseUrl}/api/financials/loans`, loanPayload, { headers: { Authorization: `Bearer ${token}` } });
             onCommitted?.();
+            // El comprobante de la transferencia va al egreso del préstamo. Si falla, el préstamo ya quedó: se dice y
+            // se sube desde su tarjeta en Cartera.
+            let message = result?.message || 'Préstamo registrado en Cuentas por cobrar.';
+            if (file) {
+                try {
+                    await uploadRecordDocument(result?.financialRecord?.id || result?.receivable?.loanRecordId, file);
+                    message = 'Préstamo registrado con el comprobante de la transferencia.';
+                } catch (uploadError) {
+                    console.error('Error uploading loan document:', uploadError.response?.data || uploadError);
+                    message = 'Préstamo registrado, pero el comprobante no se subió. Súbelo desde su tarjeta en Cartera.';
+                }
+            }
             await invalidateFinancialQueries(queryClient);
             setIsLoanDialogOpen(false);
-            setNoticeSuccess(result?.message || 'Préstamo registrado en Cuentas por cobrar.');
+            setNoticeSuccess(message);
         } catch (error) {
             console.error('Error creating loan:', error.response?.data || error);
             setNoticeError(error.response?.data?.message || 'No fue posible registrar el préstamo.');
@@ -623,6 +630,10 @@ const FinancialDashboard = () => {
             items: debt.items?.length
                 ? debt.items.map((item) => ({ description: item.description || '', amount: String(item.amount ?? '') }))
                 : [{ description: '', amount: String(debt.amount || '') }],
+            // El descuento que ya tenía el documento (Elisa, 30 de noviembre de 2026).
+            discount: debt.documentDiscount
+                ? { open: true, label: debt.documentDiscount.label || '', amount: String(debt.documentDiscount.amount ?? '') }
+                : { open: false, label: '', amount: '' },
             reason: '',
             client: { legalName: '', documentType: '', documentNumber: '' },
             ...issueMoneyFrom(debt)
@@ -702,6 +713,7 @@ const FinancialDashboard = () => {
             // y añadir líneas es la excepción de un mes con adicionales.
             // Una cuenta registrada en dólares arranca en dólares, con su valor y su TRM.
             items: [{ description: '', amount: String((debt.currency === 'USD' ? debt.foreignAmount : (debt.outstanding || debt.amount)) || '') }],
+            discount: { open: false, label: '', amount: '' },
             // Quién es el deudor en el documento. Solo se pide cuando su ficha todavía
             // no lo tiene, y al emitir queda guardado ahí: se escribe una sola vez.
             client: {
@@ -713,14 +725,9 @@ const FinancialDashboard = () => {
         });
     };
 
-    const setIssueItem = (index, patch) => setIssueForm((current) => ({
-        ...current,
-        items: current.items.map((item, position) => (position === index ? { ...item, ...patch } : item))
-    }));
-
     const setIssueClient = (patch) => setIssueForm((current) => ({ ...current, client: { ...current.client, ...patch } }));
 
-    const issueTotal = (issueForm?.items || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const { total: issueTotal, discountPayload: issueDiscountPayload } = receivableIssueTotals(issueForm);
     const issueIsUsd = issueForm?.currency === 'USD';
     // Lo que la obligación valdrá en cartera: en pesos es el total; en dólares, el total por
     // la TRM salvo que se haya escrito a mano el valor que de verdad entró.
@@ -768,6 +775,7 @@ const FinancialDashboard = () => {
                     issuedAt: issueForm.issuedAt,
                     reason: issueForm.reason,
                     items: issueForm.items.map((item) => ({ description: item.description, amount: Number(item.amount) })),
+                    discount: issueDiscountPayload,
                     ...issueMoneyPayload()
                 }, { headers: { Authorization: `Bearer ${token}` } });
                 clearReceivableDraft(draftStorage, draftUserId, issueDraftSlot);
@@ -783,6 +791,7 @@ const FinancialDashboard = () => {
                 servicePeriod: issueForm.servicePeriod,
                 issuedAt: issueForm.issuedAt,
                 items: issueForm.items.map((item) => ({ description: item.description, amount: Number(item.amount) })),
+                    discount: issueDiscountPayload,
                 ...issueMoneyPayload(),
                 // Solo se manda si la ficha no lo tenía; el servidor tampoco la
                 // reescribe cuando ya está identificada.
@@ -1459,6 +1468,16 @@ await invalidateFinancialQueries(queryClient);
                                                                     </span>
                                                                     {savingReceivableId === debt.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />}
                                                                 </div>
+                                                                {/* El comprobante de la transferencia del préstamo, en su egreso (Rodny, 30 de noviembre de 2026:
+                                                                    «en la parte de préstamos no se puede cargar los comprobantes de las transferencias»). */}
+                                                                {isLoanReceivable(debt) && debt.loanRecordId && debt.loanRecord && (
+                                                                    <div data-loan-documents className="-mt-2">
+                                                                        <RecordDocumentsInline recordId={debt.loanRecordId} documents={debt.loanRecord.documents || []}
+                                                                            canWrite={canWriteFinancials}
+                                                                            onChanged={async (message) => { setNoticeError(''); await invalidateFinancialQueries(queryClient); setNoticeSuccess(message); }}
+                                                                            onError={(message) => { setNoticeSuccess(''); setNoticeError(message); }} />
+                                                                    </div>
+                                                                )}
                                                                 {!isLoanReceivable(debt) && debt.kind !== 'BENEFICIARIO' && (
                                                                     <div data-receivable-mode>
                                                                         {canWriteFinancials && !debt.collectionModeLocked ? (
@@ -2150,29 +2169,7 @@ await invalidateFinancialQueries(queryClient);
                                 <CurrencyToggle bordered value={issueForm.currency || 'COP'} onChange={setIssueCurrency} ariaLabel="Moneda de la cuenta de cobro" />
                             </div>
                             <p className="text-xs text-zinc-500">El fee mensual y, si lo pidieron, lo adicional. Con un solo concepto el documento no lleva tabla.</p>
-                            <ul className="space-y-2">
-                                {issueForm.items.map((item, index) => (
-                                    <li key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto]">
-                                        <textarea required rows={1} value={item.description} aria-label={`Descripción del concepto ${index + 1}`}
-                                            ref={growToFit}
-                                            onChange={(event) => { growToFit(event.target); setIssueItem(index, { description: event.target.value }); }}
-                                            placeholder="Fee mensual"
-                                            className="block max-h-72 min-h-[2.75rem] w-full resize-y rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm leading-5 dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
-                                        <MoneyInput required min="0.01" value={item.amount} aria-label={`Valor del concepto ${index + 1}`}
-                                            onChange={(amount) => setIssueItem(index, { amount })}
-                                            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-zinc-950 dark:text-white" />
-                                        {issueForm.items.length > 1 && <button type="button" aria-label={`Quitar el concepto ${index + 1}`}
-                                            onClick={() => setIssueForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}
-                                            className="min-h-11 rounded-lg border border-zinc-200 px-3 text-sm text-zinc-600 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5">Quitar</button>}
-                                    </li>
-                                ))}
-                            </ul>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                {issueForm.items.length < RECEIVABLE_ITEM_MAX && <button type="button"
-                                    onClick={() => setIssueForm((current) => ({ ...current, items: [...current.items, { description: '', amount: '' }] }))}
-                                    className="min-h-11 text-sm font-medium text-primary underline underline-offset-2">Añadir concepto</button>}
-                                <p className="text-sm text-zinc-700 dark:text-zinc-200">Total del documento <strong className="text-zinc-900 dark:text-white">{formatReceivableMoney(issueTotal, issueForm.currency)}</strong></p>
-                            </div>
+                            <ReceivableIssueItems form={issueForm} setForm={setIssueForm} />
                         </div>
                         {/* El financiero se lleva en pesos (Rodny, 30 de septiembre de 2026): una
                             cuenta en dólares entra a cartera con su valor en pesos, por la TRM
