@@ -1,0 +1,27 @@
+{
+  "anchos": [
+    390,
+    1440
+  ],
+  "proveedor": "Simulado en el mismo origen HTTPS local",
+  "serviciosReales": [
+    "MetaPageAuthorization",
+    "SocialAccountService",
+    "createSocialPublishingRouter"
+  ],
+  "almacenamiento": "En memoria",
+  "pantallasConsentimiento": 2,
+  "solicitudesExternasBloqueadas": [
+    "fonts.googleapis.com"
+  ],
+  "erroresDePagina": [],
+  "cuentasSeleccionadas": [
+    "Librería Faro",
+    "@libreria.faro"
+  ],
+  "trasDesconectar": {
+    "facebook": "Activa",
+    "instagram": "Desconectada"
+  },
+  "recargaVerificada": true
+}
