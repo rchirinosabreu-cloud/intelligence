@@ -412,3 +412,25 @@ test('la regla de extender: sin contrato, terminado o con decisión de no renova
     assert.match(contractExtensionProblem({ until: '2026-10-31', contract }), /31 de octubre de 2026/);
     assert.match(contractExtensionProblem({ until: '2026-11-20', contract: { ...contract, endDate: null } }, '2026-11-27'), /pasado/);
 });
+
+// 1 de diciembre de 2026: al habilitarse el proyecto, la oportunidad del CRM pasa a Ganado una sola vez; si eso
+// falla, el proyecto queda habilitado igual.
+test('habilitar el proyecto marca la oportunidad como ganada una vez, y un fallo no deshace la habilitación', async () => {
+    const db = fakeDb({ lead: { id: 'lead-1', clientId: 'c-1' }, clients: [{ id: 'c-1', name: 'Café Altura', slug: 'cafe-altura', projectManager: { userId: 'u-kamila', isActive: true } }] });
+    const { notify, log } = collect();
+    const synced = [];
+    const syncLead = async (_db, quotation, event) => { synced.push([quotation.lead_id, quotation.consecutive, event]); };
+    const formalization = await startFormalization(db, 'q-1', null, { now: NOW, notify, log });
+    Object.assign(formalization, { requiresContract: false, requiresAdvance: false });
+    await refreshFormalization(db, formalization.id, { now: NOW, notify, log, syncLead });
+    await refreshFormalization(db, formalization.id, { now: NOW, notify, log, syncLead });
+    assert.deepEqual(synced, [['lead-1', 42, 'ENABLED']]);
+
+    const other = fakeDb({ lead: { id: 'lead-1', clientId: 'c-1' }, clients: [{ id: 'c-1', name: 'Café Altura', slug: 'cafe-altura' }] });
+    const errors = [];
+    const second = await startFormalization(other, 'q-1', null, { now: NOW, notify, log });
+    Object.assign(second, { requiresContract: false, requiresAdvance: false });
+    const result = await refreshFormalization(other, second.id, { now: NOW, notify, log: (...args) => errors.push(args.join(' ')), syncLead: async () => { throw new Error('sin base'); } });
+    assert.equal(result.status, 'HABILITADO');
+    assert.match(errors.join('\n'), /no pasó a Ganado/);
+});

@@ -7,7 +7,7 @@ import prisma from '../lib/prisma.js';
 import { governedFetch } from './aiEgress.js';
 import { createNotification } from './notificationService.js';
 import { intakeRecipients } from './commercialRequestService.js';
-import { normalizeCompanyKey } from './crmService.js';
+import { normalizeCompanyKey, changeStage } from './crmService.js';
 import { formatLeadCode, bogotaDateKey } from '../lib/crmRules.js';
 import { AGENCY_ENTITY, factKey } from '../lib/briaAgencyFacts.js';
 import { createBriaAgencyFactRepository } from './briaAgencyFactRepository.js';
@@ -68,6 +68,14 @@ const defaultPublicFacts = async () => (await createBriaAgencyFactRepository({ p
   .search({ purposes: ['comercial'], restricted: [] }, { entity: AGENCY_ENTITY, limit: 60 }))
   .filter((fact) => factKey(fact.topic) === PUBLIC_FACT_TOPIC);
 
+// Cuando Bria ya conversó con el prospecto, la oportunidad deja «Por gestionar» (1 de diciembre de 2026, Rodny: la
+// conversación con Bria no movía la etapa). Solo desde «Por gestionar»: nunca la devuelve ni la salta más adelante.
+export const markProspectContacted = async (db, leadId, at) => {
+  const lead = await db.crmLead.findUnique({ where: { id: leadId }, select: { stage: true } });
+  if (lead?.stage !== 'POR_GESTIONAR') return null;
+  return changeStage(db, leadId, { stage: 'CONTACTADO', note: 'Automático: Bria atendió al prospecto por WhatsApp.' }, {}, at);
+};
+
 export const createProspectAgent = ({
   db = prisma,
   brain = undefined,
@@ -76,7 +84,8 @@ export const createProspectAgent = ({
   notify = createNotification,
   recipientsFor = intakeRecipients,
   logger = console,
-  publicFacts = defaultPublicFacts
+  publicFacts = defaultPublicFacts,
+  markContacted = markProspectContacted
 } = {}) => {
   const model = () => (brain === undefined ? (brain = createProspectBrain({ env })) : brain);
   let catalogCache = null;
@@ -164,6 +173,11 @@ export const createProspectAgent = ({
     for (const [field, data] of fills) {
       await db.crmLead.updateMany({ where: { id: lead.id, OR: [{ [field]: null }, { [field]: '' }] }, data })
         .catch((failure) => logger.warn?.(`[WhatsApp prospectos] El brief no quedó en la oportunidad: ${failure.message}`));
+    }
+
+    if (replied) {
+      await markContacted(db, lead.id, at)
+        .catch((failure) => logger.warn?.(`[WhatsApp prospectos] La oportunidad no pasó a Contactado: ${failure.message}`));
     }
 
     if (parsed.handoff) {
