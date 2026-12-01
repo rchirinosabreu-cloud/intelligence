@@ -201,7 +201,7 @@ export function CloseDialog({ month, monthlyReport, onClose, onConfirm }) {
                 </DialogHeader>
                 <div className="space-y-4">
                     <p className={cn('rounded-xl p-3 text-sm', complete ? 'bg-status-positive/10 text-status-positive-fg' : 'bg-zinc-50 text-zinc-800 dark:bg-white/5 dark:text-zinc-100')} data-close-preview>
-                        {complete ? '' : `${preview.published} de ${preview.quota} publicadas. `}{closeSummaryText(preview)}
+                        {month.services ? 'Confirmar el cierre deja el mes como revisado: servicios, jornadas y pendientes.' : `${complete ? '' : `${preview.published} de ${preview.quota} publicadas. `}${closeSummaryText(preview)}`}
                     </p>
                     <label className="block space-y-1.5 text-sm"><span className="block">Nota <span className="text-zinc-400">(opcional)</span></span>
                         <input className={FIELD} maxLength={CLOSE_NOTE_MAX} value={note} data-close-note placeholder="Por ejemplo: el cliente pidió mover dos piezas a noviembre"

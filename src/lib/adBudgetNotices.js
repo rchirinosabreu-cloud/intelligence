@@ -12,6 +12,7 @@
 //
 // Lógica pura: la usan el reloj, la banda y las pruebas.
 import { adBudgetName, formatAdMoney, shortDay } from './adBudgets.js';
+import { digestNames } from './digestNames.js';
 
 export const AD_REVIEW_KIND = 'PAUTA_REVISION';
 export const AD_CAMPAIGN_KIND = 'PAUTA_CAMPANA';
@@ -93,6 +94,10 @@ export const adNoticesFor = (budget) => {
 
 const same =(notice, wanted) => notice.message === wanted.message && notice.level === wanted.level && notice.label === wanted.label;
 
+// El resumen dice qué pautas son (1 de diciembre de 2026): el nombre va en la etiqueta de cada aviso, «Pauta · Cliente».
+const adDigestNames = (wanted) => digestNames([...new Set(wanted.map((item) => String(item.label || '').replace(/^Pauta · /, '')).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'es')));
+
 /** Qué crear, actualizar y cerrar para una persona. Recrear un aviso igual borraría su «Recordarme». */
 export const adNoticePlan = ({ wanted = [], open = [], today }) => {
     // Una pauta puede pedir dos cosas: el resumen cuenta pautas, no avisos, para decir lo mismo que el tablero.
@@ -103,7 +108,7 @@ export const adNoticePlan = ({ wanted = [], open = [], today }) => {
         url: `${AD_BOARD_URL}?filtro=revisar`,
         level: wanted.some((item) => item.level === 'IMPORTANTE') ? 'IMPORTANTE' : 'SEGUIMIENTO',
         label: `Pautas · ${budgets} por revisar`,
-        message: budgets === 1 ? 'Una pauta necesita que actualices el gasto o revises sus campañas' : `${budgets} pautas necesitan que actualices el gasto o revises sus campañas`
+        message: `${budgets === 1 ? 'Una pauta necesita' : `${budgets} pautas necesitan`} que actualices el gasto o revises sus campañas: ${adDigestNames(wanted)}`
     }] : wanted;
     const create = items.filter((item) => !open.some((notice) => notice.subjectId === item.subjectId));
     const update = items.flatMap((item) => {
@@ -125,6 +130,9 @@ export const adManagerSteps = (budget) => {
     return steps;
 };
 
-export const adManagerDigest = (step, count) => (step === 'PASADA'
-    ? `${count} pautas se pasaron del presupuesto de este ciclo.`
-    : `${count} pautas cierran en los próximos días: revisa que se gaste el presupuesto.`);
+export const adManagerDigest = (step, count, names = []) => {
+    const which = names.length ? `: ${digestNames([...new Set(names)])}` : '';
+    return step === 'PASADA'
+        ? `${count} pautas se pasaron del presupuesto de este ciclo${which}.`
+        : `${count} pautas cierran en los próximos días${which}. Revisa que se gaste el presupuesto.`;
+};

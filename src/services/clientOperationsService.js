@@ -156,9 +156,24 @@ function cycleSummary(client, cycle, contract, today, reporters) {
     note: report.note ?? null,
     updatedAt: report.updatedAt ? agencyCalendarDay(report.updatedAt) : dayKey(report.deliveredAt),
   } : null;
-  const close = (client.monthlyCloses || []).find((row) => row.year === cycle.year && row.month === cycle.month);
-  summary.close = close ? { closedAt: agencyCalendarDay(close.closedAt), by: reporters.get(close.closedById) || null, note: close.note ?? null, snapshot: close.snapshot || null } : null;
+  summary.close = closeOf(client, cycle, reporters);
   return summary;
+}
+
+function closeOf(client, cycle, reporters) {
+  const close = (client.monthlyCloses || []).find((row) => row.year === cycle.year && row.month === cycle.month);
+  return close ? { closedAt: agencyCalendarDay(close.closedAt), by: reporters.get(close.closedById) || null, note: close.note ?? null, snapshot: close.snapshot || null } : null;
+}
+
+// Un cliente de servicios, sin cupo de piezas, también cierra su mes (Rodny, 1 de diciembre de 2026, con Mio Agencia:
+// «confirmar cierre no hace nada y ¿cómo se confirma el cierre? No hay nada al respecto»). El aviso del cierre sale para
+// todo contrato activo; estos son los mismos dos meses que mira ese aviso, recortados al contrato.
+function serviceCloses(client, contract, today, reporters) {
+  if (!contract || contract.status !== 'ACTIVO' || contract.startDate > today) return [];
+  const current = cycleForDate(today, contract.cutDay || 1);
+  return [previousCycle(current, contract.cutDay || 1), current]
+    .filter((cycle) => cycle.end >= contract.startDate && (!contract.endDate || cycle.start <= contract.endDate))
+    .map((cycle) => ({ ...cycle, end: contract.endDate && contract.endDate < cycle.end ? contract.endDate : cycle.end, services: true, quota: 0, close: closeOf(client, cycle, reporters) }));
 }
 
 // Las parrillas con piezas del mes en curso o del siguiente (mes calendario), y las tareas abiertas.
@@ -275,6 +290,7 @@ function buildOperation(client, { today, reporters, detail }) {
       if (base.cycles.previous) base.cycles.previous = base.history[0];
     }
   }
+  if (!isMeasured(base)) base.serviceCloses = serviceCloses(client, contract, today, reporters);
   if (!detail) { delete base.history; delete base.observations; if (base.production) delete base.production.items; }
   base.evaluation = evaluateClientOperation(base, { today });
   return base;
@@ -560,7 +576,7 @@ export const createClientOperationsService = ({
     const row = await db.client.findFirst({ where: { id: String(clientId || '') }, select: { slug: true } });
     if (!row) throw httpError(404, 'No encontramos ese cliente.');
     const operation = await getOperation(row.slug);
-    const cycles = [operation.cycles?.current, ...(operation.history || [])].filter(Boolean);
+    const cycles = [operation.cycles?.current, ...(operation.history || []), ...(operation.serviceCloses || [])].filter(Boolean);
     const cycle = cycles.find((item) => item.year === y && item.month === m);
     if (!cycle) throw httpError(404, 'Ese mes no está entre los que se pueden cerrar.');
     if (cycle.close) throw httpError(409, `El cierre de ${cycle.label.toLowerCase()} ya se confirmó.`);

@@ -272,6 +272,11 @@ export const clients = [
     description: 'Seccional Bolívar de la Asociación Nacional de Empresarios.',
     contract: contract({ serviceType: 'SERVICIOS', startDate: '2026-02-01', endDate: null, deliverables: [], storiesPerWeek: 0, monthlyReport: false, notes: 'Mapas y piezas a pedido. Lo llevan Rodny y Francisco.' }),
     openTasks: [task('t20', 'Entregar el mapa de afiliados actualizado', rodny, '2026-09-29', true), task('t21', 'Seguimiento con el cliente', kamila, '2026-10-05')],
+    // El cierre de un cliente de servicios (1 de diciembre de 2026).
+    serviceCloses: [
+      { year: 2026, month: 9, label: 'Septiembre', start: '2026-09-01', end: '2026-09-30', services: true, quota: 0, close: null },
+      { year: 2026, month: 10, label: 'Octubre', start: '2026-10-01', end: '2026-10-31', services: true, quota: 0, close: null },
+    ],
   }),
   client('desarrollo', 'Desarrollo Económico', {
     communityManager: helen, complexity: 'ALTA',

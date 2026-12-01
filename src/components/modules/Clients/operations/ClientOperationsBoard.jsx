@@ -1,5 +1,6 @@
 import { useAgency } from '@/context/AgencyContext';
 import React, { useMemo, useState } from 'react';
+import { NoticeClientsBanner, useNoticeClients } from '@/components/notifications/NoticeClients';
 import { ChevronRight, Search, User as UserIcon, Building2 } from '@/components/ui/icons';
 import Select from '@/components/ui/Select';
 import ClientAvatar from '@/components/ui/ClientAvatar';
@@ -121,8 +122,10 @@ export default function ClientOperationsBoard({ evaluated, team, onOpenClient })
   const pms = useMemo(() => team.filter((m) => evaluated.some(({ client }) => client.projectManager?.id === m.id)), [team, evaluated]);
   const cms = useMemo(() => team.filter((m) => evaluated.some(({ client }) => client.communityManager?.id === m.id)), [team, evaluated]);
 
+  const fromNotice = useNoticeClients(); // Los clientes de un aviso agrupado (Elisa, 1 de diciembre de 2026).
   const visible = evaluated.filter(({ client, evaluation }) =>
-    (level === 'all' || evaluation.level === level)
+    fromNotice.matches(client.id)
+    && (level === 'all' || evaluation.level === level)
     && (agency === 'all' || client.agency === agency)
     && (pmId === 'all' || client.projectManager?.id === pmId)
     && (cmId === 'all' || client.communityManager?.id === cmId)
@@ -180,6 +183,7 @@ export default function ClientOperationsBoard({ evaluated, team, onOpenClient })
         </div>
       </div>
 
+      <NoticeClientsBanner notice={fromNotice} />
       <section className="overflow-hidden rounded-3xl border border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-900" aria-label="Clientes">
         {/* Cuántos clientes están en operación (Rodny, 10 de noviembre de 2026: «ponme números»).
             Los archivados no cuentan: están en Directorio y se reactivan desde ahí. */}

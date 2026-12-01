@@ -9,6 +9,7 @@ import { AD_BUDGET_INCLUDE, bogotaToday, describeBudget } from './adBudgetServic
 import { hasModulePermission } from '../config/security.js';
 import { AD_BUDGET_EDIT_KEY, canEditAdBudgets } from '../lib/platformModules.js';
 import { isWorkingTime } from '../lib/briaNudges.js';
+import { adBudgetName } from '../lib/adBudgets.js';
 import {
     AD_BOARD_URL, AD_DIGEST_THRESHOLD, AD_DIGEST_KIND, adManagerDigest, adManagerSteps, adNoticePlan, adNoticesFor, isAdNotice, parseAdSubject
 } from '../lib/adBudgetNotices.js';
@@ -97,7 +98,7 @@ export const runAdBudgetAlerts = async (db = prisma, { now = new Date(), notify 
             }
             const key = `${pm.userId}:${step}`;
             if (!outbox.has(key)) outbox.set(key, { userId: pm.userId, step, items: [] });
-            outbox.get(key).items.push({ message, url: `${AD_BOARD_URL}?pauta=${budget.id}`, relatedId: budget.id });
+            outbox.get(key).items.push({ message, url: `${AD_BOARD_URL}?pauta=${budget.id}`, relatedId: budget.id, name: adBudgetName(budget) });
         }
     }
     const deliver = async (data) => {
@@ -109,8 +110,8 @@ export const runAdBudgetAlerts = async (db = prisma, { now = new Date(), notify 
         }
     };
     for (const { userId, step, items } of outbox.values()) {
-        if (items.length > AD_DIGEST_THRESHOLD) await deliver({ userId, url: AD_BOARD_URL, message: adManagerDigest(step, items.length) });
-        else for (const item of items) await deliver({ userId, ...item });
+        if (items.length > AD_DIGEST_THRESHOLD) await deliver({ userId, url: `${AD_BOARD_URL}?filtro=${step === 'PASADA' ? 'pasadas' : 'cierran'}`, message: adManagerDigest(step, items.length, items.map((item) => item.name)) });
+        else for (const { name: _name, ...item } of items) await deliver({ userId, ...item });
     }
     if (sent) info(`[Pautas] ${sent} ${sent === 1 ? 'aviso' : 'avisos'} en este pase.`);
     return { sent };

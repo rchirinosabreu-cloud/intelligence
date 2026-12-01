@@ -14,12 +14,21 @@
 // Lógica pura: la usan el reloj que reparte los avisos, la banda y las pruebas.
 import { closeOpensOn } from './monthlyClose.js';
 import { clientOperationPlanPath } from './clientOperationAlerts.js';
+import { digestNames } from './digestNames.js';
 
 export const PLAN_NOTICE_KIND = 'PARRILLA_SIN_PUBLICAR';
 export const PLAN_DIGEST_KIND = 'PARRILLA_RESUMEN';
 /** A partir de aquí se resume: cuatro cuentas o más salen en un solo aviso. */
 export const PLAN_DIGEST_THRESHOLD = 3;
 export const PLAN_DIGEST_URL = '/parrillas';
+/** El resumen abre Parrillas solo con sus cuentas (1 de diciembre de 2026). */
+export const planDigestUrl = (clientIds = []) => {
+    const ids = [...new Set(clientIds.filter(Boolean))].join(',');
+    return ids ? `${PLAN_DIGEST_URL}?clientes=${ids}` : PLAN_DIGEST_URL;
+};
+/** Una cuenta por cliente, ordenadas por nombre. */
+export const planDigestClients = (rows) => [...new Map(rows.map((row) => [row.clientId, { id: row.clientId, name: row.clientName || 'un cliente' }])).values()]
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
 export const isPlanNotice = (notice) => String(notice?.kind || '').startsWith('PARRILLA_');
 
@@ -53,13 +62,16 @@ export const planNoticeText = ({ clientName, cycle, overdue, closing }) => ({
 });
 
 /** Lo que dice el resumen de varias cuentas. Siempre salmón: son varias y el mes avanza. */
-export const planDigestText = (count, { closing, monthLabel }) => ({
-    level: 'IMPORTANTE',
-    label: closing ? `Cierre de ${String(monthLabel).toLowerCase()} · ${count} cuentas` : `Parrillas · ${count} cuentas`,
-    message: closing
-        ? `${count} cuentas tienen piezas sin publicar antes de cerrar el mes`
-        : `${count} cuentas tienen piezas que pasaron su fecha y siguen sin publicar`
-});
+export const planDigestText = (count, { closing, monthLabel, names = [] }) => {
+    const which = names.length ? `: ${digestNames(names)}` : '';
+    return {
+        level: 'IMPORTANTE',
+        label: closing ? `Cierre de ${String(monthLabel).toLowerCase()} · ${count} cuentas` : `Parrillas · ${count} cuentas`,
+        message: closing
+            ? `${count} cuentas tienen piezas sin publicar antes de cerrar el mes${which}`
+            : `${count} cuentas tienen piezas que pasaron su fecha y siguen sin publicar${which}`
+    };
+};
 
 const same = (notice, wanted) => notice.subjectId === wanted.subjectId && notice.message === wanted.message && notice.level === wanted.level && notice.url === wanted.url && notice.label === wanted.label;
 
@@ -77,8 +89,8 @@ export const planNoticePlan = ({ pending = [], open = [], today }) => {
         ? [{
             kind: PLAN_DIGEST_KIND,
             subjectId: digestSubjectId(today),
-            url: PLAN_DIGEST_URL,
-            ...planDigestText(pending.length, { closing, monthLabel: pending[0]?.cycle?.label || '' })
+            url: planDigestUrl(pending.map((row) => row.clientId)),
+            ...planDigestText(pending.length, { closing, monthLabel: pending[0]?.cycle?.label || '', names: planDigestClients(pending).map((client) => client.name) })
         }]
         : pending.map((row) => ({
             kind: PLAN_NOTICE_KIND,

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { JSDOM } from 'jsdom';
 import React, { act } from 'react';
 
-let dom, root, createRoot, Observations, Board;
+let dom, root, createRoot, Observations, Board, MemoryRouter;
 const globals = new Map();
 const button = (text) => [...document.querySelectorAll('button')].find((item) => item.textContent.trim() === text);
 const notes = Array.from({ length: 6 }, (_, index) => ({
@@ -16,7 +16,8 @@ const notes = Array.from({ length: 6 }, (_, index) => ({
 }));
 async function mount(Component, props) {
   root = createRoot(document.getElementById('root'));
-  await act(async () => root.render(React.createElement(Component, props)));
+  // La cartera lee de la dirección los clientes de un aviso agrupado (1 de diciembre de 2026).
+  await act(async () => root.render(Component === Board ? React.createElement(MemoryRouter, null, React.createElement(Component, props)) : React.createElement(Component, props)));
 }
 async function click(text) {
   assert.ok(button(text), `Debe existir el botón «${text}».`);
@@ -35,6 +36,7 @@ before(async () => {
   globals.set('IS_REACT_ACT_ENVIRONMENT', Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT'));
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   ({ createRoot } = await import('react-dom/client'));
+  ({ MemoryRouter } = await import('react-router-dom'));
   ({ Observations, Board } = await import(pathToFileURL(outfile)));
 });
 afterEach(async () => { if (root) await act(async () => root.unmount()); root = null; });
