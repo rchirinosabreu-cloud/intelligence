@@ -372,15 +372,14 @@ export const setActiveGoogleCalendar = async (calendarId, connectionId = null) =
   return persistGoogleCalendarSelection(connection.id, calendarId);
 });
 
-export const createOpenGoogleMeetSpace = async (connectionId = null) => {
-  const auth = await getAuthorizedGoogleOAuthClient(connectionId);
-  if (!auth) return null;
-
-  const accessToken = await auth.oauth2Client.getAccessToken();
+// Sala de Meet abierta: cualquiera con el enlace entra sin pedir permiso. Recibe el cliente ya
+// autorizado para poder usarse dentro del candado de sincronización sin volver a pedir la cuenta.
+export const createOpenGoogleMeetSpaceWithClient = async (oauth2Client, { fetchImpl = fetch } = {}) => {
+  const accessToken = await oauth2Client.getAccessToken();
   const token = typeof accessToken === 'string' ? accessToken : accessToken?.token;
   if (!token) throw new Error('Google OAuth access token is not available');
 
-  const response = await fetch('https://meet.googleapis.com/v2/spaces', {
+  const response = await fetchImpl('https://meet.googleapis.com/v2/spaces', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -400,4 +399,10 @@ export const createOpenGoogleMeetSpace = async (connectionId = null) => {
   }
 
   return await response.json();
+};
+
+export const createOpenGoogleMeetSpace = async (connectionId = null) => {
+  const auth = await getAuthorizedGoogleOAuthClient(connectionId);
+  if (!auth) return null;
+  return createOpenGoogleMeetSpaceWithClient(auth.oauth2Client);
 };
