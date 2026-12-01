@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { build } from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { agencyTimeZone } from '../src/lib/agencyTime.js';
 
 // Contract of the screens that expose social publishing (Rodny, 29 September 2026): the hour uses the
 // platform clock, nothing publishes without an explicit «Programar», the token never reaches the browser.
@@ -112,4 +118,25 @@ test('the client space no longer carries announcements, deliverables or Chat Flo
   // A fieldset is as wide as its longest word unless told otherwise: one long page name pushed «Conectar» out of the dialog.
   const widget = readFileSync(new URL('../src/components/modules/SocialAccountsWidget.jsx', import.meta.url), 'utf8');
   assert.match(widget, /<fieldset className="[^"]*\bmin-w-0\b/);
+});
+
+
+test('una cuenta desconectada conserva la fecha de publicación sin permitir volver a programar', async () => {
+  const bundle = await build({ entryPoints: ['src/components/modules/ContentPlan/SocialPublishingPanel.jsx'], bundle: true,
+    write: false, platform: 'node', format: 'cjs', jsx: 'automatic', alias: { '@': path.resolve('src') }, packages: 'external' });
+  const compiled = { exports: {} };
+  new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(createRequire(import.meta.url), compiled, compiled.exports);
+  const panel = compiled.exports.default;
+  const account = { id: 'muestra', displayName: 'Café Altura', platform: 'INSTAGRAM', pageId: 'pagina', isActive: false, lastError: 'Cuenta de muestra' };
+  const publishedAt = '2026-11-02T17:45:00Z';
+  const item = { socialPageIds: ['pagina'], publications: [{ id: 'publicacion', platform: 'INSTAGRAM', socialAccountId: account.id, status: 'PUBLISHED', publishedAt }] };
+  const render = row => renderToStaticMarkup(React.createElement(panel, { item: row, accounts: [account], onReopen() {} }));
+  const html = render(item);
+  assert.match(html, /Desconectada · Cuenta de muestra/);
+  const stamp = new Intl.DateTimeFormat('es-CO', {
+    timeZone: agencyTimeZone(), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(new Date(publishedAt));
+  assert.ok(html.includes(`Publicada · ${stamp}`));
+  assert.doesNotMatch(html, /Publicar de nuevo|Programar/);
+  assert.doesNotMatch(render({ ...item, publications: [] }), /Publicada/);
 });

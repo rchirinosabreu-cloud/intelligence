@@ -17,3 +17,9 @@
 El perfil `AGENCY_DEMO_PROFILE=faro` con `AGENCY_NAME=Agencia Faro`, `DEMO_MODE=true` y la base PostgreSQL de demo activa los ejemplos de comercial. El servidor local `node scripts/demo-local-server.mjs --base=<URL de la base de demo>` activa el mismo perfil. En Cotizaciones, abre una propuesta emitida, visita su enlace público y descarga el PDF desde la ficha interna. Ambos muestran «Agencia Faro · emisor de muestra», NIT `000000000-0` y `propuestas@agenciafaro.test`. El envío por correo está desactivado para este perfil.
 
 En `/solicitud` usa un nombre inventado, un correo `.test` y un teléfono de muestra. Marca la casilla de práctica y busca la referencia en CRM → Nuevas solicitudes. El servidor guarda la versión del aviso y la hora de esa acción como acuse de práctica. Las solicitudes que vienen con la semilla llevan el indicador `synthetic` y carecen de constancias de aceptación. Para otras agencias se mantiene la configuración de su responsable y de su política de tratamiento de datos.
+
+### Mostrar los resultados de una cuenta
+
+En **Reportes**, elige **Café Altura** en el selector de cliente. En **Reportes guardados**, selecciona el informe publicado del mes anterior y pulsa **Abrir reporte**. El ejemplo incluye 10.140 visualizaciones, 504 interacciones y 12 piezas, con una gráfica por formato. Las cifras proceden de la campaña ficticia.
+
+En **Parrillas**, abre la parrilla finalizada del mismo mes para Café Altura. Los reels de los días 2, 4, 6 y 9 conservan ejemplos de Instagram, Facebook, LinkedIn y TikTok, respectivamente. En la ficha de la pieza, **Publicación en redes** muestra cuándo se publicó y que la cuenta de muestra está desconectada.
