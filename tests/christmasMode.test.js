@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+
+// Rodny, 1 de diciembre de 2026: modo navideño que cada persona pone o quita, con adornos reales y mesurados.
+
+test('the Christmas mode is a per-person toggle next to light and dark, never on the client link', async () => {
+  const theme = await read('src/context/ThemeContext.jsx');
+  assert.match(theme, /localStorage\.getItem\('festive'\) === 'navidad'/, 'remembered in this browser');
+  assert.match(theme, /classList\.toggle\('navidad', on\)/);
+  assert.match(theme, /startsWith\('\/compartir\/'\)/, 'the shared client link never shows it');
+  assert.match(theme, /export const useFestive/);
+  const sidebar = await read('src/components/layout/Sidebar.jsx');
+  assert.match(sidebar, /data-sidebar-festive-toggle/);
+  assert.match(sidebar, /aria-pressed=\{festive\}/);
+  assert.match(sidebar, /onClick=\{toggleFestive\}/);
+});
+
+test('ornaments are real photos, decorative only, and render nothing when the mode is off', async () => {
+  for (const name of ['gorro', 'guirnalda', 'lazo']) {
+    const file = await stat(new URL(`../public/navidad/${name}.webp`, import.meta.url));
+    assert.ok(file.size > 1000 && file.size < 60000, `${name}.webp is a small real image`);
+  }
+  const decor = await read('src/components/festive/FestiveDecor.jsx');
+  assert.match(decor, /if \(!festive\) return null;/);
+  assert.match(decor, /if \(!festive\) return children;/, 'the avatar is untouched when off');
+  assert.match(decor, /pointer-events-none/);
+  assert.match(decor, /aria-hidden="true"/);
+  assert.doesNotMatch(decor, /`[^`]*(top|left|right|w)-\$\{/, 'full class names only, Tailwind purges template classes');
+  const index = await read('src/index.css');
+  assert.doesNotMatch(index, /navidad|snow|nieve/i, 'no CSS-drawn decorations (rejected as unreal)');
+});
+
+test('every person avatar can wear the hat and the decorations stay few', async () => {
+  const avatar = await read('src/components/ui/TeamAvatar.jsx');
+  assert.match(avatar, /<FestiveHat/);
+  const files = ['src/components/modules/Dashboard.jsx', 'src/components/modules/DashboardAnnouncements.jsx', 'src/components/modules/dashboard/DashboardReminders.jsx', 'src/components/modules/NativeTasks.jsx', 'src/components/modules/Activity/ActivityMap.jsx'];
+  let total = 0;
+  for (const file of files) total += ((await read(file)).match(/<FestiveDecor /g) || []).length;
+  assert.equal(total, 5, 'mesurado: five fixed ornaments across the platform');
+});

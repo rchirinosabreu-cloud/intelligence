@@ -3,6 +3,7 @@ import Select from '@/components/ui/Select';
 import TeamAvatar from "../../components/ui/TeamAvatar";
 import UserAvatarPopover from "../../components/ui/UserAvatarPopover";
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import FestiveDecor from '@/components/festive/FestiveDecor';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
@@ -1519,7 +1520,8 @@ const NativeTasks = () => {
                         {columns.map((col) => {
                             const columnTasks = filteredTasks.filter(t => (t.pendingColumnId ?? getColumnId(t.status)) === col.id);
                             return (
-                                <div key={col.id} className="brain-glass flex min-w-0 flex-col p-3">
+                                <div key={col.id} className="brain-glass relative flex min-w-0 flex-col p-3">
+                                    {col.id === columns[columns.length - 1].id && <FestiveDecor kind="guirnalda" position="derecha" />}
                                     <div className="flex items-center justify-between gap-2 px-1 pb-3">
                                         <div className="flex min-w-0 items-center gap-2">
                                             <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', col.accent)} aria-hidden="true" />

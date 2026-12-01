@@ -1,4 +1,5 @@
 import Select from '@/components/ui/Select';
+import FestiveDecor from '@/components/festive/FestiveDecor';
 import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -308,6 +309,7 @@ const Dashboard = () => {
                 data-stat={key}
                 className={cn('brain-stat-glass flex min-h-[108px] snap-start flex-col justify-between rounded-2xl p-4 text-white', surface)}
               >
+                {key === statConfig[statConfig.length - 1].key && <FestiveDecor kind="lazo" position="derecha" />}
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
                   <Icon className="w-4 h-4 text-white" />
                 </span>

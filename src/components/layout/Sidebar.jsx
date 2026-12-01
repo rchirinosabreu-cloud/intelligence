@@ -9,6 +9,7 @@ import { AgencyLogo, agencyBrandAttributes } from '@/components/agency/AgencyBra
 import { useAgency } from '@/context/AgencyContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Button } from '@/components/ui/button';
+import { FESTIVE_HAT_SRC as festiveHat } from '@/components/festive/FestiveDecor';
 import { NavLink } from 'react-router-dom';
 import ChaosMeter from './ChaosMeter';
 import SidebarProfile from './SidebarProfile';
@@ -25,7 +26,7 @@ import { isManagerRole } from '@/lib/taskEditPermissions';
 const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
   const { currentUser } = useAuth();
   const agency = useAgency();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, festive, toggleFestive } = useTheme();
 
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/', moduleKey: 'dashboard' },
@@ -86,6 +87,10 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
           </span>
         </div>
         <div className={cn("flex shrink-0 items-center", collapsed && "lg:hidden")}>
+          {/* Modo navideño: se enciende y se apaga como claro y oscuro; el gorro en gris quiere decir apagado. */}
+          <Button type="button" variant="ghost" size="icon" onClick={toggleFestive} aria-pressed={festive} aria-label="Modo navideño" title={festive ? 'Quitar el modo navideño' : 'Poner el modo navideño'} data-sidebar-festive-toggle className="h-11 w-11 rounded-full">
+            <img src={festiveHat} alt="" aria-hidden="true" draggable="false" className={cn('h-5 w-5 object-contain transition', festive ? 'opacity-100' : 'opacity-60 grayscale')} />
+          </Button>
           <Button type="button" variant="ghost" size="icon" onClick={toggleTheme} aria-label="Cambiar tema" title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} data-sidebar-theme-toggle className="h-11 w-11 rounded-full text-zinc-600 dark:text-zinc-300">
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
