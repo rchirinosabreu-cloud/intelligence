@@ -48,7 +48,7 @@ const SidebarProfile = ({ className, collapsed = false }) => {
     staleTime: 60000
   });
 
-  const user = userData || currentUser;
+  const user = userData?.id && userData.id === currentUser?.id ? userData : currentUser;
   if (!user) return null;
   const role = displayRoleFor(user);
 

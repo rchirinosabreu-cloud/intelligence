@@ -63,7 +63,7 @@ const KIND_LABEL = { reminder: 'Recordatorio', tip: 'Consejo', crm: 'CRM' };
  * Sin efectos: el reloj se fija una vez por montaje y las ocultaciones se leen en el estado inicial.
  * (Un efecto que dependía de `new Date()` congeló la plataforma el 18 de septiembre de 2026.)
  */
-const DashboardReminders = ({ dashboard, user: currentUser, className, now }) => {
+const DashboardReminders = ({ dashboard, user: currentUser, modules, className, now }) => {
   const nowRef = useRef(now || new Date());
   // Mirando el dashboard de otra persona (9 de octubre de 2026): sus recordatorios, con sus permisos y contados en
   // tercera persona. Antes quedaba vacío y decía «Todo al día» (Rodny: «¿por qué solo a Rodny y a Francys?»).
@@ -74,9 +74,9 @@ const DashboardReminders = ({ dashboard, user: currentUser, className, now }) =>
   const [dismissedIds, setDismissedIds] = useState(() => readDismissed(userId, dayKey, subject.isSelf));
 
   const items = useMemo(() => [
-    ...(user ? listDashboardReminders({ dashboard, user, now: nowRef.current, dismissedIds, subjectName: subject.isSelf ? null : subject.name }) : []),
+    ...(user ? listDashboardReminders({ dashboard, user, modules, now: nowRef.current, dismissedIds, subjectName: subject.isSelf ? null : subject.name }) : []),
     ...crmReminders(dashboard?.crmAttention)
-  ], [dashboard, user, dismissedIds, subject.isSelf, subject.name]);
+  ], [dashboard, user, modules, dismissedIds, subject.isSelf, subject.name]);
 
   const dismiss = (tip) => {
     const next = [...dismissedIds, tip.id];

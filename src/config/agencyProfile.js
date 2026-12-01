@@ -11,10 +11,12 @@ export function agencyAccentColor(value) {
 }
 
 export function publicAgencyConfig(env = process.env) {
+  const modules = configuredAgencyModules(env);
   if (env.AGENCY_DISTRIBUTION === 'true') {
-    for (const key of ['AGENCY_NAME', 'AGENCY_TIMEZONE', 'AGENCY_MODULES']) {
+    for (const key of ['AGENCY_NAME', 'AGENCY_TIMEZONE']) {
       if (env[key] === undefined) throw new Error(`Falta ${key} en la configuración de esta agencia.`);
     }
+    if (modules === null) throw new Error('Falta AGENCY_MODULES en la configuración de esta agencia.');
   }
   const name = (env.AGENCY_NAME ?? LEGAL_ENTITY.shortName).trim();
   if (!name || name.length > 100 || [...name].some(char => char < ' ' || char.charCodeAt(0) === 127)) throw new Error('AGENCY_NAME debe contener un nombre visible de hasta 100 caracteres.');
@@ -24,7 +26,7 @@ export function publicAgencyConfig(env = process.env) {
   } catch {
     throw new Error('AGENCY_TIMEZONE debe identificar una zona horaria IANA válida.');
   }
-  const profile = { name, timeZone, modules: configuredAgencyModules(env) };
+  const profile = { name, timeZone, modules };
   if (env.AGENCY_LOGO_ENABLED !== undefined && !['true', 'false'].includes(env.AGENCY_LOGO_ENABLED)) {
     throw new Error('AGENCY_LOGO_ENABLED debe ser true o false.');
   }

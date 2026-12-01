@@ -1,4 +1,5 @@
 import { LEGAL_ENTITY } from '../components/public/legalEntity.js';
+import { isFaroDemoProfile } from '../config/agencyModules.js';
 import { getAgencyLogo } from '../config/agencyLogo.js';
 import { isAgencyInstallation, publicAgencyConfig } from '../config/agencyProfile.js';
 
@@ -19,9 +20,10 @@ export class AgencyQuotationError extends Error {
 
 export function quotationIssuer(quotation, legacy, env = process.env) {
     if (!LEGAL_ENTITY.agencyInstallation && !isAgencyInstallation(env)) return legacy;
-    const name = env.QUOTATION_LEGAL_NAME?.trim();
-    const nit = env.QUOTATION_NIT?.trim();
-    const email = env.QUOTATION_FROM?.trim();
+    const sample = isFaroDemoProfile(env);
+    const name = sample ? 'Agencia Faro · emisor de muestra' : env.QUOTATION_LEGAL_NAME?.trim();
+    const nit = sample ? '000000000-0' : env.QUOTATION_NIT?.trim();
+    const email = sample ? 'propuestas@agenciafaro.test' : env.QUOTATION_FROM?.trim();
     if (quotation?.emisor_type !== 'BRAIN_STUDIO' || !singleLine(name, 100) ||
         !/^\d{8,10}-\d$/.test(nit || '') || !isQuotationMailbox(email) || [name, nit, email].some(value => legacyIdentity.test(value))) {
         throw new AgencyQuotationError('issuer-not-configured', 'Configura la razón social, el NIT y el correo del emisor jurídico de la agencia.');
@@ -41,6 +43,7 @@ export function quotationDocumentBranding(issuer, env = process.env) {
 }
 
 export function quotationMailOrigin(env) {
+    if (isFaroDemoProfile(env)) throw new AgencyQuotationError('demo-preview', 'El envío de correo está desactivado en la demostración de Agencia Faro.');
     let url;
     try { url = new URL(env.APP_URL); } catch { /* Se indica a comercial qué falta. */ }
     if (!url || url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash || legacyIdentity.test(url.hostname)) {

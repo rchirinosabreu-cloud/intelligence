@@ -44,7 +44,7 @@ const audienceOf = (row) => (row.options?.privacyLevel ? ` · visible para: ${TI
 const STATUS_TEXT = {
   SCHEDULED: (row) => `Programada · ${localStamp(row.scheduledAt)}${row.attempts ? ` · reintento ${row.attempts}` : ''}${audienceOf(row)}`,
   PUBLISHING: () => 'Publicando…',
-  PUBLISHED: (row) => `Publicada · ${localStamp(row.publishedAt)}`,
+  PUBLISHED: (row) => ['Publicada', localStamp(row.publishedAt)].filter(Boolean).join(' · '),
   FAILED: (row) => row.error || 'No se pudo publicar.',
   // El motivo se dice: «Cancelada» a secas no distingue lo que canceló una persona de lo que la
   // plataforma soltó por un cambio de hora o de lo que se reabrió para publicar de nuevo.
@@ -227,6 +227,9 @@ export default function SocialPublishingPanel({ item, accounts = [], onSchedule,
                 <span className="font-bold">{account.displayName}</span>
                 <span className="text-zinc-400"> · </span>
                 <span>{text}</span>
+                {disconnected && row?.status === 'PUBLISHED' && (
+                  <span className="block text-xs font-medium text-brand-green-deep dark:text-brand-green">{STATUS_TEXT.PUBLISHED(row)}</span>
+                )}
               </span>
               {row?.status === 'SCHEDULED' && (
                 <button type="button" onClick={() => onCancel(row.id)} disabled={isBusy} className={`${ACTION_CLASS} shrink-0`}>Cancelar</button>

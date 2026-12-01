@@ -6,6 +6,8 @@ import DemoBadge from './DemoBadge';
 import BriaAssistant from '@/components/bria/BriaAssistant';
 import { Menu, Bell, Search, MessageSquare, Loader2, RotateCcw, CheckCircle2, Zap, Star, Check, Eye, Clock, Users, Activity, AlertTriangle } from '@/components/ui/icons';
 import { useAgency } from '@/context/AgencyContext';
+import { installationHasModule } from '@/lib/agencyModules';
+import { hasModuleAccess } from '@/lib/platformModules';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -70,10 +72,14 @@ const AppLayout = ({ children }) => {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') setIsSidebarOpen(false);
     };
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setIsSidebarOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
     window.addEventListener('keydown', closeOnEscape);
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener('change', closeOnDesktop);
       window.removeEventListener('keydown', closeOnEscape);
     };
   }, [isSidebarOpen]);
@@ -93,15 +99,15 @@ const AppLayout = ({ children }) => {
 
   // Keep local storage synchronized with latest backend profile permissions
   useEffect(() => {
-    if (userData) {
+    if (userData?.id && userData.id === currentUser?.id) {
       localStorage.setItem('currentUser', JSON.stringify(userData));
       sessionStorage.setItem('currentUser', JSON.stringify(userData));
     }
-  }, [userData]);
+  }, [userData, currentUser?.id]);
 
-  const displayUser = userData || currentUser;
-  const canUseTaskManagement = displayUser?.role === 'ADMIN'
-    || displayUser?.modulePermissions?.gestion === true;
+  const displayUser = userData?.id && userData.id === currentUser?.id ? userData : currentUser;
+  const canUseTaskManagement = installationHasModule(agency.modules, 'gestion') && hasModuleAccess(currentUser, 'gestion');
+  const notificationsEnabled = Boolean(currentUser?.id) && !agency.partial;
   const previewParams = new URLSearchParams(window.location.search);
   const showReturnedTaskAlertPreview = import.meta.env.DEV
     && previewParams.get('previewReturnedAlert') === '1';
@@ -109,7 +115,7 @@ const AppLayout = ({ children }) => {
     ? [{
         id: previewParams.get('previewTaskId') || 'preview-returned-task',
         title: 'Ajustar titulares y fotografías',
-        clientName: 'Brainstudio',
+        clientName: agency.name,
         returnedAt: 'preview-returned-at',
         elapsedMs: 2 * 60 * 60 * 1000 + 17 * 60 * 1000,
       }]
@@ -151,8 +157,8 @@ const AppLayout = ({ children }) => {
       };
     },
     getNextPageParam: (lastPage) => lastPage?.nextCursor ?? undefined,
-    enabled: !!currentUser?.id,
-    refetchInterval: currentUser?.id ? () => (document.hidden ? false : 60000) : false,
+    enabled: notificationsEnabled,
+    refetchInterval: notificationsEnabled ? () => (document.hidden ? false : 60000) : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
@@ -205,7 +211,7 @@ const AppLayout = ({ children }) => {
   }, [queryClient, notificationsKey]);
 
   useEffect(() => {
-    if (!currentUser?.id) return;
+    if (!notificationsEnabled) return;
     const params = new URLSearchParams(window.location.search);
     const notificationId = params.get('pushNotificationId');
     if (!notificationId) return;
@@ -223,7 +229,7 @@ const AppLayout = ({ children }) => {
       }
     };
     markOpenedPushAsRead();
-  }, [currentUser?.id, queryClient]);
+  }, [notificationsEnabled, queryClient]);
 
   useEffect(() => {
     if (!('setAppBadge' in navigator)) return;
@@ -319,7 +325,7 @@ const AppLayout = ({ children }) => {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 selection:bg-primary/20 relative transition-colors duration-300 font-sans">
       {/* Sidebar - z-[60] (Internal) */}
       <Sidebar isOpen={isSidebarOpen} collapsed={isSidebarCollapsed} onClose={() => setIsSidebarOpen(false)} />
-      <RecognitionRuntime userId={currentUser?.id} leagueEnabled={canUseLeague(currentUser)} disabled={Boolean(recognitionExperience) || isOnboardingBlocking} />
+      {!agency.partial && <RecognitionRuntime userId={currentUser?.id} leagueEnabled={canUseLeague(currentUser)} disabled={Boolean(recognitionExperience) || isOnboardingBlocking} />}
       <ReturnedTaskAlertDialog
         userId={displayUser?.id}
         userName={displayUser?.name}
@@ -337,7 +343,7 @@ const AppLayout = ({ children }) => {
       {/* Header - z-50 */}
       <header className={cn("h-16 fixed top-0 left-0 right-0 z-50 bg-white/35 dark:bg-zinc-950/35 backdrop-blur-md border-b border-zinc-200/60 dark:border-white/5 transition-all", isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64')}>
         <div className="h-full px-4 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-4">
             <Button
               variant="ghost"
               size="icon"
@@ -359,9 +365,10 @@ const AppLayout = ({ children }) => {
               <Menu className="w-5 h-5" />
             </Button>
 
+            {!agency.originalBrand && <span className="min-w-0 truncate text-sm font-semibold lg:hidden">{agency.name}</span>}
             <DemoBadge />
 
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-white/5 text-zinc-400 border border-transparent focus-within:border-primary/20 transition-all">
+            {canUseTaskManagement && <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-white/5 text-zinc-400 border border-transparent focus-within:border-primary/20 transition-all">
               <Search className="w-4 h-4" />
               <input
                 type="text"
@@ -373,11 +380,11 @@ const AppLayout = ({ children }) => {
                 }}
                 className="bg-transparent border-none outline-none text-xs text-zinc-900 dark:text-zinc-100 w-48"
               />
-            </div>
+            </div>}
           </div>
 
-          <div className="flex items-center gap-2 lg:gap-4">
-            <BriaAssistant key={currentUser?.id} currentUser={currentUser} onDockWidthChange={setBriaDockWidth} onOpenChange={onBriaOpenChange} />
+          {!agency.partial && <div className="flex items-center gap-2 lg:gap-4">
+            <BriaAssistant key={currentUser?.id} currentUser={currentUser} navigationOpen={isSidebarOpen} onDockWidthChange={setBriaDockWidth} onOpenChange={onBriaOpenChange} />
             <div ref={setChatTriggerContainer} data-team-chat-header className="flex h-11 w-11 shrink-0 items-center justify-center" />
             <DropdownMenu open={isNotificationsOpen} onOpenChange={async (open) => {
                 setIsNotificationsOpen(open);
@@ -642,7 +649,7 @@ const AppLayout = ({ children }) => {
             </DropdownMenu>
 
             {/* The account menu (Perfil, Ajustes, Cerrar sesión) lives in the sidebar profile block. */}
-          </div>
+          </div>}
         </div>
       </header>
 
@@ -659,7 +666,7 @@ const AppLayout = ({ children }) => {
       <main className={cn("relative z-0 min-h-screen min-w-0 overflow-x-clip px-4 pb-4 pt-20 transition-all md:px-8 md:pb-8", isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64', hasImportantNotice && 'pb-56 md:pb-48')} style={{ marginRight: Math.max(chatDockWidth, briaDockWidth), paddingBottom: hasImportantNotice && importantNoticeHeight ? `calc(${importantNoticeHeight + 32}px + env(safe-area-inset-bottom))` : undefined }}>
         {/* A short entrance, not a 700ms wash: the page should look loaded, not fading in (Rodny, 21 September 2026). */}
         <div className="mx-auto min-w-0 max-w-7xl space-y-8 animate-in fade-in duration-200">
-          {recognitionExperience?.controls}
+          {!agency.partial && recognitionExperience?.controls}
           {/* «Volver a …» cuando se llegó desde otra pantalla por un enlace de la plataforma (30 de octubre de 2026). */}
           <BackToOrigin />
           {/* Un error de una pantalla se queda en esa pantalla: el menú y el header siguen en
@@ -671,11 +678,12 @@ const AppLayout = ({ children }) => {
           </RouteErrorBoundary>
         </div>
       </main>
-      {/* Avisos importantes: abajo, de borde a borde, por encima del menú y por debajo de los diálogos (z 65). */}
-      {currentUser?.id && <ImportantNoticeBand key={`notice-${currentUser.id}`} enabled={!isOnboardingBlocking} onVisibleChange={setHasImportantNotice} onHeightChange={setImportantNoticeHeight} />}
-      {/* La copa de la liga (3 de noviembre de 2026): asomada al borde derecho en toda la plataforma, solo para quien tiene la casilla «Liga del mes» en Equipo; abre «La carrera del mes». */}
-      {currentUser?.id && <LeagueInvitation key={`league-${currentUser.id}`} enabled={!isOnboardingBlocking} />}
-      {currentUser?.id && <TeamChat key={currentUser.id} currentUser={displayUser} onDockWidthChange={setChatDockWidth} triggerContainer={chatTriggerContainer}
+      {/* La banda y la liga siguen montadas: abrir el menú no decide el aviso ni pierde su estado. */}
+      <div hidden={isSidebarOpen}>
+        {!agency.partial && currentUser?.id && <ImportantNoticeBand key={`notice-${currentUser.id}`} enabled={!isOnboardingBlocking} onVisibleChange={setHasImportantNotice} onHeightChange={setImportantNoticeHeight} />}
+        {!agency.partial && currentUser?.id && <LeagueInvitation key={`league-${currentUser.id}`} enabled={!isOnboardingBlocking} />}
+      </div>
+      {!agency.partial && currentUser?.id && <TeamChat key={currentUser.id} currentUser={displayUser} onDockWidthChange={setChatDockWidth} triggerContainer={chatTriggerContainer}
         blocked={isSidebarOpen || isNotificationsOpen || isOnboardingBlocking || isReturnedTaskAlertBlocking} />}
     </div>
     </OnboardingProvider>

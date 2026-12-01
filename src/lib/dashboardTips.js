@@ -4,6 +4,7 @@
 // días muestra un consejo de plataforma; otros días, ninguno. Nunca inventa datos: solo lee el payload.
 
 import { hasModuleAccess } from './platformModules.js';
+import { installationHasModule, hasFullAgencyCatalog } from './agencyModules.js';
 
 const BOGOTA = 'America/Bogota';
 
@@ -42,7 +43,7 @@ const canUse = (user, moduleKey) => {
 };
 
 /** Consejos que dependen de lo que la persona tiene entre manos hoy. */
-const contextualTips = ({ dashboard, user }) => {
+const contextualTips = ({ dashboard, user, modules }) => {
   const stats = dashboard?.stats || {};
   const tips = [];
 
@@ -96,7 +97,7 @@ const contextualTips = ({ dashboard, user }) => {
       actionLabel: null, actionUrl: null
     });
   }
-  return tips.filter((tip) => canUse(user, tip.moduleKey));
+  return tips.filter((tip) => canUse(user, tip.moduleKey) && installationHasModule(modules, tip.moduleKey));
 };
 
 // Mirando el dashboard de otra persona (9 de octubre de 2026): el mismo hecho, contado en tercera persona, y sin el
@@ -141,16 +142,16 @@ export const PLATFORM_TIPS = Object.freeze([
  * tres días, un consejo de plataforma al final. Puede devolver una lista vacía: el widget se queda
  * a su altura igualmente.
  */
-export const listDashboardReminders = ({ dashboard, user, now = new Date(), dismissedIds = [], includePlatformTip = true, subjectName = null } = {}) => {
+export const listDashboardReminders = ({ dashboard, user, now = new Date(), dismissedIds = [], includePlatformTip = true, subjectName = null, modules = null } = {}) => {
   const dayKey = bogotaDayKey(now);
   if (!dayKey) return [];
   const seed = hashText(`${user?.id || user?.userId || 'anon'}:${dayKey}`);
   const day = dayNumber(dayKey);
-  const items = contextualTips({ dashboard, user })
+  const items = contextualTips({ dashboard, user, modules })
     .filter((tip) => !dismissedIds.includes(tip.id))
     .map((tip) => ({ ...(subjectName ? aboutSomeoneElse(tip, subjectName) : tip), dayKey }));
 
-  if (includePlatformTip && !subjectName && day % 3 !== 0) {
+  if (includePlatformTip && hasFullAgencyCatalog(modules) && !subjectName && day % 3 !== 0) {
     const generic = PLATFORM_TIPS.filter((tip) => canUse(user, tip.moduleKey) && !dismissedIds.includes(tip.id));
     if (generic.length > 0) items.push({ ...generic[seed % generic.length], dayKey });
   }

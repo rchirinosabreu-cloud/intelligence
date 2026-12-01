@@ -52,6 +52,13 @@ export const AuthProvider = ({ children }) => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [currentUser, setCurrentUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [restoreFailed, setRestoreFailed] = useState(false);
+    const [restoreAttempt, setRestoreAttempt] = useState(0);
+    const retrySession = () => {
+        setIsLoading(true);
+        setRestoreFailed(false);
+        setRestoreAttempt(value => value + 1);
+    };
 
     // La copia de archivos en el dispositivo es de quien tiene la sesión: al reconocerla se descarta lo de otra
     // persona y pasa la limpieza por tiempo y por tamaño (21 de noviembre de 2026).
@@ -64,42 +71,52 @@ export const AuthProvider = ({ children }) => {
         const token = localStorage.getItem('authToken');
         const userStr = localStorage.getItem('currentUser');
 
+        // La copia local puede conservar un rol anterior. Solo el perfil vigente habilita las rutas privadas.
         if (token && userStr && !isJwtExpired(token)) {
-            setIsAuthenticated(true);
-            try {
-                const cachedUser = JSON.parse(userStr);
-                setCurrentUser(cachedUser);
-
-                fetch(`${getApiBaseUrl()}/api/auth/me`, {
-                    headers: { Authorization: `Bearer ${token}` },
-                    signal: controller.signal
-                })
-                    .then((response) => {
-                        if (!response.ok) throw new Error(`Auth refresh failed: ${response.status}`);
-                        return response.json();
-                    })
-                    .then((freshUser) => {
-                        if (controller.signal.aborted || localStorage.getItem('authToken') !== token) return;
-                        const mergedUser = { ...cachedUser, ...freshUser };
-                        localStorage.setItem('currentUser', JSON.stringify(mergedUser));
-                        sessionStorage.setItem('currentUser', JSON.stringify(mergedUser));
-                        setCurrentUser(mergedUser);
-                    })
-                    .catch((error) => {
-                        if (controller.signal.aborted || localStorage.getItem('authToken') !== token) return;
-                        console.error('Failed to refresh user session:', error);
+            const isCurrent = () => !controller.signal.aborted && localStorage.getItem('authToken') === token;
+            async function restore() {
+                try {
+                    const response = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                        signal: controller.signal
                     });
-            } catch (e) {
-                console.error('Failed to parse user data');
-                clearAuthSession(queryClient);
+                    if (!isCurrent()) return;
+                    if (response.status === 401) {
+                        clearAuthSession(queryClient);
+                        setIsLoading(false);
+                        return;
+                    }
+                    if (!response.ok) throw new Error(`Auth refresh failed: ${response.status}`);
+                    const user = await response.json();
+                    if (!isCurrent()) return;
+                    if (user === null) {
+                        clearAuthSession(queryClient);
+                        setIsLoading(false);
+                        return;
+                    }
+                    if (!user?.id || !user.role) throw new Error('El perfil de la sesión está incompleto.');
+                    localStorage.setItem('currentUser', JSON.stringify(user));
+                    sessionStorage.setItem('currentUser', JSON.stringify(user));
+                    setCurrentUser(user);
+                    setIsAuthenticated(true);
+                } catch (error) {
+                    if (!isCurrent()) return;
+                    console.error('Failed to refresh user session:', error);
+                    setRestoreFailed(true);
+                } finally {
+                    if (isCurrent()) setIsLoading(false);
+                }
             }
+            restore();
         } else {
             clearAuthSession(queryClient);
+            setIsLoading(false);
         }
-        setIsLoading(false);
 
         const handleAuthError = () => {
             authRefreshAbort.current?.abort();
+            setRestoreFailed(false);
+            setIsLoading(false);
             setIsAuthenticated(false);
             setCurrentUser(null);
             clearAuthSession(queryClient);
@@ -144,7 +161,7 @@ export const AuthProvider = ({ children }) => {
             window.removeEventListener('password-change-required', handlePasswordChangeRequired);
             window.removeEventListener('mfa-enrollment-required', handleMfaEnrollmentRequired);
         };
-    }, [queryClient]);
+    }, [queryClient, restoreAttempt]);
 
     // Cambios del propio usuario que confirmó el servidor (p. ej. MFA activado).
     const updateCurrentUser = (patch) => {
@@ -159,6 +176,8 @@ export const AuthProvider = ({ children }) => {
 
     const login = (token, user) => {
         authRefreshAbort.current?.abort();
+        setRestoreFailed(false);
+        setIsLoading(false);
         queryClient?.clear();
         clearChatDrafts();
         clearManagementFilters(sessionStorage);
@@ -174,13 +193,15 @@ export const AuthProvider = ({ children }) => {
 
     const logout = () => {
         authRefreshAbort.current?.abort();
+        setRestoreFailed(false);
+        setIsLoading(false);
         clearAuthSession(queryClient);
         setCurrentUser(null);
         setIsAuthenticated(false);
     };
 
     return (
-        <AuthContext.Provider value={{ isAuthenticated, currentUser, isLoading, login, logout, updateCurrentUser }}>
+        <AuthContext.Provider value={{ isAuthenticated, currentUser, isLoading, restoreFailed, retrySession, login, logout, updateCurrentUser }}>
             {children}
         </AuthContext.Provider>
     );

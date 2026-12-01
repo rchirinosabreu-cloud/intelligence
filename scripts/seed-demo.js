@@ -21,6 +21,7 @@ import pg from 'pg';
 import { demoDatabaseProblem, describeDatabaseTarget } from '../src/lib/demoMode.js';
 import { presetModulePermissions, sanitizeModulePermissions } from '../src/lib/platformModules.js';
 import { buildDemoDataset } from './demo/agenciaFicticia.js';
+import { seedDemoCatalog } from './demo/sembrarCatalogo.js';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -244,6 +245,7 @@ try {
     const links = new Map(dataset.clients.map((c) => [c.name, { clientId: clients[c.key].id }]));
     const facts = await repository.importReading({ facts: [...dataset.facts], questions: [], links, asOf: dataset.now.toISOString().slice(0, 10), actor: { ref: 'demo-seed', name: 'Semilla de la demo' }, origin: 'EQUIPO', reason: 'Agencia inventada de la demo' });
 
+    await seedDemoCatalog({ prisma, pool, dataset, users, members, clients, items, accounts, admin, accountant, thirdParties });
     console.log(JSON.stringify({ sembrado: counts, memoria: facts }, null, 2));
     console.log(`\n[Demo] Listo. Cuentas (todas con la misma contraseña, DEMO_PASSWORD o la de scripts/demo/agenciaFicticia.js):\n${dataset.team.map((p) => `  ${p.email}  ·  ${p.name} (${p.role})`).join('\n')}`);
 } finally {

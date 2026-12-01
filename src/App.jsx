@@ -9,7 +9,6 @@ import Login from './components/Login';
 import ForcePasswordChange from './components/ForcePasswordChange';
 import ForceMfaEnrollment from './components/ForceMfaEnrollment';
 import { AgencyProvider, useAgency } from './context/AgencyContext';
-import { AgencyHome, AgencyWorkspace } from './components/layout/AgencyWorkspace';
 import { installationHasModule } from './lib/agencyModules';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -107,9 +106,8 @@ function AdminGuard({ children }) {
 }
 
 function AppContent() {
-  const { login, logout, currentUser, isAuthenticated, isLoading } = useAuth();
+  const { login, logout, currentUser, isAuthenticated, isLoading, restoreFailed, retrySession } = useAuth();
   const agency = useAgency();
-  const Workspace = agency.partial ? AgencyWorkspace : AppLayout;
 
   // Escuchar errores de permisos (403 Forbidden)
   React.useEffect(() => {
@@ -132,10 +130,6 @@ function AppContent() {
       window.removeEventListener('ai-error', handleAiError);
     };
   }, []);
-
-  if (isLoading) {
-    return <AppLoader />;
-  }
 
   if (isAuthenticated && currentUser?.mustChangePassword) {
     return (
@@ -184,16 +178,24 @@ function AppContent() {
           <Route path="/solicitud" element={<PublicModule module="crm"><CommercialRequestPage /></PublicModule>} />
 
           {/* Protected App Routes */}
-          {!isAuthenticated ? (
-            <Route path="*" element={<Login onLogin={login} />} />
+          {isLoading ? (
+            <Route path="*" element={<AppLoader />} />
+          ) : !isAuthenticated ? (
+            <Route path="*" element={restoreFailed ? (
+              <main className="mx-auto grid min-h-screen max-w-lg place-content-center gap-4 px-6 text-center">
+                <p role="alert" className="text-destructive">No se pudo cargar tu perfil.</p>
+                <button type="button" className="min-h-11 rounded-lg border px-4" onClick={retrySession}>Volver a intentar</button>
+                <button type="button" className="min-h-11 underline" onClick={logout}>Usar otra cuenta</button>
+              </main>
+            ) : <Login onLogin={login} />} />
           ) : (
             <Route
               path="*"
               element={
-                <Workspace onLogout={logout}>
+                <AppLayout>
                   <Routes>
                     {/* Rutas Principales */}
-                    <Route path="/" element={agency.partial ? <AgencyHome /> : <Dashboard />} />
+                    <Route path="/" element={<Dashboard />} />
                     <Route path="/inicio" element={<Navigate to="/" replace />} />
                     <Route path="/dashboard" element={<Navigate to="/" replace />} />
                     <Route path="/gobierno-ia" element={<AdminGuard><GovernanceCenter /></AdminGuard>} />
@@ -425,12 +427,12 @@ function AppContent() {
                       }
                     />
                     <Route path="/perfil" element={<Profile />} />
-                    <Route path="/perfil/:userId" element={installationHasModule(agency.modules, 'equipo') ? <Profile /> : <Navigate to="/perfil" replace />} />
+                    <Route path="/perfil/:userId" element={(!agency.partial || (installationHasModule(agency.modules, 'equipo') && hasModuleAccess(currentUser, 'equipo'))) ? <Profile /> : <Navigate to="/perfil" replace />} />
 
                     {/* Fallback para rutas no encontradas - redirigir a inicio */}
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
-                </Workspace>
+                </AppLayout>
               }
             />
           )}

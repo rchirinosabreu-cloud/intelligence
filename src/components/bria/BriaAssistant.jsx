@@ -12,7 +12,7 @@ import BriaNudge from './BriaNudge';
 import BriaQuickAsk from './BriaQuickAsk';
 
 // Mounted once in AppLayout: navigating modules never resets the conversation.
-export default function BriaAssistant({ currentUser, initialOpen = false, onDockWidthChange, onOpenChange }) {
+export default function BriaAssistant({ currentUser, initialOpen = false, navigationOpen = false, onDockWidthChange, onOpenChange }) {
   const navigate = useNavigateFrom(), trigger = useRef(null);
   const available = !!currentUser?.id && canUseBria(currentUser), key = `bria:panel:${currentUser?.id}`;
   const [open, setOpen] = useState(() => initialOpen || sessionStorage.getItem(key) === 'open');
@@ -63,7 +63,7 @@ export default function BriaAssistant({ currentUser, initialOpen = false, onDock
   const tool = 'flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-brand-cyan/10 hover:text-brand-cyan-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan dark:text-zinc-300 dark:hover:text-brand-cyan';
   // Portal avoids the fixed header's backdrop-filter containing block. The pet
   // occupies the bottom-right corner; the team chat now opens from the header.
-  return createPortal(<>
+  return createPortal(<div hidden={navigationOpen}>
     {/* «Bria se adelanta» (10 de octubre de 2026): un aviso discreto encima de la mascota, solo con el panel cerrado y sin consulta abierta. */}
     <BriaNudge userId={currentUser.id} hidden={open || Boolean(quickAsk)} />
     {quickAsk && !open && <BriaQuickAsk userId={currentUser.id} mode={quickAsk} onClose={closeQuickAsk} onTyping={setTyping} onListening={setListening} />}
@@ -79,5 +79,5 @@ export default function BriaAssistant({ currentUser, initialOpen = false, onDock
     <aside id="bria-assistant-panel" aria-label="Asistente Bria" data-bria-assistant-panel data-bria-mode={fullScreen ? 'fullscreen' : 'docked'} className={cn('fixed z-[65] overflow-hidden border border-bria-line bg-white text-bria-night shadow-[0_30px_60px_-36px_rgba(9,32,56,0.45)] dark:border-white/10 dark:bg-bria-night dark:text-white dark:shadow-[0_30px_60px_-32px_rgba(0,0,0,0.7)]', !open && 'hidden', fullScreen ? 'inset-0' : 'inset-x-0 top-0 h-[100dvh] border-0 sm:inset-x-auto sm:bottom-3 sm:right-3 sm:top-20 sm:h-auto sm:w-[440px] sm:rounded-[28px] sm:border')}>
       <BriaConversation key={currentUser.id} userId={currentUser.id} userName={currentUser.name} userRole={currentUser.role} fullScreen={fullScreen} visible={open} onActivityChange={setMascotActivity} onFullScreen={() => setFullScreen(value => !value)} onClose={close} onOpenSource={source => { setFullScreen(false); if (phone) setOpen(false); navigate(source.url); }} />
     </aside>
-  </>, document.body);
+  </div>, document.body);
 }

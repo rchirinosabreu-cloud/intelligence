@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma.js';
 import { randomUUID } from 'node:crypto';
 import { documentStorage } from './documentStorageService.js';
+import { demoDatabaseProblem } from '../lib/demoMode.js';
 import { validateUploadFile } from '../config/security.js';
 import { isDeliveryFolder, isDeliveryVirtualId, listDriveDeliverables } from './driveDeliverableService.js';
 import { getPlatformStorage, assertPlatformStorageConfigured } from './platformStorageService.js';
@@ -93,7 +94,9 @@ const projectFile = (meeting, kindName) => {
   };
 };
 
-export const listDriveFiles = async ({ db = prisma, query = '', kind, limit = 100, includeTrash = false } = {}) => {
+const demoMinuteArtifact = (meeting, definition, env) => meeting.storageProvider === 'DEMO' && !definition.binary && !demoDatabaseProblem(env);
+
+export const listDriveFiles = async ({ db = prisma, query = '', kind, limit = 100, includeTrash = false, env = process.env } = {}) => {
   const normalizedQuery = String(query || '').trim().slice(0, 120);
   const normalizedKind = String(kind || '').toLowerCase();
   const take = Math.min(Math.max(Number(limit) || 100, 1), 100);
@@ -112,6 +115,7 @@ export const listDriveFiles = async ({ db = prisma, query = '', kind, limit = 10
       processedAt: true,
       organizerEmail: true,
       deletedAt: true,
+      storageProvider: true,
       minuteStorageKey: true,
       transcriptStorageKey: true,
       summaryPdfStorageKey: true,
@@ -122,12 +126,12 @@ export const listDriveFiles = async ({ db = prisma, query = '', kind, limit = 10
   return meetings.flatMap(meeting => {
     return Object.entries(FILE_KINDS).flatMap(([kindName, definition]) => {
       const matchesKind = !normalizedKind || normalizedKind === kindName || normalizedKind === definition.kind.toLowerCase();
-      return meeting[definition.keyField] && matchesKind ? [projectFile(meeting, kindName)] : [];
+      return matchesKind && (meeting[definition.keyField] || demoMinuteArtifact(meeting, definition, env)) ? [projectFile(meeting, kindName)] : [];
     });
   });
 };
 
-export const readDriveFile = async ({ meetingId, kind, db = prisma, storage = documentStorage }) => {
+export const readDriveFile = async ({ meetingId, kind, db = prisma, storage = documentStorage, env = process.env }) => {
   const normalizedKind = String(kind || '').toLowerCase();
   const definition = FILE_KINDS[normalizedKind];
   if (!definition) throw createDriveError('DRIVE_FILE_KIND_INVALID', 'Tipo de archivo no válido.');
@@ -142,6 +146,7 @@ export const readDriveFile = async ({ meetingId, kind, db = prisma, storage = do
       organizerEmail: true,
       status: true,
       deletedAt: true,
+      storageProvider: true,
       minuteStorageKey: true,
       transcriptStorageKey: true,
       summaryPdfStorageKey: true,
@@ -149,6 +154,15 @@ export const readDriveFile = async ({ meetingId, kind, db = prisma, storage = do
     }
   });
   if (!meeting) throw createDriveError('DRIVE_FILE_NOT_FOUND', 'El archivo solicitado no existe.');
+  if (meeting.status === 'READY' && !meeting.deletedAt && demoMinuteArtifact(meeting, definition, env)) {
+    const transcript = normalizedKind === 'transcript';
+    const data = await db.meetingMinute.findUniqueOrThrow({
+      where: { id: meeting.id },
+      select: transcript ? { transcriptText: true } : { executiveSummary: true, actionItems: true }
+    });
+    const content = transcript ? { transcripcion: data.transcriptText } : { resumen: data.executiveSummary, acuerdos: data.actionItems };
+    return { ...projectFile(meeting, normalizedKind), content };
+  }
   if (meeting.status !== 'READY' || meeting.deletedAt || !meeting[definition.keyField]) {
     throw createDriveError('DRIVE_FILE_UNAVAILABLE', 'El archivo todavía no está disponible.');
   }
@@ -300,10 +314,14 @@ export const restoreDriveFolder = async ({ id, db = prisma }) => { requireMutabl
   data: { deletedAt: null }
 }); };
 
-export const readManagedDriveFile = async ({ id, db = prisma, storage, legacyStorage = documentStorage, platformStorage }) => {
+export const readManagedDriveFile = async ({ id, db = prisma, storage, legacyStorage = documentStorage, platformStorage, env = process.env }) => {
   const file = await db.driveFile.findFirst({ where: { id, deletedAt: null } });
   if (!file) throw createDriveError('DRIVE_FILE_NOT_FOUND', 'El archivo solicitado no existe.');
   const area = file.storageArea ?? 'LEGACY';
+  if (area === 'DEMO' && !demoDatabaseProblem(env) && file.mimeType === 'text/plain' && typeof file.metadata?.text === 'string') {
+    const body = Buffer.from(file.metadata.text);
+    return { file: publicManagedFile(file), body, size: body.length, mimeType: 'text/plain; charset=utf-8' };
+  }
   if (!['LEGACY', 'PLATFORM'].includes(area)) throw Object.assign(createDriveError('PLATFORM_STORAGE_AREA_INVALID', 'El almacenamiento de este archivo no está disponible.'), { status: 503 });
   let artifact;
   if (storage || area === 'LEGACY') artifact = await (storage || legacyStorage).downloadBuffer({ key: file.storageKey });

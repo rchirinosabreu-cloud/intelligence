@@ -18,7 +18,7 @@ const deviceStorage = () => (typeof window === 'undefined' ? null : window.local
 
 const Login = ({ onLogin }) => {
   const agency = useAgency();
-  const legacyLanding = agency.originalBrand && !agency.partial && !agency.branding;
+  const showProductOverview = agency.originalBrand && !agency.partial;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
@@ -224,32 +224,44 @@ const Login = ({ onLogin }) => {
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white">
-      <div className={legacyLanding ? "grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]" : "min-h-screen"}>
-        {legacyLanding && <section className="relative hidden overflow-hidden bg-zinc-950 lg:block">
-          <img
+      <div data-agency-auth {...agencyBrandAttributes(agency)} className="grid min-h-screen lg:grid-cols-[0.95fr_1.05fr]">
+        <section aria-label="Espacio de trabajo" className="relative hidden min-w-0 overflow-hidden bg-zinc-950 lg:block">
+          {agency.originalBrand ? <img
             src="/brainstudio-login-hero.png"
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
-          />
+          /> : (
+            <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_at_28%_24%,#fbf5ef_5%,#e9e1ea_48%,#b9afd4_90%)]">
+              <div className="absolute left-[6%] top-[24%] h-[29%] w-[87%] -rotate-45 rounded-[50%] border border-violet-400/50">
+                <span className="absolute bottom-[14%] left-[14%] size-4 rounded-full bg-violet-400 shadow-inner" />
+                <span className="absolute right-[16%] top-[12%] size-3 rounded-full bg-teal-300 shadow-inner" />
+              </div>
+            </div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/25 to-zinc-950/5" />
           <div className="absolute inset-x-0 bottom-0 p-12">
             <div className="mb-10 inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs font-semibold text-white/90 backdrop-blur-xl">
               <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_18px_rgba(103,232,249,0.85)]" />
-              Brainstudio OS
+              {agency.originalBrand ? 'Brainstudio OS' : 'Acceso del equipo'}
             </div>
-            <h2 className="max-w-md text-4xl font-bold leading-tight text-white">
-              Imagina. Crea. Conecta. Trasciende.
+            <h2 className="max-w-md break-words text-4xl font-bold leading-tight text-white [overflow-wrap:anywhere]">
+              {agency.originalBrand ? 'Imagina. Crea. Conecta. Trasciende.' : `Espacio de ${agency.name}`}
             </h2>
             <p className="mt-5 max-w-md text-sm leading-6 text-white/70">
-              La operación creativa de Brainstudio reunida en un solo lugar para convertir ideas en movimiento.
+              {agency.originalBrand
+                ? 'La operación creativa de Brainstudio reunida en un solo lugar para convertir ideas en movimiento.'
+                : 'Tu cuenta personal te da acceso a las herramientas que la agencia ha habilitado para ti.'}
             </p>
           </div>
-        </section>}
+        </section>
 
-        <main data-agency-auth {...agencyBrandAttributes(agency)} className="flex min-h-screen items-center justify-center px-6 py-10">
+        <main className="flex min-h-screen min-w-0 items-center justify-center px-6 py-10">
           <div className="w-full max-w-md">
             <div className="mb-10">
-              <AgencyLogo agency={agency} className="mb-7 h-16 w-auto max-w-full object-contain object-left" fallback={agency.originalBrand && <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-16 w-auto object-contain" />} />
+              <AgencyLogo agency={agency} className="mb-7 h-16 w-auto max-w-full object-contain object-left" fallback={agency.originalBrand
+                ? <img src="/brainstudio-logo.png" alt={agency.name} className="mb-7 h-16 w-auto object-contain" />
+                : <span aria-hidden="true" className="mb-7 grid size-16 place-items-center rounded-2xl bg-zinc-100 text-3xl font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{Array.from(agency.name)[0]}</span>
+              } />
               <p className={`break-words text-sm font-semibold [overflow-wrap:anywhere] ${agency.branding ? "text-foreground" : "text-indigo-600 dark:text-indigo-300"}`}>{agency.originalBrand ? LEGAL_ENTITY.platform : agency.name}</p>
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-zinc-950 dark:text-white">
                 {authMode === 'login' ? 'Bienvenido de nuevo' : isMfa ? 'Verificación en dos pasos' : 'Recupera tu acceso'}
@@ -489,7 +501,7 @@ const Login = ({ onLogin }) => {
               </Link>
             </div>}
 
-            {legacyLanding && <a
+            {showProductOverview && <a
               href="#producto"
               className="mt-8 inline-flex min-h-11 items-center text-xs font-semibold text-brand-cyan-deep transition-colors hover:text-brand-cyan dark:text-brand-cyan"
             >
@@ -498,7 +510,7 @@ const Login = ({ onLogin }) => {
           </div>
         </main>
       </div>
-      {legacyLanding && <ProductOverview />}
+      {showProductOverview && <ProductOverview />}
     </div>
   );
 };

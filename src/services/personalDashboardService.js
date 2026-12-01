@@ -1,3 +1,4 @@
+import { listCitedDashboardEvents } from './dashboardMeetingQuery.js';
 import { syncClientPlanOwners } from './planOwnerService.js';
 import { publishAnnouncement, changeAnnouncement, archiveAnnouncement } from './announcementDeliveryService.js';
 import { assertAnnouncementFilesAttachable, releaseAnnouncementFiles, setAnnouncementFiles, withAnnouncementFiles } from './announcementFileService.js';
@@ -242,7 +243,7 @@ const isMemberCitedInEvent = (event, member) => {
  * en los que el miembro aparece en `memberIds`, en `attendeeEmails` o como organizador.
  * Solo los próximos días, en orden cronológico y sin eventos cancelados.
  */
-export const buildDashboardMeetings = ({ events = [], member, now = new Date(), horizonDays = DASHBOARD_MEETING_HORIZON_DAYS, limit = DASHBOARD_MEETING_LIMIT }) => {
+export const buildDashboardMeetings = ({ events = [], member, now = new Date(), horizonDays = DASHBOARD_MEETING_HORIZON_DAYS, limit = DASHBOARD_MEETING_LIMIT, calendarDay }) => {
   if (!member) return [];
   const horizonEnd = new Date(now.getTime() + horizonDays * 24 * 60 * 60 * 1000);
   const email = normalizeEmail(member.email);
@@ -272,8 +273,8 @@ export const buildDashboardMeetings = ({ events = [], member, now = new Date(), 
         organizerEmail: event.organizerEmail || null,
         responseStatus: responseEntry ? responseEntry[1] : null,
         isRecurrenceOccurrence: Boolean(event.isRecurrenceOccurrence),
-        dayKey: getBogotaWeekContext(event.startAt)?.dateKey || null,
-        isToday: isSameBogotaDay(toDate(event.startAt), now)
+        dayKey: calendarDay ? calendarDay(event.startAt) : getBogotaWeekContext(event.startAt)?.dateKey || null,
+        isToday: calendarDay ? calendarDay(event.startAt) === calendarDay(now) : isSameBogotaDay(toDate(event.startAt), now)
       };
     });
 };
@@ -565,36 +566,9 @@ export const buildPersonalDashboard = ({ member, now = new Date(), globalAchieve
   };
 };
 
-const loadDashboardMeetings = async ({ member, now }) => {
-  const horizonEnd = new Date(now.getTime() + DASHBOARD_MEETING_HORIZON_DAYS * 24 * 60 * 60 * 1000);
-  const email = normalizeEmail(member.email || member.user?.email);
-  const emailVariants = [...new Set([email, member.email, member.user?.email].filter(Boolean))];
-  const citedWhere = [
-    { memberIds: { has: member.id } },
-    ...(emailVariants.length ? [{ attendeeEmails: { hasSome: emailVariants } }, { organizerEmail: { in: emailVariants } }] : [])
-  ];
-  const events = await prisma.operationalEvent.findMany({
-    where: {
-      AND: [
-        getVisibleOperationalEventWhere(),
-        { OR: citedWhere },
-        { startAt: { lte: horizonEnd } },
-        {
-          OR: [
-            { endAt: { gte: now } },
-            { AND: [{ recurrence: { in: ['WEEKLY', 'GOOGLE'] } }, { OR: [{ recurrenceEnd: null }, { recurrenceEnd: { gte: now } }] }] }
-          ]
-        }
-      ]
-    },
-    orderBy: { startAt: 'asc' }
-  });
-  const { expandOperationalEventOccurrences } = await import('./operationalEventService.js');
-  return buildDashboardMeetings({
-    events: expandOperationalEventOccurrences(events, now, horizonEnd),
-    member: { id: member.id, email },
-    now
-  });
+export const loadDashboardMeetings = async ({ member, now, db = prisma, viewer, calendarDay }) => {
+  const events = await listCitedDashboardEvents({ db, now, member, viewer, horizonDays: DASHBOARD_MEETING_HORIZON_DAYS });
+  return buildDashboardMeetings({ events, member: { id: member.id, email: member.email || member.user?.email }, now, calendarDay });
 };
 
 const loadCrmAttention = async ({ member, now }) => {

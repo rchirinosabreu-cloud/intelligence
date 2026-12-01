@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
+import { useAgency } from '@/context/AgencyContext';
+import { installationHasModule } from '@/lib/agencyModules';
 import { canUseLeague } from '@/lib/leagueVisibility';
 import { GUIDE_VERSIONS } from '@/lib/guideVersions';
 import WelcomeDialog from './WelcomeDialog';
@@ -21,6 +23,7 @@ async function requestProgress(options) {
 // Key this provider by the authenticated user. Progress never crosses accounts.
 export function OnboardingProvider({ userId, pathname, blocked = false, onBlockingChange, children }) {
   const client = useQueryClient();
+  const agency = useAgency();
   const fallbackFocus = useRef(null);
   const returnFocus = useRef(null);
   const alive = useRef(true);
@@ -37,7 +40,7 @@ export function OnboardingProvider({ userId, pathname, blocked = false, onBlocki
   const user = !isError && data?.user?.id === userId ? data.user : null;
   const autoOnboarding = data?.autoOnboarding === true;
   const needsWelcome = Boolean(user && autoOnboarding && !data.progress.welcome);
-  const canGuide = Boolean(user && (user.role === 'ADMIN' || user.modulePermissions?.cotizaciones === true));
+  const canGuide = Boolean(user && installationHasModule(agency.modules, 'cotizaciones') && (user.role === 'ADMIN' || user.modulePermissions?.cotizaciones === true));
   const atQuotations = pathname === '/cotizaciones';
   const autoGuide = autoOnboarding && canGuide && atQuotations && !needsWelcome && !data.progress.cotizaciones && welcomeDismissedPath !== pathname;
   const welcomeOpen = needsWelcome && !blocked && !otherDialog;
@@ -87,7 +90,7 @@ export function OnboardingProvider({ userId, pathname, blocked = false, onBlocki
     setError(''); setManualGuide(true);
   }
   return <GuideContext.Provider value={{ canGuide: canGuide && atQuotations && !needsWelcome, openGuide,
-    league: { userId, available: canUseLeague(user), pending: !data?.progress?.liga, blocked: otherDialog,
+    league: { userId, available: canUseLeague(user) && !agency.partial, pending: !data?.progress?.liga, blocked: otherDialog,
       busy, error, acknowledge: status => acknowledge('liga', status) } }}>
     <div ref={fallbackFocus} tabIndex={-1} className="outline-none">{children}</div>
     <WelcomeDialog user={user} open={welcomeOpen} busy={busy} error={error} returnFocusRef={fallbackFocus}

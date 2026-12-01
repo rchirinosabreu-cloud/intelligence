@@ -308,7 +308,9 @@ export const visibleSteps = (answers = {}, policy = null) => {
     title: step.id === 'origen' ? '¿Cómo conociste a la agencia?' : step.title,
     questions: step.questions.map(question => {
       switch (question.id) {
-        case 'dataAuthorization': return { ...question, label: policy.consentText, policyHref: policy.url, policyVersion: policy.version };
+        case 'dataAuthorization': return policy.demo
+          ? { id: 'demoAcknowledgement', type: 'consent', required: true, label: policy.consentText }
+          : { ...question, label: policy.consentText, policyHref: policy.url, policyVersion: policy.version };
         case 'contactName': case 'company': case 'phone': case 'location': return { ...question, placeholder: '' };
         case 'need': return { ...question, label: '¿Qué proyecto, necesidad o idea quieres desarrollar?' };
         case 'workedBefore': return { ...question, label: '¿Has trabajado anteriormente con esta agencia?' };
@@ -341,7 +343,9 @@ export const validateStep = (step, answers = {}) => {
     const value = answers[question.id];
     // Una autorización solo existe si la casilla se marcó: ni «false» ni un texto la sustituyen.
     if (question.type === 'consent') {
-      if (question.required && value !== true) errors[question.id] = 'Necesitamos tu autorización para tratar tus datos y responderte.';
+      if (question.required && value !== true) errors[question.id] = question.id === 'demoAcknowledgement'
+        ? 'Confirma que usarás datos inventados para la práctica.'
+        : 'Necesitamos tu autorización para tratar tus datos y responderte.';
       continue;
     }
     if (question.required && !filled(value) && !(question.type === 'money' && value?.undefined)) {

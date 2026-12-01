@@ -682,10 +682,11 @@ test('crm attention is disabled without the crm module permission and caps its l
 
 test('personal dashboard payload ships meetings and crm attention resolved by member identity and permission', () => {
   const source = readFileSync('src/services/personalDashboardService.js', 'utf8');
-  assert.match(source, /memberIds:\s*\{\s*has:\s*member\.id\s*\}/, 'meetings are looked up by the cited TeamMember id');
-  assert.match(source, /attendeeEmails:\s*\{\s*hasSome:/, 'meetings are also matched by the member email');
-  assert.match(source, /expandOperationalEventOccurrences/, 'recurring meetings are expanded like the Activity calendar');
-  assert.match(source, /getVisibleOperationalEventWhere\(\)/, 'cancelled or merged Google events never reach the dashboard');
+  const meetingQuery = readFileSync('src/services/dashboardMeetingQuery.js', 'utf8');
+  assert.match(meetingQuery, /memberIds:\s*\{\s*has:\s*member\.id\s*\}/, 'meetings are looked up by the cited TeamMember id');
+  assert.match(meetingQuery, /attendeeEmails:\s*\{\s*hasSome:/, 'meetings are also matched by the member email');
+  assert.match(meetingQuery, /expandOperationalEventOccurrences/, 'recurring meetings are expanded like the Activity calendar');
+  assert.match(meetingQuery, /getVisibleOperationalEventWhere\(\)/, 'cancelled or merged Google events never reach the dashboard');
   assert.match(source, /hasModulePermission\([^)]*'crm'\)/, 'crm attention respects the crm module permission of the dashboard owner');
   assert.match(source, /listLeads\([^)]*ownerId:\s*member\.id/, 'crm attention only reads opportunities owned by the member');
   assert.match(source, /meetings,\s*\n\s*crmAttention/, 'the payload exposes both blocks');

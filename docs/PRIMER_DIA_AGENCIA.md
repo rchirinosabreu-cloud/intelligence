@@ -6,7 +6,7 @@ Ten a mano el enlace de tu instalación, el correo administrador y la clave temp
 
 1. Comprueba el nombre de la agencia, escribe tu correo y clave temporal y pulsa **Acceder**. En **Actualiza tu contraseña**, elige una clave nueva de al menos diez caracteres. Pulsa **Guardar nueva contraseña** y vuelve a entrar.
 2. Si se solicita verificación en dos pasos, pulsa **Vincular mi app autenticadora**. Escanea el QR en tu app, escribe sus seis dígitos y pulsa **Activar verificación en dos pasos**. Guarda los códigos de respaldo en tu gestor de contraseñas y pulsa **Ya los guardé, terminar**.
-3. En **Inicio**, comprueba tus módulos. En el piloto con módulos seleccionados también figura la zona horaria. [Acceso en móvil](piloto-agencia/acceso-movil.png) · [Inicio del piloto](piloto-agencia/inicio-movil.png)
+3. En **Inicio**, abre el Dashboard y despliega el menú lateral en el celular. Los módulos visibles corresponden al plan de tu agencia y a tus permisos.
 
 ## Da acceso a una persona
 
