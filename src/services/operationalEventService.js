@@ -9,8 +9,7 @@ import {
   getPendingGoogleCalendarWhere,
   CENTRAL_GOOGLE_CALENDAR_EMAIL,
   isGoogleOAuthReauthError,
-  markGoogleCalendarReauthRequired,
-  createOpenGoogleMeetSpaceWithClient
+  markGoogleCalendarReauthRequired, resolveMeetForNewEvent
 } from './googleCalendarOAuthService.js';
 import crypto from 'crypto';
 import rrule from 'rrule';
@@ -1033,8 +1032,7 @@ export function getOperationalEventRequestIdentity(data, createdById) {
 
 export async function createOperationalEvent(data, createdById = null, {
   db = prisma, authorize = getAuthorizedGoogleOAuthClient, syncToGoogle = syncOperationalEventToGoogle, lock = withCalendarSyncLock, now = () => new Date(),
-  resolveCreationTarget = resolveGoogleCalendarCreationTarget,
-  createMeetSpace = createOpenGoogleMeetSpaceWithClient
+  resolveCreationTarget = resolveGoogleCalendarCreationTarget, createMeetSpace
 } = {}) {
   return lock(async () => {
   const validated = validateOperationalEventInput(data);
@@ -1058,24 +1056,7 @@ export async function createOperationalEvent(data, createdById = null, {
   }
   const target = await resolveCreationTarget(auth);
   const range = { startAt: validated.startAt, endAt: validated.endAt };
-  // Una reunión guardada sin pulsar «Generar» recibía el Meet que crea Google Calendar, que nace con el
-  // acceso por defecto de la cuenta (los que no están invitados tienen que pedir permiso). Aquí se crea
-  // la sala abierta antes de guardar. Si Google no deja crearla, la reunión se guarda igual con el Meet
-  // de Calendar y no se marca como abierta.
-  let meetingLink = data.meetingLink || null;
-  let googleMeetSpaceName = data.googleMeetSpaceName || null;
-  let googleMeetAccessType = data.googleMeetAccessType || (validated.type === 'MEETING' ? 'OPEN' : null);
-  if (validated.type === 'MEETING' && !meetingLink) {
-    try {
-      const space = await createMeetSpace(auth.oauth2Client);
-      if (!space?.meetingUri) throw new Error('Google no devolvió el enlace de la sala.');
-      meetingLink = space.meetingUri;
-      googleMeetSpaceName = space.name || null;
-    } catch (error) {
-      console.error('[OperationalEvent] No se pudo crear la sala de Meet abierta; se usa el Meet de Calendar:', error?.message || error);
-      googleMeetAccessType = data.googleMeetAccessType || null;
-    }
-  }
+  const meet = await resolveMeetForNewEvent({ ...data, type: validated.type }, auth.oauth2Client, createMeetSpace);
   // Toda reunión lleva a Fireflies y la pantalla ya no lo pregunta: lo decide el servidor,
   // así que una pestaña sin recargar tampoco puede crear una reunión sin Fred.
   const fireflies = withFirefliesInvite(validated.type, data.attendeeEmails, {
@@ -1107,15 +1088,13 @@ export async function createOperationalEvent(data, createdById = null, {
         recurrence: validated.recurrence,
         recurrenceEnd: data.recurrenceEnd ? new Date(data.recurrenceEnd) : null,
         googleRecurrence: validated.recurrence === 'GOOGLE' ? (data.googleRecurrence || []) : [],
-        meetingLink,
-        googleMeetSpaceName,
+        ...meet,
         source: 'BRAIN',
         createdById,
         googleConnectionId: auth.connection.id,
         googleCalendarId: target.calendarId,
         googleSyncStatus: 'PENDING',
-        googleNextRetryAt: new Date(),
-        googleMeetAccessType
+        googleNextRetryAt: new Date()
       }
     }),
     syncToGoogle,

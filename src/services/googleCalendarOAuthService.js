@@ -406,3 +406,25 @@ export const createOpenGoogleMeetSpace = async (connectionId = null) => {
   if (!auth) return null;
   return createOpenGoogleMeetSpaceWithClient(auth.oauth2Client);
 };
+
+// Una reunión guardada sin pulsar «Generar» recibía el Meet que crea Google Calendar, que nace con el
+// acceso por defecto de la cuenta (los que no están invitados tienen que pedir permiso). Aquí se crea
+// la sala abierta antes de guardar. Si Google no deja crearla, la reunión se guarda igual con el Meet
+// de Calendar y no se marca como abierta.
+export const resolveMeetForNewEvent = async (data, oauth2Client, createMeetSpace = createOpenGoogleMeetSpaceWithClient) => {
+  const isMeeting = data.type === 'MEETING';
+  const meet = {
+    meetingLink: data.meetingLink || null,
+    googleMeetSpaceName: data.googleMeetSpaceName || null,
+    googleMeetAccessType: data.googleMeetAccessType || (isMeeting ? 'OPEN' : null)
+  };
+  if (!isMeeting || meet.meetingLink) return meet;
+  try {
+    const space = await createMeetSpace(oauth2Client);
+    if (!space?.meetingUri) throw new Error('Google no devolvió el enlace de la sala.');
+    return { ...meet, meetingLink: space.meetingUri, googleMeetSpaceName: space.name || null };
+  } catch (error) {
+    console.error('[OperationalEvent] No se pudo crear la sala de Meet abierta; se usa el Meet de Calendar:', error?.message || error);
+    return { ...meet, googleMeetAccessType: data.googleMeetAccessType || null };
+  }
+};
