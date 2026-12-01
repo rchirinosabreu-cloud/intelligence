@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { checkAgencyLoginLayouts } from './agencyLoginLayouts.mjs';
 
 // La API simulada solo entrega identidad y sesión. Las páginas y sus estilos son los de Vite.
 const logoPng = await readFile(new URL('../../deploy/agency/mark.png', import.meta.url));
@@ -18,6 +19,7 @@ try {
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (process.env.CI ? undefined : '/usr/bin/chromium') });
   await mkdir(out, { recursive: true });
+  await checkAgencyLoginLayouts(browser, origin, out);
   for (const agency of agencies) for (const width of [390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const user = { id: 'admin-local', role: 'ADMIN', name: 'Ana de muestra' };
