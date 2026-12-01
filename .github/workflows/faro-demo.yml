@@ -9,8 +9,13 @@ on:
       - 'scripts/seed-demo.js'
       - 'scripts/check-demo-candidate.mjs'
       - 'src/config/agency*.js'
+      - 'src/lib/platformModules.js'
+      - 'src/lib/dashboardAccess.js'
+      - 'src/services/agencyDashboardService.js'
+      - 'src/components/Login.jsx'
       - 'src/components/modules/Dashboard.jsx'
       - 'src/components/layout/AppLayout.jsx'
+      - 'src/components/layout/Sidebar*.jsx'
       - 'src/App.jsx'
       - 'tests/browser/faroCatalog.mjs'
   push:
