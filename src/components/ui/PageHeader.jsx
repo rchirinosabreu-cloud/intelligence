@@ -2,6 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronRight } from '@/components/ui/icons';
 import { Link } from 'react-router-dom';
+import { FestiveTitleAccent } from '@/components/festive/FestiveDecor';
 
 const PageHeader = ({
   title,
@@ -43,7 +44,7 @@ const PageHeader = ({
       )}>
         <div className="flex-1 min-w-0">
           <h1 className="break-words text-2xl font-bold leading-tight text-slate-900 dark:text-white sm:text-3xl">
-            {title}
+            {title}{typeof title === 'string' && <FestiveTitleAccent seed={title} />}
           </h1>
           {subtitle && (
             <p className="text-base text-slate-500 dark:text-slate-400 mt-1">

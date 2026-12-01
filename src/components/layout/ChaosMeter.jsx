@@ -1,4 +1,5 @@
 import React from 'react';
+import FestiveDecor from '@/components/festive/FestiveDecor';
 import { Flame, Loader2 } from '@/components/ui/icons';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { useQuery } from '@tanstack/react-query';
@@ -59,7 +60,8 @@ const ChaosMeter = () => {
     }
 
     return (
-        <div className="brain-glass w-full p-4 transition-all duration-500" role="status">
+        <div className="brain-glass relative w-full p-4 transition-all duration-500" role="status">
+            <FestiveDecor kind="regalo" position="encima" />
             <div className="flex items-start gap-3">
                 <div className={cn('brain-gradient-sunrise rounded-xl p-2 shadow-sm shadow-brand-coral/30')}>
                     <Flame className="w-5 h-5 text-white animate-pulse" />

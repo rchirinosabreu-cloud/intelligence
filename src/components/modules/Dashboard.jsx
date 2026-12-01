@@ -1,5 +1,5 @@
 import Select from '@/components/ui/Select';
-import FestiveDecor from '@/components/festive/FestiveDecor';
+import FestiveDecor, { FestiveTitleAccent } from '@/components/festive/FestiveDecor';
 import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -243,7 +243,7 @@ const Dashboard = () => {
       <motion.header variants={item} className="pt-2 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 dark:text-white">
-            Hola, {firstName || 'equipo'}
+            Hola, {firstName || 'equipo'}<FestiveTitleAccent kind="baston" />
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{todayLabel}</p>
           {isViewingAnotherMember && (

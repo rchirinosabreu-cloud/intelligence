@@ -19,25 +19,27 @@ test('the Christmas mode is a per-person toggle next to light and dark, never on
 });
 
 test('ornaments are real photos, decorative only, and render nothing when the mode is off', async () => {
-  for (const name of ['gorro', 'guirnalda', 'lazo']) {
+  for (const name of ['gorro', 'guirnalda', 'esferas', 'rama', 'lazo', 'regalo', 'campanas', 'baston']) {
     const file = await stat(new URL(`../public/navidad/${name}.webp`, import.meta.url));
     assert.ok(file.size > 1000 && file.size < 60000, `${name}.webp is a small real image`);
   }
   const decor = await read('src/components/festive/FestiveDecor.jsx');
-  assert.match(decor, /if \(!festive\) return null;/);
+  assert.equal((decor.match(/if \(!festive\) return null;/g) || []).length, 2, 'panel ornaments and title accents render nothing when off');
   assert.match(decor, /if \(!festive\) return children;/, 'the avatar is untouched when off');
   assert.match(decor, /pointer-events-none/);
-  assert.match(decor, /aria-hidden="true"/);
-  assert.doesNotMatch(decor, /`[^`]*(top|left|right|w)-\$\{/, 'full class names only, Tailwind purges template classes');
+  assert.equal((decor.match(/aria-hidden="true"/g) || []).length, 3, 'every ornament is hidden from assistive technology');
+  assert.doesNotMatch(decor, /className=\{[^}]*`/, 'full class names only, Tailwind purges template classes');
   const index = await read('src/index.css');
   assert.doesNotMatch(index, /navidad|snow|nieve/i, 'no CSS-drawn decorations (rejected as unreal)');
 });
 
-test('every person avatar can wear the hat and the decorations stay few', async () => {
+test('every person avatar wears the hat, every module title gets an accent, and panel ornaments stay few', async () => {
   const avatar = await read('src/components/ui/TeamAvatar.jsx');
   assert.match(avatar, /<FestiveHat/);
-  const files = ['src/components/modules/Dashboard.jsx', 'src/components/modules/DashboardAnnouncements.jsx', 'src/components/modules/dashboard/DashboardReminders.jsx', 'src/components/modules/NativeTasks.jsx', 'src/components/modules/Activity/ActivityMap.jsx'];
+  const header = await read('src/components/ui/PageHeader.jsx');
+  assert.match(header, /<FestiveTitleAccent seed=\{title\}/, 'one small ornament beside each module title');
+  const files = ['src/components/modules/Dashboard.jsx', 'src/components/modules/DashboardAnnouncements.jsx', 'src/components/modules/dashboard/DashboardReminders.jsx', 'src/components/modules/NativeTasks.jsx', 'src/components/modules/Activity/ActivityMap.jsx', 'src/components/layout/ChaosMeter.jsx'];
   let total = 0;
   for (const file of files) total += ((await read(file)).match(/<FestiveDecor /g) || []).length;
-  assert.equal(total, 5, 'mesurado: five fixed ornaments across the platform');
+  assert.equal(total, 7, 'seven fixed panel ornaments across the platform');
 });

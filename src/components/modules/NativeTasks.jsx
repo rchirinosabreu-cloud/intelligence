@@ -1519,7 +1519,7 @@ const NativeTasks = () => {
                         {columns.map((col) => {
                             const columnTasks = filteredTasks.filter(t => (t.pendingColumnId ?? getColumnId(t.status)) === col.id);
                             return (
-                                <div key={col.id} className="brain-glass relative flex min-w-0 flex-col p-3">{col.id === columns[columns.length - 1].id && <FestiveDecor kind="guirnalda" position="derecha" />}
+                                <div key={col.id} className="brain-glass relative flex min-w-0 flex-col p-3">{col.id === columns[0].id && <FestiveDecor kind="rama" position="esquina" />}{col.id === columns[columns.length - 1].id && <FestiveDecor kind="esferas" position="derecha" />}
                                     <div className="flex items-center justify-between gap-2 px-1 pb-3">
                                         <div className="flex min-w-0 items-center gap-2">
                                             <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', col.accent)} aria-hidden="true" />
