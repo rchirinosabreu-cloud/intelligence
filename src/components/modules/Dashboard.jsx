@@ -528,9 +528,9 @@ function AchievementsPanel({ feed, onOpenHistory, className, variants }) {
 }
 
 const moduleTiles = [
-  { key: 'clientes', label: 'Clientes activos', path: '/clientes', surface: 'brain-stat-glass-primary' },
-  { key: 'equipo', label: 'Personas en el equipo', path: '/equipo', surface: 'brain-stat-glass-cyan' },
-  { key: 'parrillas', label: 'Parrillas', path: '/parrillas', surface: 'brain-stat-glass-energy' }
+  { key: 'clientes', label: 'Clientes activos', path: '/clientes', icon: UserRound, tone: 'text-brand-green-deep dark:text-brand-green' },
+  { key: 'equipo', label: 'Personas en el equipo', path: '/equipo', icon: UsersRound, tone: 'text-brand-cyan-deep dark:text-brand-cyan' },
+  { key: 'parrillas', label: 'Parrillas', path: '/parrillas', icon: FileText, tone: 'text-brand-yellow-deep dark:text-brand-yellow' }
 ];
 
 function DashboardModuleCounts({ counts, navigate }) {
@@ -538,11 +538,12 @@ function DashboardModuleCounts({ counts, navigate }) {
   if (!tiles.length) return null;
   return (
     <section aria-label="Resumen de módulos" className="grid gap-3 sm:grid-cols-3">
-      {tiles.map(tile => (
-        <button key={tile.key} onClick={() => navigate(tile.path)}
-          className={cn('brain-stat-glass flex min-h-[108px] flex-col justify-end rounded-2xl p-4 text-left text-white', tile.surface)}>
-          <strong className="text-3xl font-semibold">{counts[tile.key]}</strong>
-          <span className="text-xs font-medium">{tile.label}</span>
+      {tiles.map(({ key, label, path, icon: Icon, tone }) => (
+        <button key={key} onClick={() => navigate(path)}
+          className="brain-glass flex min-h-[108px] flex-col justify-between gap-1 p-4 text-left text-zinc-950 dark:text-white">
+          <Icon aria-hidden="true" className={cn('h-5 w-5', tone)} />
+          <strong className="text-3xl font-semibold">{counts[key]}</strong>
+          <span className="text-sm font-medium">{label}</span>
         </button>
       ))}
     </section>
