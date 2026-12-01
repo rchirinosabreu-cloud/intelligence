@@ -110,6 +110,48 @@ try {
     console.log(`Recorrido verificado en ${width}px para ${name}.`);
     await page.close();
   }
+
+  // El aviso sigue pendiente cuando la persona abre el menú para cambiar de módulo.
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const member = { id: 'admin-avisos', name: 'Ana de muestra', role: 'ADMIN' };
+  const notice = { id: 'cierre-local', kind: 'OPERACION_CICLO', level: 'IMPORTANTE', label: 'Cierre de cuenta',
+    message: 'Revisa contenidos, jornadas y servicios contratados antes del cierre.', effect: 'El aviso se quita al confirmar el cierre.',
+    url: '/clientes', cycleStart: '2026-11-01' };
+  const writes = [];
+  await mobile.route('**/api/**', route => {
+    const key = new URL(route.request().url()).pathname;
+    if (route.request().method() !== 'GET') writes.push(key);
+    const fixtures = {
+      '/api/agency-config': { name: 'Agencia Faro', timeZone: 'America/Bogota', modules: null },
+      '/api/auth/me': member, '/api/user/profile': member,
+      '/api/important-notices/current': { notice },
+      [`/api/dashboard/personal/${member.id}`]: { member, stats: {}, reminders: [] },
+    };
+    return route.fulfill({ json: fixtures[key] ?? [] });
+  });
+  await mobile.addInitScript(({ token, member }) => {
+    localStorage.setItem('authToken', token);
+    localStorage.setItem('currentUser', JSON.stringify(member));
+  }, { token, member });
+  await mobile.goto(origin);
+  const important = mobile.getByRole('region', { name: 'Aviso importante' });
+  await important.waitFor();
+  const openMenu = mobile.getByRole('button', { name: 'Abrir menú', exact: true });
+  await openMenu.tap();
+  const link = mobile.getByRole('navigation', { name: 'Módulos de la agencia' }).getByRole('link', { name: 'Financiero', exact: true });
+  await link.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await mobile.waitForFunction(() => document.querySelector('aside').getBoundingClientRect().x >= 0);
+  assert.equal(await important.isVisible(), false, 'la banda de cierre debe dejar libre el menú móvil');
+  await mobile.screenshot({ path: path.join(out, 'menu-movil-con-aviso-pendiente.png'), animations: 'disabled' });
+  assert.equal(await link.evaluate(el => {
+    const b = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+  }), true);
+  await link.tap();
+  await mobile.waitForURL('**/financiero');
+  await important.waitFor();
+  assert.deepEqual(writes.filter(key => key.startsWith('/api/important-notices/')), ['/api/important-notices/cierre-local/shown']);
+  await mobile.close();
 } finally {
   await browser?.close();
   await server.close();

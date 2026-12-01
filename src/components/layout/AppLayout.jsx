@@ -72,10 +72,14 @@ const AppLayout = ({ children }) => {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') setIsSidebarOpen(false);
     };
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setIsSidebarOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
     window.addEventListener('keydown', closeOnEscape);
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener('change', closeOnDesktop);
       window.removeEventListener('keydown', closeOnEscape);
     };
   }, [isSidebarOpen]);
@@ -380,7 +384,7 @@ const AppLayout = ({ children }) => {
           </div>
 
           {!agency.partial && <div className="flex items-center gap-2 lg:gap-4">
-            <BriaAssistant key={currentUser?.id} currentUser={currentUser} onDockWidthChange={setBriaDockWidth} onOpenChange={onBriaOpenChange} />
+            <BriaAssistant key={currentUser?.id} currentUser={currentUser} navigationOpen={isSidebarOpen} onDockWidthChange={setBriaDockWidth} onOpenChange={onBriaOpenChange} />
             <div ref={setChatTriggerContainer} data-team-chat-header className="flex h-11 w-11 shrink-0 items-center justify-center" />
             <DropdownMenu open={isNotificationsOpen} onOpenChange={async (open) => {
                 setIsNotificationsOpen(open);
@@ -674,10 +678,11 @@ const AppLayout = ({ children }) => {
           </RouteErrorBoundary>
         </div>
       </main>
-      {/* Avisos importantes: abajo, de borde a borde, por encima del menú y por debajo de los diálogos (z 65). */}
-      {!agency.partial && currentUser?.id && <ImportantNoticeBand key={`notice-${currentUser.id}`} enabled={!isOnboardingBlocking} onVisibleChange={setHasImportantNotice} onHeightChange={setImportantNoticeHeight} />}
-      {/* La copa de la liga (3 de noviembre de 2026): asomada al borde derecho en toda la plataforma, solo para quien tiene la casilla «Liga del mes» en Equipo; abre «La carrera del mes». */}
-      {!agency.partial && currentUser?.id && <LeagueInvitation key={`league-${currentUser.id}`} enabled={!isOnboardingBlocking} />}
+      {/* La banda y la liga siguen montadas: abrir el menú no decide el aviso ni pierde su estado. */}
+      <div hidden={isSidebarOpen}>
+        {!agency.partial && currentUser?.id && <ImportantNoticeBand key={`notice-${currentUser.id}`} enabled={!isOnboardingBlocking} onVisibleChange={setHasImportantNotice} onHeightChange={setImportantNoticeHeight} />}
+        {!agency.partial && currentUser?.id && <LeagueInvitation key={`league-${currentUser.id}`} enabled={!isOnboardingBlocking} />}
+      </div>
       {!agency.partial && currentUser?.id && <TeamChat key={currentUser.id} currentUser={displayUser} onDockWidthChange={setChatDockWidth} triggerContainer={chatTriggerContainer}
         blocked={isSidebarOpen || isNotificationsOpen || isOnboardingBlocking || isReturnedTaskAlertBlocking} />}
     </div>
