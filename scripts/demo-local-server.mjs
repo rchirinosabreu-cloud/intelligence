@@ -8,6 +8,8 @@
 // nunca sobreescribe una variable que ya existe. Las llaves de OpenAI, Fireflies, Meta, almacenamiento y push
 // se vacían a propósito: una demo local no publica, no transcribe ni gasta créditos.
 import { randomBytes } from 'node:crypto';
+import { DEFAULT_TIME_ZONE } from '../config/installation.js';
+import { FARO_DEMO_NAME } from '../src/config/agencyModules.js';
 import { demoDatabaseProblem } from '../src/lib/demoMode.js';
 
 const base = process.argv.find((a) => a.startsWith('--base='))?.slice(7) || process.env.DATABASE_URL;
@@ -16,6 +18,9 @@ process.env.DATABASE_URL = base || '';
 const problem = demoDatabaseProblem(process.env);
 if (problem) { console.error(`[Demo] ${problem}`); process.exit(1); }
 
+process.env.AGENCY_NAME = FARO_DEMO_NAME;
+process.env.AGENCY_TIMEZONE = DEFAULT_TIME_ZONE;
+process.env.AGENCY_DEMO_PROFILE = 'faro';
 process.env.PORT ||= '8080';
 process.env.JWT_SECRET ||= randomBytes(32).toString('hex');
 process.env.ENCRYPTION_KEY ||= randomBytes(16).toString('hex');

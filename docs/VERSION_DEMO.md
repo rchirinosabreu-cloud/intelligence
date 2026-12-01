@@ -84,6 +84,17 @@ Variables de `Intelligence-demo`:
 
 **Al pasar variables por la CLI:** `railway add --variables` **imprime en pantalla** cada variable que recibe. Un secreto va con la salida suprimida o con `railway variable set CLAVE --stdin`.
 
+## Catálogo completo de Agencia Faro
+
+Para el escaparate en `https://demo.brainstudioagencia.com`, consulta primero `/api/health` y `/api/agency-config`. Comprueba el nombre **Agencia Faro** y los módulos que declara. En Railway confirma qué servicio tiene asignado ese dominio en **Settings → Networking**. La configuración histórica de este documento señala **Brainstudio Lab → demo → Intelligence-demo**. El cambio se aplica en **Variables** del servicio de aplicación que atiende el dominio.
+
+- **Demo con los dos candados.** Si el servicio ya utiliza `DEMO_MODE=true` y una base PostgreSQL cuyo nombre contiene `demo`, configura `AGENCY_NAME=Agencia Faro` y `AGENCY_DEMO_PROFILE=faro` con esta versión del código. Al aplicar los cambios, el servidor lee todos los módulos del catálogo vigente incluso cuando queda un `AGENCY_MODULES` anterior de tres módulos. Para volver al plan anterior, retira el selector y aplica el cambio.
+- **Piloto comercial con una base propia.** Ejecuta `node scripts/demo-module-list.mjs` en un checkout de la versión que vas a desplegar. Copia la línea completa en `AGENCY_MODULES` del servicio de Faro y aplica el cambio. En Compose esa variable vive en `agency.env` y se aplica con `docker compose up -d --no-deps --wait app`. Guarda primero el valor anterior para poder restablecerlo. Repite la generación cuando incorpores nuevos módulos al producto.
+
+Ambas vías cambian el catálogo de la instalación y conservan sus usuarios, clientes y demás datos. Verifica que `/api/agency-config` devuelva las mismas claves que el script. Entra con la administradora de muestra para recorrer el Dashboard y los módulos. Bria y la Liga mantienen sus autorizaciones personales en Equipo.
+
+El servidor local `scripts/demo-local-server.mjs` aplica el perfil Faro después de comprobar los candados. Para ensayar desde cero, prepara **otra** base local con pgvector cuyo nombre contenga `demo`, aplica `npm run db:release`, siembra con `npm run demo:seed` y arranca ese script. Usa la dirección de esa base en `DATABASE_URL` y `DEMO_MODE=true` para los tres comandos.
+
 ## Qué se ve en la pantalla
 
 - Un distintivo **Demo** en el header (`src/components/layout/DemoBadge.jsx`), amarillo de la marca, con la explicación al pasar el ratón. Lo decide el servidor (`/api/health` → `demo`), nunca una variable de compilación: el mismo build sirve para las dos instancias. En producción no se dibuja.
