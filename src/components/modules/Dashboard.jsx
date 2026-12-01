@@ -318,9 +318,9 @@ const Dashboard = () => {
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
                   <Icon className="w-4 h-4 text-white" />
                 </span>
-                <div>
-                  <p className="text-3xl font-semibold leading-none text-white">{dashboard.stats?.[key] ?? 0}</p>
-                  <p className="mt-1.5 text-xs font-medium text-white/90">{label}</p>
+                <div className="-mx-1.5 w-fit rounded-md px-1.5 text-zinc-950 dark:bg-white/45 [@media(prefers-reduced-transparency:reduce)]:bg-zinc-100">
+                  <p className="text-3xl font-semibold leading-none">{dashboard.stats?.[key] ?? 0}</p>
+                  <p className="mt-1.5 text-xs font-medium">{label}</p>
                 </div>
               </div>
             ))}

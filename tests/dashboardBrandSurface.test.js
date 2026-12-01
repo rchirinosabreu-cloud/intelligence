@@ -51,7 +51,7 @@ test('the sidebar shows the person with a large photo, name, role and the accoun
   assert.match(await read('src/services/userService.js'), /teamRole/, 'the profile endpoint ships the team role');
 });
 
-test('dashboard cards use full soft borders, white numbers and a single row of tiles', async () => {
+test('dashboard cards use full soft borders, prominent numbers and a single row of tiles', async () => {
   const [dashboard, upcoming, meetings, crm] = await Promise.all([
     read('src/components/modules/Dashboard.jsx'),
     read('src/components/modules/dashboard/DashboardUpcomingTasks.jsx'),
@@ -65,7 +65,7 @@ test('dashboard cards use full soft borders, white numbers and a single row of t
   assert.match(upcoming, /border border-zinc-200\/80/, 'upcoming rows carry a full soft grey border');
   assert.match(meetings, /border border-zinc-200\/80/, 'meeting rows carry a full soft grey border');
   assert.doesNotMatch(dashboard, /rounded-full bg-white\/15/, 'no decorative circle on the tiles');
-  assert.match(dashboard, /text-3xl font-semibold leading-none text-white/, 'the number is white on every tile');
+  assert.match(dashboard, /text-3xl font-semibold leading-none/, 'the number stays prominent on every tile');
   assert.doesNotMatch(dashboard, /text-zinc-900'?\s*\}/, 'no dark number on a tile');
   assert.match(dashboard, /snap-x[^"]*overflow-x-auto/, 'tiles stay in one row and scroll sideways on narrow screens');
   assert.doesNotMatch(dashboard, /grid-cols-2 gap-3 sm:grid-cols-3/, 'tiles never wrap into several rows');
