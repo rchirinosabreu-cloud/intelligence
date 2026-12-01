@@ -164,8 +164,8 @@ const drawSectionHeading = (doc, y, eyebrow, title) => {
   return y + 17;
 };
 
-const drawService = (doc, item, index, y, formatMoney, { hidePrices = false } = {}) => {
-  if (hidePrices || item.descriptionHtml !== undefined || item.execution || item.group || item.hoursLimit > 0) return drawRichService(doc, item, index, y, formatMoney, { hidePrices });
+const drawService = (doc, item, index, y, formatMoney, { hidePrices = false, discountRatio = 1 } = {}) => {
+  if (hidePrices || item.descriptionHtml !== undefined || item.execution || item.group || item.hoursLimit > 0) return drawRichService(doc, item, index, y, formatMoney, { hidePrices, discountRatio });
   const { body: description, serviceTime } = splitServiceTime(item.description);
   const note = String(item.note || '').trim();
   setText(doc, { size: 11, style: 'bold' });
@@ -192,7 +192,7 @@ const drawService = (doc, item, index, y, formatMoney, { hidePrices = false } = 
   const noteHeight = note ? 12 + noteLines.length * 4.8 : 0;
   // Sin límite de caracteres (27 de noviembre de 2026): un nombre de más de dos líneas o una tarjeta más
   // alta que la hoja van en el formato de propuesta, que sigue en la página siguiente sin cortar nada.
-  if (fullTitleLines > titleLines.length || cardHeight + noteHeight + 7 > PAGE.height - PAGE.bottom - PAGE.top - 4) return drawRichService(doc, item, index, y, formatMoney);
+  if (fullTitleLines > titleLines.length || cardHeight + noteHeight + 7 > PAGE.height - PAGE.bottom - PAGE.top - 4) return drawRichService(doc, item, index, y, formatMoney, { discountRatio });
   y = ensureSpace(doc, y, cardHeight + noteHeight + 7);
   const { descriptionY } = getServiceTextLayout(y, titleLines.length);
 
@@ -223,7 +223,18 @@ const drawService = (doc, item, index, y, formatMoney, { hidePrices = false } = 
   const billingLabel = item.billingType === 'ONE_TIME' ? 'PAGO ÚNICO' : 'MENSUAL';
   doc.text(`${quantity} ${quantity === 1 ? 'UNIDAD' : 'UNIDADES'} · ${billingLabel}`, PAGE.width - PAGE.right - 5, y + 9, { align: 'right' });
   setText(doc, { size: 12, style: 'bold' });
-  doc.text(formatMoney.format(Number(item.price || 0) * quantity), PAGE.width - PAGE.right - 5, y + 17, { align: 'right' });
+  const full = Number(item.price || 0) * quantity;
+  // Con descuento, el valor descontado y debajo, tachado, el de antes (Rodny, 1 de diciembre de 2026).
+  const discounted = discountRatio < 1 && full > 0;
+  doc.text(formatMoney.format(discounted ? Math.round(full * discountRatio * 100) / 100 : full), PAGE.width - PAGE.right - 5, y + 17, { align: 'right' });
+  if (discounted) {
+    setText(doc, { size: 7.5, color: COLORS.subtle });
+    const before = `Antes ${formatMoney.format(full)}`;
+    doc.text(before, PAGE.width - PAGE.right - 5, y + 21.5, { align: 'right' });
+    const end = PAGE.width - PAGE.right - 5;
+    doc.setDrawColor(...COLORS.subtle); doc.setLineWidth(0.2);
+    doc.line(end - doc.getTextWidth(before) + doc.getTextWidth('Antes '), y + 20.6, end, y + 20.6);
+  }
 
   y += cardHeight;
   if (note) {
@@ -410,7 +421,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer, branding) => {
         y += lines.length * 3.7;
       }
       y += 18;
-      y = drawServices(doc, scenario.items, y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices) });
+      y = drawServices(doc, scenario.items, y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices), discountRatio: discountRatioOf(scenario.items, quotation.duration_months, scenario.discountType, scenario.discountValue) });
       const amounts = calculateQuotationTotals(scenario.items, quotation.is_tax_exempt || quotation.currency === 'USD', {
         durationMonths: quotation.duration_months || 1,
         discountType: scenario.discountType,
@@ -462,7 +473,7 @@ export const generateQuotationPdfBuffer = (quotation, issuer, branding) => {
       y += 7;
     });
   } else {
-    y = drawServices(doc, quotation.items || [], y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices) });
+    y = drawServices(doc, quotation.items || [], y, formatMoney, quotation.duration_months || 1, { hidePrices: Boolean(quotation.proposal_details?.hideItemPrices), discountRatio: discountRatioOf(quotation.items || [], quotation.duration_months, quotation.discount_type, quotation.discount_value) });
   }
 
   const hasPendingScenarioSelection = scenarios.length > 0 && !selectedScenario;
@@ -596,7 +607,7 @@ const drawRichText = (doc, html, startY, { left = PAGE.left, width = CONTENT_WID
   }
   return y;
 };
-const drawRichService = (doc, item, index, y, money, { hidePrices = false } = {}) => {
+const drawRichService = (doc, item, index, y, money, { hidePrices = false, discountRatio = 1 } = {}) => {
   y = ensureSpace(doc, y, 34);
   doc.setDrawColor(...COLORS.border); doc.setLineWidth(0.2); doc.line(PAGE.left, y, PDF_LAYOUT.rightEdge, y);
   y += 7;
@@ -607,9 +618,21 @@ const drawRichService = (doc, item, index, y, money, { hidePrices = false } = {}
   // Con «solo el valor total» (Francisco, 28 de noviembre de 2026) cada servicio dice qué incluye, sin su precio.
   if (!hidePrices) {
     setText(doc, { size: 10, style: 'bold', color: paletteFor(doc).brandInk });
-    doc.text(money.format(Number(item.price) * Number(item.quantity)), PDF_LAYOUT.rightEdge, titleY, { align: 'right' });
+    const full = Number(item.price) * Number(item.quantity);
+    // Con descuento cada servicio dice su valor ya descontado y, tachado al lado de la unidad, el de antes (Rodny,
+    // 1 de diciembre de 2026: al expedir la propuesta el descuento solo se veía en el resumen del final).
+    const discounted = discountRatio < 1 && full > 0;
+    doc.text(money.format(discounted ? Math.round(full * discountRatio * 100) / 100 : full), PDF_LAYOUT.rightEdge, titleY, { align: 'right' });
     setText(doc, { size: 7, color: COLORS.subtle });
-    doc.text(`${item.quantity} unidad(es) · ${item.billingType === 'ONE_TIME' ? 'Pago único' : 'Mensual'}`, PDF_LAYOUT.rightEdge, titleY + 5, { align: 'right' });
+    const unit = `${item.quantity} unidad(es) · ${item.billingType === 'ONE_TIME' ? 'Pago único' : 'Mensual'}`;
+    const before = discounted ? money.format(full) : '';
+    const line = discounted ? `Antes ${before} · ${unit}` : unit;
+    doc.text(line, PDF_LAYOUT.rightEdge, titleY + 5, { align: 'right' });
+    if (discounted) {
+      const start = PDF_LAYOUT.rightEdge - doc.getTextWidth(line) + doc.getTextWidth('Antes ');
+      doc.setDrawColor(...COLORS.subtle); doc.setLineWidth(0.2);
+      doc.line(start, titleY + 4.1, start + doc.getTextWidth(before), titleY + 4.1);
+    }
   }
   y = drawRichText(doc, item.descriptionHtml ?? plainTextToProposalHtml(item.description), y + 4);
   if (item.execution) y = drawRichText(doc, plainTextToProposalHtml(`Ejecución: ${formatExecution(item.execution)}`), y + 1, { size: 8 });
@@ -617,14 +640,20 @@ const drawRichService = (doc, item, index, y, money, { hidePrices = false } = {}
   if (item.note) y = drawRichText(doc, plainTextToProposalHtml(`Nota: ${item.note}`), y + 1, { size: 8 });
   return y + 5;
 };
-const drawServices = (doc, items, y, money, durationMonths, { hidePrices = false } = {}) => {
+/** La parte del valor que queda tras el descuento comercial, repartida en proporción como la mensualidad (1 sin descuento). */
+const discountRatioOf = (items, durationMonths, discountType, discountValue) => {
+  if (!discountType || !items.length) return 1;
+  const amounts = calculateQuotationTotals(items, true, { durationMonths: durationMonths || 1, discountType, discountValue });
+  return amounts.discountAmount > 0 && amounts.grossSubtotal > 0 ? amounts.subtotal / amounts.grossSubtotal : 1;
+};
+const drawServices = (doc, items, y, money, durationMonths, { hidePrices = false, discountRatio = 1 } = {}) => {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (item.group && item.group !== items[i - 1]?.group) {
       y = ensureSpace(doc, y + (i ? 5 : 0), 45);
       y = drawRichText(doc, `<h2>${plainTextToProposalHtml(item.group).replace(/^<p>|<\/p>$/g, '')}</h2>`, y);
     }
-    y = drawService(doc, item, i, y, money, { hidePrices });
+    y = drawService(doc, item, i, y, money, { hidePrices, discountRatio });
     if (!hidePrices && item.group && !items.slice(i + 1).some(next => next.group === item.group)) {
       const subtotal = calculateQuotationTotals(items.filter(next => next.group === item.group), true, { durationMonths }).subtotal;
       y = drawRichText(doc, plainTextToProposalHtml(`Subtotal del desarrollo: ${money.format(subtotal)} (antes de descuentos e impuestos)`), y, { size: 8 });
