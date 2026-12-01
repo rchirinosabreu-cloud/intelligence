@@ -6,7 +6,7 @@ La respuesta no es otro código: es **el mismo código desplegado otra vez, con 
 
 ## Qué es y qué no es
 
-- **Es** un segundo despliegue de `main` (entorno `demo` en Railway) con su propio Postgres, su propio `JWT_SECRET` y `ENCRYPTION_KEY`, y los datos de `scripts/demo/agenciaFicticia.js`: la **Agencia Faro**, ocho personas, siete cuentas, parrillas de tres meses, tareas con tiempo medido, un CRM con propuestas que esperan, tres meses de movimientos, cartera, terceros, cuentas por pagar y once hechos en la memoria de Bria.
+- **Es** un segundo despliegue de `main` (entorno `demo` en Railway) con su propio Postgres, su propio `JWT_SECRET` y `ENCRYPTION_KEY`, y los datos de `scripts/demo/agenciaFicticia.js`: la **Agencia Faro**, ocho personas, una cartera de clientes ficticios, parrillas de tres meses, tareas con tiempo medido, un CRM con propuestas que esperan, tres meses de movimientos, cartera, terceros, cuentas por pagar y once hechos en la memoria de Bria.
 - **No es** una copia anonimizada de producción. Todo se escribió desde cero: anonimizar deja rastros (montos, fechas, formatos que identifican a un cliente). `tests/demoSeed.test.js` falla si entra un nombre real de Brain Studio, de su equipo o de sus clientes.
 - **No publica, no transcribe, no escribe a nadie.** En el entorno demo no existen las llaves de Meta, WhatsApp, Fireflies, Google ni los buzones IMAP; el semáforo de servicios los muestra en gris «sin configurar», que es lo correcto. Solo `OPENAI_API_KEY` tiene sentido ponerla, para que Bria conteste.
 - Las muestras locales (`scripts/preview-*.js`) siguen siendo otra cosa: una pantalla con una API ficticia en memoria, de solo lectura. La demo es la plataforma real.
@@ -124,8 +124,8 @@ Para disponer también de los nuevos ejemplos, prepara una **segunda aplicación
 - Operación con tres cuentas en rojo (piezas atrasadas en Hotel Mar Azul y Gimnasio Vital), una en stand by y el resto al día; una propuesta con 12 días sin respuesta en el CRM; cartera con dos cuentas por cobrar abiertas.
 - Pautas con tres presupuestos inventados (12 de noviembre de 2026): Café Altura y Clínica Sonría mensuales en pesos, con el mes anterior cerrado y una lectura de gasto de este mes, y una pauta específica en dólares del restaurante del Hotel Mar Azul; cada una con sus campañas. Un ciclo solo se siembra si tiene lectura, como en la pantalla.
 
-## Lo que no cubre
+## Cómo mostrar los servicios externos
 
-WhatsApp, la publicación en redes y las minutas no se enseñan en vivo (no hay cuentas conectadas): se enseñan con las capturas de producción. Los hechos de Bria se siembran por el repositorio real (`importReading`), así que un reinicio los vuelve a crear idénticos.
+En Minutas, abre la reunión ficticia de Café Altura para leer la transcripción, revisar los compromisos y descargar el documento de muestra. En las parrillas hay publicaciones históricas de ejemplo y las cuatro cuentas sociales aparecen desconectadas. Los envíos a WhatsApp y redes y las transcripciones de reuniones nuevas requieren una integración real. La presentación de Faro utiliza los ejemplos sembrados en la propia demo.
 
 Contratos: `tests/demoMode.test.js`, `tests/demoSeed.test.js`, `tests/demoBadgeUi.test.js`.
