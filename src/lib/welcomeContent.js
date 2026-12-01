@@ -1,4 +1,5 @@
 import { hasModuleAccess } from './platformModules.js';
+import { installationHasModule } from './agencyModules.js';
 
 // Shared explanatory catalog. Permissions come from the authenticated server profile.
 // Todo módulo de `platformModules.js` tiene aquí su presentación (lo exige la prueba global).
@@ -23,9 +24,9 @@ export const welcomeCatalog = [
 ];
 
 // Mirrors the visible Sidebar rules. This is explanatory UI, never authorization.
-export const getWelcomeModules = user => welcomeCatalog.filter(item =>
-  user?.role === 'ADMIN' || (!item.adminOnly && (item.id === 'dashboard'
+export const getWelcomeModules = (user, modules = null) => welcomeCatalog.filter(item =>
+  installationHasModule(modules, item.id) && (user?.role === 'ADMIN' || (!item.adminOnly && (item.id === 'dashboard'
     ? user?.modulePermissions?.dashboard === true
-    : hasModuleAccess(user, item.permission || item.id)))
+    : hasModuleAccess(user, item.permission || item.id))))
 );
 export const welcomeName = name => String(name || '').trim().split(/\s+/)[0] || 'equipo';

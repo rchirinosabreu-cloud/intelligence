@@ -83,6 +83,31 @@ test('la expiración de sesión limpia respuestas y una actualización de perfil
   assert.equal(client.getQueryData(['nativeTasks']), undefined);
 });
 
+test('las rutas privadas esperan el perfil vigente y descartan los permisos revocados', async () => {
+  await act(async () => root.unmount());
+  const token = `x.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url')}.a`;
+  localStorage.setItem('authToken', token);
+  localStorage.setItem('currentUser', JSON.stringify({ ...ana, role: 'ADMIN', modulePermissions: { gestion: true } }));
+  let release;
+  globalThis.fetch = () => new Promise(resolve => { release = resolve; });
+  function Probe() { auth = useAuth(); return null; }
+  const { createRoot } = await import('react-dom/client');
+  root = createRoot(document.getElementById('root'));
+  await act(async () => root.render(React.createElement(QueryClientProvider, { client }, React.createElement(AuthProvider, null, React.createElement(Probe)))));
+  assert.equal(auth.isLoading, true);
+  assert.equal(auth.currentUser, null);
+  assert.equal(auth.isAuthenticated, false);
+  await act(async () => release(Response.json({}, { status: 503 })));
+  assert.equal(auth.restoreFailed, true);
+  assert.equal(auth.currentUser, null);
+  await act(async () => auth.retrySession());
+  assert.equal(auth.isLoading, true);
+  await act(async () => release(Response.json(ana)));
+  assert.deepEqual(auth.currentUser, ana);
+  assert.equal(auth.isLoading, false);
+  assert.equal(auth.isAuthenticated, true);
+});
+
 for (const boundary of ['logout', 'login', 'auth-error']) {
   test(`una respuesta tardía de auth/me no restaura a Ana después de ${boundary}`, async () => {
     await act(async () => root.unmount());

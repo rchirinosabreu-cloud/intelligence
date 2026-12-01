@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { getWelcomeModules } from '../src/lib/welcomeContent.js';
 import { MODULE_KEYS } from '../src/lib/platformModules.js';
 import { readPublicAgency, availableAgencyModules } from '../src/lib/publicAgency.js';
 
@@ -26,4 +27,10 @@ test('una configuración incompleta o inválida impide montar la aplicación', (
   for (const invalid of [{}, {...pilot, modules:undefined}, {...pilot, modules: ['foo']}, {...pilot, timeZone:'Inválida'}, {...pilot, name:'   '}]) {
     assert.throws(() => readPublicAgency(invalid));
   }
+});
+
+test('la bienvenida explica únicamente los módulos del contrato y conserva los permisos personales', () => {
+  const modules = ['equipo', 'crm'];
+  assert.deepEqual(getWelcomeModules({ role: 'ADMIN' }, modules).map(item => item.id), ['dashboard', 'crm', 'equipo']);
+  assert.deepEqual(getWelcomeModules({ role: 'EDITOR', modulePermissions: { gestion: true, equipo: true } }, modules).map(item => item.id), ['equipo']);
 });

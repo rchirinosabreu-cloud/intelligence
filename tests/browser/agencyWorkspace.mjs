@@ -6,19 +6,24 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 // Las pantallas y el enrutador son del producto. La API local de prueba autoriza
-// dos contratos independientes sin cuentas externas ni credenciales reales.
+// contratos y permisos personales independientes sin cuentas externas ni credenciales reales.
 const scenarios = [
   {
     width: 390, name: 'Agencia Horizonte Internacional', timeZone: 'Europe/Madrid',
-    modules: ['clientes', 'parrillas'], links: ['Inicio', 'Parrillas', 'Clientes']
+    modules: ['clientes', 'parrillas', 'equipo'], links: ['Dashboard', 'Parrillas', 'Clientes', 'Equipo']
   },
   {
     width: 1440, name: 'Agencia Pacífico', timeZone: 'America/Los_Angeles',
-    modules: ['crm', 'clientes'], links: ['Inicio', 'CRM', 'Clientes']
+    modules: ['crm', 'clientes'], links: ['Dashboard', 'CRM', 'Clientes']
+  },
+  {
+    width: 768, name: 'Faro Creativo', timeZone: 'America/Lima',
+    modules: ['clientes', 'parrillas', 'equipo', 'financiero'], links: ['Dashboard', 'Clientes'],
+    permissions: { clientes: true, gestion: true }
   }
 ];
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+const server = await createServer({ cacheDir: process.env.VITE_CACHE_DIR, server: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
   await server.listen();
@@ -27,12 +32,14 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || localChromium });
   const out = path.resolve(process.env.SCREENSHOT_DIR || 'output/piloto-agencia');
   await mkdir(out, { recursive: true });
-  const user = { id: 'admin-local', role: 'ADMIN', name: 'Ana de muestra', email: 'ana@example.test' };
   const password = 'clave-de-prueba';
   const token = `fixture.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url')}.fixture`;
   const client = { id: 'cliente-local', slug: 'marca-ejemplo', name: 'Marca de muestra', links: [] };
 
-  for (const { width, name, timeZone, modules, links } of scenarios) {
+  for (const { width, name, timeZone, modules, links, permissions } of scenarios) {
+    const user = { id: 'persona-local', name: 'Ana de muestra', email: 'ana@example.test',
+      role: permissions ? 'EDITOR' : 'ADMIN', modulePermissions: permissions || {} };
+    const granted = modules.filter(key => !permissions || permissions[key]);
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const calls = [];
     await page.route('**/api/**', route => {
@@ -48,6 +55,11 @@ try {
       const responses = {
         '/api/agency-config': { name, timeZone, modules },
         '/api/auth/me': user,
+        '/api/user/profile': user,
+        [`/api/dashboard/personal/${user.id}`]: {
+          member: user, reminders: [], moduleCounts: Object.fromEntries(granted.map(key => [key, 2])),
+          access: { full: false, clients: true, team: granted.includes('equipo'), plans: granted.includes('parrillas'), tasks: false, activity: false }
+        },
         '/api/db/clients/marca-ejemplo': client,
         '/api/social/accounts': { accounts: [] }
       };
@@ -64,16 +76,27 @@ try {
     await page.getByLabel('Correo electrónico').fill(user.email);
     await page.getByLabel('Contraseña', { exact: true }).fill(password);
     await submit.click();
-    await page.getByRole('heading', { name: 'Inicio' }).waitFor();
+    await page.getByRole('heading', { name: 'Hola, Ana' }).waitFor();
     assert.equal(calls.filter(url => url === '/api/login').length, 1);
+    const summary = page.getByRole('region', { name: 'Resumen de módulos' });
+    await summary.getByRole('button', { name: /Clientes activos/ }).waitFor();
+    assert.equal(await summary.getByRole('button', { name: /Personas en el equipo/ }).count(), Number(granted.includes('equipo')));
+    assert.equal(await summary.getByRole('button', { name: /Parrillas/ }).count(), Number(granted.includes('parrillas')));
+    assert.equal(await page.getByRole('region', { name: 'Resumen de tareas' }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Ver gestión' }).count(), 0);
+    assert.doesNotMatch(await page.getByRole('main').innerText(), /Brainstudio|Soy Bria/);
+    assert.equal(calls.includes('/api/team'), granted.includes('equipo'));
+    assert.equal(calls.includes('/api/clients'), granted.includes('equipo'));
     const nav = page.getByRole('navigation', { name: 'Módulos de la agencia' });
-    assert.deepEqual(await nav.getByRole('link').allTextContents(), links);
-    await page.getByText(timeZone, { exact: false }).waitFor();
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     if (width === 390) await page.screenshot({ path: path.join(out, 'inicio-movil.png'), animations: 'disabled' });
+    if (width < 1024) await page.getByRole('button', { name: 'Abrir menú', exact: true }).click();
+    assert.deepEqual(await nav.getByRole('link').allTextContents(), links);
+    await page.getByRole('complementary').getByText(name, { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    await page.screenshot({ path: path.join(out, 'navegacion-' + width + '.png'), animations: 'disabled' });
 
     await page.goto(`${origin}/financiero`);
-    await page.getByRole('heading', { name: 'Inicio' }).waitFor();
+    await page.getByRole('heading', { name: 'Hola, Ana' }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/');
     await page.goto(`${origin}/cliente/marca-ejemplo`);
     await page.getByRole('heading', { name: 'Redes conectadas' }).waitFor();
@@ -81,8 +104,9 @@ try {
     if (width === 1440) await page.screenshot({ path: path.join(out, 'redes.png'), animations: 'disabled' });
     await page.goto(`${origin}/cotizaciones/ver/demo`);
     await page.getByRole('heading', { name: 'Página no disponible' }).waitFor();
-    assert.ok(!calls.some(url => url === '/api/dashboard/personal' || url === '/api/tasks'
-      || url.startsWith('/api/financials') || url.startsWith('/api/quotations')));
+    assert.ok(calls.includes(`/api/dashboard/personal/${user.id}`));
+    const excluded = /^\/api\/(?:dashboard\/operational|(?:notifications|bria|league|recognitions|announcements|team-chat|general-chat|tasks|financials|quotations|metrics)(?:\/|$))/;
+    assert.deepEqual(calls.filter(url => excluded.test(url)), []);
     console.log(`Recorrido verificado en ${width}px para ${name}.`);
     await page.close();
   }

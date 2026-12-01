@@ -2,7 +2,8 @@
 import React from 'react';
 import { LayoutDashboard, Activity, CheckSquare, LayoutGrid, FileText, FolderOpen, Users, UserCheck, X, Zap, Map, FileBarChart, Brain, Palette, DollarSign, Wallet, Target, ShieldCheck, Sun, Moon, Megaphone } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
-import { hasBriaAccess, hasModuleAccess } from '@/lib/platformModules';
+import { hasBriaAccess } from '@/lib/platformModules';
+import { availableAgencyModules } from '@/lib/publicAgency';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
 import { AgencyLogo, agencyBrandAttributes } from '@/components/agency/AgencyBrand';
@@ -48,18 +49,11 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
     { id: 'ai-governance', label: 'Gobierno de IA', icon: ShieldCheck, path: '/gobierno-ia', roles: ['ADMIN'] },
   ];
 
+  const available = new Set(availableAgencyModules(agency, currentUser).map(module => module.key));
   const filteredMenuItems = menuItems.filter(item => {
-    // Admin always has access to everything
-    if (currentUser?.role === 'ADMIN') return true;
-
-    // Check Module Permissions first (la lista única: src/lib/platformModules.js)
-    if (item.moduleKey && item.moduleKey !== 'dashboard' && !hasModuleAccess(currentUser, item.moduleKey)) return false;
-
-    // Role-based fallbacks for items without moduleKey
-    if (item.roles && !item.roles.includes(currentUser?.role)) return false;
-    if (item.hasFinancialAccess && currentUser?.hasFinancialAccess !== true) return false;
-
-    return true;
+    if (item.moduleKey === 'dashboard') return true;
+    if (item.moduleKey) return available.has(item.moduleKey);
+    return !agency.partial && item.roles?.includes(currentUser?.role);
   });
 
   return (
@@ -103,7 +97,7 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
       <SidebarProfile collapsed={collapsed} />
 
       {/* Navigation */}
-      <nav className={cn("relative flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-4 py-3", collapsed && "lg:px-2")}>
+      <nav className={cn("relative flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-4 py-3", collapsed && "lg:px-2")} aria-label="Módulos de la agencia">
         {filteredMenuItems.map((item) => {
           const Icon = item.icon;
 
@@ -143,7 +137,7 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
                       isActive
                         ? "text-primary dark:text-primary-foreground drop-shadow-sm"
                         : "text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300"
-                    )} />{item.id === 'brain-core' && <ManagerDecisionsBadge userId={currentUser?.id} enabled={isManagerRole(currentUser?.role) && hasBriaAccess(currentUser)} />}</span>}
+                    )} />{!agency.partial && item.id === 'brain-core' && <ManagerDecisionsBadge userId={currentUser?.id} enabled={isManagerRole(currentUser?.role) && hasBriaAccess(currentUser)} />}</span>}
                     <span className={cn(collapsed && "lg:sr-only")}>{item.label}</span>
                   </span>
 
@@ -161,12 +155,12 @@ const Sidebar = ({ isOpen, onClose, collapsed = false }) => {
       </nav>
 
       {/* Footer: the streak widget needs its words, so the rail leaves it out (it returns when you expand). */}
-      <div className={cn(
+      {available.has('gestion') && <div className={cn(
         "shrink-0 space-y-4 border-t border-zinc-200/50 bg-white/30 p-4 backdrop-blur-md transition-colors dark:border-white/5 dark:bg-zinc-900/30",
         collapsed && "lg:hidden"
       )}>
         <ChaosMeter />
-      </div>
+      </div>}
     </aside>
   );
 };

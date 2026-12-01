@@ -37,6 +37,7 @@ try {
         '/api/agency-config': { name: agency.name, branding: agency.branding, timeZone: 'America/Lima', modules },
         '/api/auth/me': user,
         '/api/user/profile': user,
+        [`/api/dashboard/personal/${user.id}`]: { member: user, reminders: [], access: { full: false, clients: true }, moduleCounts: { clientes: 2 } },
         '/api/metrics/quality-streak': { currentStreak: 0, maxStreak: 0, currentStreakDays: 0, currentReturnedTasksCount: 0 }
       };
       return route.fulfill({ json: fixtures[key] ?? [] });
@@ -85,13 +86,15 @@ try {
     user.mustChangePassword = false;
     await session();
     await page.goto(origin);
+    await page.getByRole('heading', { name: 'Hola, Ana' }).waitFor();
+    if (width === 390) await page.getByRole('button', { name: 'Abrir menú', exact: true }).click();
     const nav = page.getByRole('navigation', { name: 'Módulos de la agencia' });
-    const home = nav.getByRole('link', { name: 'Inicio' });
+    const home = nav.getByRole('link', { name: 'Dashboard' });
     await home.waitFor();
     await checkIdentity();
     await checkColors(home);
     await shot('inicio');
-    await page.getByRole('button', { name: 'Modo oscuro' }).click();
+    await page.getByRole('button', { name: 'Cambiar tema' }).click();
     await checkColors(home);
     if (agency.branding.logoUrl) {
       modules = null;

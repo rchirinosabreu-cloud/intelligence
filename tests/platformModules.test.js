@@ -153,7 +153,8 @@ test('la ventana de Equipo, el servidor y la bienvenida no copian la lista', () 
         assert.match(text, /sanitizeModulePermissions\(/, file);
         assert.doesNotMatch(text, /minutas: (true|false)/, file);
     }
-    assert.match(sidebar, /hasModuleAccess\(/);
+    assert.match(sidebar, /availableAgencyModules\(agency, currentUser\)/);
+    assert.match(source('src/lib/publicAgency.js'), /hasModuleAccess\(user, key\)/);
     assert.match(app, /hasModuleAccess\(/);
     assert.match(source('src/lib/dashboardTips.js'), /hasModuleAccess\(/);
 });
