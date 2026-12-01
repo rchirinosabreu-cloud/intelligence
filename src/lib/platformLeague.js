@@ -240,8 +240,30 @@ export function trackPosition(score, max) {
   return Math.min(100, Math.max(0, (score / max) * 100));
 }
 
-/** «2026-10» → «octubre». */
+/**
+ * La edición de la liga no siempre es un mes de calendario (Rodny, 1 de diciembre de 2026: «la liga de noviembre se va
+ * a juntar con la de diciembre … extiende la liga hasta el 17 de diciembre»). Cada edición especial va aquí con su
+ * primer y último día; fuera de ellas, la edición es el mes de calendario, empezando el día siguiente al cierre de una
+ * edición especial que termine dentro de ese mes. La clave de la edición es la de su primer mes.
+ */
+export const LEAGUE_PERIODS = Object.freeze([
+  Object.freeze({ key: '2026-11', from: '2026-11-01', to: '2026-12-17', label: 'noviembre y diciembre' }),
+]);
+const shiftDayKey = (dayKey, days) => new Date(Date.parse(`${dayKey}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const lastDayOf = (monthKey) => { const [year, month] = monthKey.split('-').map(Number); return `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`; };
+/** La edición que contiene un día: `{ key, from, to }`, ambos días incluidos. */
+export function leaguePeriodOf(dayKey, periods = LEAGUE_PERIODS) {
+  const special = periods.find((period) => dayKey >= period.from && dayKey <= period.to);
+  if (special) return { key: special.key, from: special.from, to: special.to };
+  const key = dayKey.slice(0, 7);
+  const after = periods.filter((period) => period.to.slice(0, 7) === key && period.to < dayKey).map((period) => shiftDayKey(period.to, 1));
+  return { key, from: [`${key}-01`, ...after].sort().at(-1), to: lastDayOf(key) };
+}
+
+/** «2026-10» → «octubre»; una edición especial lleva su propio nombre («noviembre y diciembre»). */
 export function leagueMonthLabel(month) {
+  const special = LEAGUE_PERIODS.find((period) => period.key === month);
+  if (special?.label) return special.label;
   const [year, monthNumber] = String(month || '').split('-').map(Number);
   if (!year || !monthNumber) return '';
   return new Intl.DateTimeFormat('es-CO', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, monthNumber - 1, 15)));

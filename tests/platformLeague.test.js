@@ -81,7 +81,8 @@ test('today’s points, the track scale, the month label and the ordinal', () =>
   assert.equal(trackPosition(175, 350), 50);
   assert.equal(trackPosition(null, 350), 0);
   assert.equal(trackPosition(400, 350), 100, 'never past the finish line');
-  assert.equal(leagueMonthLabel('2026-11'), 'noviembre');
+  assert.equal(leagueMonthLabel('2026-10'), 'octubre');
+  assert.equal(leagueMonthLabel('2026-11'), 'noviembre y diciembre');
   assert.equal(leagueWeekLabel('2026-11-09', '2026-11-15'), 'del 9 al 15 de noviembre');
   assert.equal(leagueWeekLabel('2026-10-26', '2026-11-01'), 'del 26 de octubre al 1 de noviembre');
   assert.equal(leagueWeekLabel(null, null), '');
@@ -123,4 +124,14 @@ test('early delivery pays 5 and 2 and then nothing from 23 November; before that
   assert.equal(CAMERA_POINTS, 2);
   assert.equal(leagueScore({ cameras: 3 }), 6);
   assert.equal(leagueScore({ meetings: 1, cameras: 1 }), 12);
+});
+
+test('la liga de noviembre se junta con diciembre hasta el 17 (Rodny, 1 de diciembre de 2026)', async () => {
+  const { leaguePeriodOf } = await import('../src/lib/platformLeague.js');
+  assert.deepEqual(leaguePeriodOf('2026-11-03'), { key: '2026-11', from: '2026-11-01', to: '2026-12-17' });
+  assert.deepEqual(leaguePeriodOf('2026-12-01'), { key: '2026-11', from: '2026-11-01', to: '2026-12-17' });
+  assert.deepEqual(leaguePeriodOf('2026-12-17'), { key: '2026-11', from: '2026-11-01', to: '2026-12-17' });
+  assert.deepEqual(leaguePeriodOf('2026-12-18'), { key: '2026-12', from: '2026-12-18', to: '2026-12-31' });
+  assert.deepEqual(leaguePeriodOf('2026-10-15'), { key: '2026-10', from: '2026-10-01', to: '2026-10-31' });
+  assert.deepEqual(leaguePeriodOf('2027-01-05'), { key: '2027-01', from: '2027-01-01', to: '2027-01-31' });
 });

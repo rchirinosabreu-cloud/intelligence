@@ -10,7 +10,7 @@ import prisma from '../lib/prisma.js';
 import { bogotaDate, isBusinessDay } from '../lib/colombiaBusinessDays.js';
 import { bogotaClock } from '../lib/briaNudges.js';
 import { evaluateLeagueDay, isProductionWork, isoWeekKey, isoWeekRange, openWindowOf, previousWeekRange, workRecordFromTrace, withPublicationEffort, withReceivableEffort, RECEIVABLE_EFFORT_UNTIL, withClockHours, cleanClockMs, HOUR_MS, withMovedDates, MOVED_DATES_UNTIL } from '../lib/leagueDay.js';
-import { CAMERA_POINTS, KUDOS_WEEKLY, MEETING_POINTS, MEETING_WINNERS_PER_WEEK, RECOGNITION_POINTS, LEAGUE_RECOGNITION_KINDS, recognitionPoints, recognitionPointsById, kudosScore, leagueRank, leaguePodiumGroups, leagueNextStep, leagueScore, leagueWeekLabel, summarizeDays, todayPoints, trackScale } from '../lib/platformLeague.js';
+import { CAMERA_POINTS, KUDOS_WEEKLY, MEETING_POINTS, MEETING_WINNERS_PER_WEEK, RECOGNITION_POINTS, LEAGUE_RECOGNITION_KINDS, recognitionPoints, recognitionPointsById, kudosScore, leaguePeriodOf, leagueRank, leaguePodiumGroups, leagueNextStep, leagueScore, leagueWeekLabel, summarizeDays, todayPoints, trackScale } from '../lib/platformLeague.js';
 import { getSidecarPool } from '../lib/sidecarPool.js';
 import { canUseLeague } from '../lib/leagueVisibility.js';
 import { resolveLeagueAvatarKeys } from '../lib/leagueAvatarIdentity.js';
@@ -36,19 +36,12 @@ export const PRESENCE_EVENTS = ['SESSION_STARTED', 'TASK_OPENED', 'TASK_LIST_SYN
 const KUDOS_NOTE_MAX = 120;
 const DAY_MS = 86_400_000;
 const dayWindow = (dayKey) => { const start = new Date(`${dayKey}T05:00:00.000Z`); return { start, end: new Date(start.getTime() + DAY_MS) }; };
-const monthOf = (dayKey) => dayKey.slice(0, 7);
-const daysOfMonthUntil = (monthKey, before) => {
-  const [year, month] = monthKey.split('-').map(Number);
+// Los días de la edición, desde su primer día y antes de `before`.
+const daysOfPeriodUntil = (period, before) => {
   const out = [];
-  for (let day = 1; day <= 31; day++) {
-    const key = `${monthKey}-${String(day).padStart(2, '0')}`;
-    if (new Date(Date.UTC(year, month - 1, day)).getUTCMonth() !== month - 1) break;
-    if (key >= before) break;
-    out.push(key);
-  }
+  for (let key = period.from; key <= period.to && key < before; key = new Date(Date.parse(`${key}T12:00:00Z`) + DAY_MS).toISOString().slice(0, 10)) out.push(key);
   return out;
 };
-const lastDayOfMonth = (monthKey) => { const [year, month] = monthKey.split('-').map(Number); return `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`; };
 const weekdayLabel = (dayKey) => new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${dayKey}T12:00:00Z`));
 const fail = (statusCode, message, code) => Object.assign(new Error(message), { statusCode, code });
 const firstName = (name = '') => String(name).trim().split(/\s+/)[0] || name;
@@ -334,11 +327,11 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
         catch (error) { logger.error('[Liga] No se pudo hacer el reajuste de las fechas movidas:', error?.message || error); }
       }
       const at = now();
-      const today = bogotaDate(at), monthKey = monthOf(today);
+      const today = bogotaDate(at), period = leaguePeriodOf(today);
       const firstDay = bogotaDate(await repo.startedAt());
-      const computed = new Set(await repo.computedDays(monthKey));
+      const computed = new Set(await repo.computedDays(period));
       const backfilled = [];
-      for (const dayKey of daysOfMonthUntil(monthKey, today)) {
+      for (const dayKey of daysOfPeriodUntil(period, today)) {
         if (dayKey < firstDay || !isBusinessDay(dayKey) || computed.has(dayKey)) continue;
         try { await this.computeAndSave(dayKey); backfilled.push(dayKey); }
         catch (error) { logger.error(`[Liga] No se pudo calcular el ${dayKey}:`, error?.message || error); }
@@ -354,25 +347,25 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
     /** La liga de una persona: el mes guardado, hoy en vivo, la carrera con su escala, la posición y la bondad. */
     async leagueFor({ userId }) {
       const at = now();
-      const today = bogotaDate(at), monthKey = monthOf(today);
+      const today = bogotaDate(at), period = leaguePeriodOf(today), monthKey = period.key;
       const me = await memberAllowed(userId);
       const startedAt = await repo.startedAt();
       const weekKey = isoWeekKey(today);
       // La semana arranca en cero cada lunes y convive con el mes (Rodny, 9 de noviembre de 2026); puede cruzar de mes.
       const week = isoWeekRange(today), lastWeek = previousWeekRange(today);
-      const [year, monthNumber] = monthKey.split('-').map(Number);
       const before = bogotaDate(dayWindow(today).end);
-      const monthStart = new Date(Math.max(Date.parse(`${monthKey}-01T05:00:00Z`), startedAt.getTime())), monthEnd = new Date(Date.UTC(year, monthNumber, 1, 5));
+      // La edición puede durar más de un mes (`leaguePeriodOf`): su primer día y el final de su último día.
+      const monthStart = new Date(Math.max(dayWindow(period.from).start.getTime(), startedAt.getTime())), monthEnd = dayWindow(period.to).end;
       const awardsFrom = new Date(Math.min(monthStart.getTime(), Math.max(dayWindow(lastWeek.from).start.getTime(), startedAt.getTime())));
       const awardsTo = new Date(Math.max(monthEnd.getTime(), dayWindow(week.to).end.getTime()));
       // Cámara encendida: un repositorio sin esa lectura (los dobles de pruebas anteriores) no suma nada.
       const cameraRows = (read, key) => (typeof repo[read] === 'function' ? repo[read](key) : []);
       const [{ members, byMember }, saved, gifts, given, meetings, awards, weekSaved, weekGifts, weekMeetings, lastWeekSaved, lastWeekGifts, lastWeekMeetings, cameras, weekCameras, lastWeekCameras] = await Promise.all([
-        this.readDay(today), repo.daysOfMonth(monthKey, { before }), repo.kudosOfMonth(monthKey), repo.givenInWeek(me.id, weekKey), repo.meetingsOfMonth(monthKey),
+        this.readDay(today), repo.daysOfMonth(period, { before }), repo.kudosOfMonth(period), repo.givenInWeek(me.id, weekKey), repo.meetingsOfMonth(period),
         db.recognitionAward.findMany({ where: { kind: { in: LEAGUE_RECOGNITION_KINDS }, occurredAt: { gte: awardsFrom, lt: awardsTo } }, select: { id: true, kind: true, recipientId: true, occurredAt: true } }),
         repo.daysInRange(week.from, week.to, { before }), repo.kudosOfWeek(week.weekKey), repo.meetingsOfWeek(week.weekKey),
         repo.daysInRange(lastWeek.from, lastWeek.to, { before }), repo.kudosOfWeek(lastWeek.weekKey), repo.meetingsOfWeek(lastWeek.weekKey),
-        cameraRows('camerasOfMonth', monthKey), cameraRows('camerasOfWeek', week.weekKey), cameraRows('camerasOfWeek', lastWeek.weekKey)
+        cameraRows('camerasOfMonth', period), cameraRows('camerasOfWeek', week.weekKey), cameraRows('camerasOfWeek', lastWeek.weekKey)
       ]);
       const nameOf = new Map(members.map((member) => [member.id, member.name]));
       const daysByMember = new Map(members.map((member) => [member.id, []]));
@@ -436,7 +429,7 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
       const received = (receivedBy.get(me.id) || []).map((gift) => ({ from: firstName(nameOf.get(gift.giver_member_id) || 'Alguien del equipo'), note: gift.note, week: gift.week_key, points: gift.points }));
       const score = scoreOf(me.id);
       const rank = leagueRank(score, ranked);
-      const lastDay = lastDayOfMonth(monthKey);
+      const lastDay = period.to;
       const myWeek = weekLanes.find(lane => lane.isSelf);
       const weekRank = leagueRank(myWeek?.score ?? 0, weekRanked);
       return {
@@ -457,7 +450,7 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
         scoreBreakdown: lanes.find(lane => lane.isSelf)?.scoreBreakdown,
         today: myToday ? { ...myToday, ...todaySummary, points: todaySummary.points + todayAwardPoints + todayGiftPoints } : null,
         recognitionPoints: recognitionPoints(awardsOf(me.id)),
-        meetings: { canManage: me.user.role === 'ADMIN', minDate: [bogotaDate(startedAt), `${monthKey}-01`].sort().at(-1), maxDate: today,
+        meetings: { canManage: me.user.role === 'ADMIN', minDate: [bogotaDate(startedAt), period.from].sort().at(-1), maxDate: today,
           entries: meetings.map(meeting => ({ date: meeting.day_key, weekKey: meeting.week_key, memberId: meeting.member_id, name: firstName(nameOf.get(meeting.member_id) || 'Alguien del equipo'), points: MEETING_POINTS })),
           cameraPoints: CAMERA_POINTS,
           cameras: cameras.map(camera => ({ date: camera.day_key, weekKey: camera.week_key, memberId: camera.member_id, name: firstName(nameOf.get(camera.member_id) || 'Alguien del equipo'), points: CAMERA_POINTS })) },
@@ -475,16 +468,15 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
     /** Colección personal del mes. No reclama premios, no los marca vistos y no expone tareas ni clientes. */
     async recognitionsFor({ userId }) {
       const me = await memberAllowed(userId);
-      const month = monthOf(bogotaDate(now()));
+      const period = leaguePeriodOf(bogotaDate(now())), month = period.key;
       const startedAt = await repo.startedAt();
-      const [year, monthNumber] = month.split('-').map(Number);
       const kinds = [];
       if (hasModulePermission(me.user, 'gestion')) kinds.push('FIRST_TASK', 'EARLY_DELIVERY', 'DAILY_EIGHT', 'CAUGHT_UP', 'WEEKLY_FIFTY');
       if (hasModulePermission(me.user, 'parrillas')) kinds.push('PLAN_APPROVED', 'PLAN_FINISHED');
       if (!kinds.length) return { month, counts: {}, total: 0, recent: [], hasMore: false };
       const where = { recipientId: userId, kind: { in: kinds }, occurredAt: {
-        gte: new Date(Math.max(Date.parse(`${month}-01T05:00:00.000Z`), startedAt.getTime())),
-        lt: new Date(Date.UTC(year, monthNumber, 1, 5)),
+        gte: new Date(Math.max(dayWindow(period.from).start.getTime(), startedAt.getTime())),
+        lt: dayWindow(period.to).end,
       } };
       const [groups, rows, early] = await Promise.all([
         db.recognitionAward.groupBy({ by: ['kind'], where, _count: { _all: true } }),
@@ -528,7 +520,7 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
       if (actor.user.role !== 'ADMIN') throw fail(403, 'Solo un administrador puede registrar la cámara encendida.');
       const today = bogotaDate(now());
       const start = bogotaDate(await repo.startedAt());
-      if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(`${day}T12:00:00Z`)) || new Date(`${day}T12:00:00Z`).toISOString().slice(0,10) !== day || day > today || day < start || monthOf(day) !== monthOf(today)) throw fail(400, 'Elige una fecha transcurrida de este mes, desde el inicio de la liga.');
+      if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(`${day}T12:00:00Z`)) || new Date(`${day}T12:00:00Z`).toISOString().slice(0,10) !== day || day > today || day < start || day < leaguePeriodOf(today).from) throw fail(400, 'Elige una fecha transcurrida de esta liga, desde su inicio.');
       const chosen = [...new Set(Array.isArray(memberIds) ? memberIds.filter(id => typeof id === 'string' && id) : [])];
       if (!chosen.length) throw fail(400, 'Marca al menos a una persona.');
       const active = await activeMembers();
@@ -546,7 +538,7 @@ export const createPlatformLeagueService = ({ db = prisma, repository, snapshots
       if (actor.user.role !== 'ADMIN') throw fail(403, 'Solo un administrador puede registrar la reunión de tráfico.');
       const today = bogotaDate(now());
       const start = bogotaDate(await repo.startedAt());
-      if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(`${day}T12:00:00Z`)) || new Date(`${day}T12:00:00Z`).toISOString().slice(0,10) !== day || day > today || day < start || monthOf(day) !== monthOf(today)) throw fail(400, 'Elige una fecha transcurrida de este mes, desde el inicio de la liga.');
+      if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(`${day}T12:00:00Z`)) || new Date(`${day}T12:00:00Z`).toISOString().slice(0,10) !== day || day > today || day < start || day < leaguePeriodOf(today).from) throw fail(400, 'Elige una fecha transcurrida de esta liga, desde su inicio.');
       const receiver = (await activeMembers()).find(member => member.id === memberId);
       if (!receiver) throw fail(404, 'Esa persona no está en el equipo activo.');
       // Los dos primeros en la reunión reciben los diez puntos (Rodny, 9 de noviembre de 2026): dos personas por semana,

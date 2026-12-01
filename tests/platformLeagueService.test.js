@@ -90,7 +90,7 @@ test('recognition collection reads only the current recipient and Bogotá month,
   for (const call of calls) {
     assert.equal(call.where.recipientId, 'u-rodny');
     assert.equal(call.where.occurredAt.gte.toISOString(), '2026-11-01T05:00:00.000Z');
-    assert.equal(call.where.occurredAt.lt.toISOString(), '2026-12-01T05:00:00.000Z');
+    assert.equal(call.where.occurredAt.lt.toISOString(), '2026-12-18T05:00:00.000Z', 'the November league runs until December 17');
     assert.ok(call.where.kind === 'EARLY_DELIVERY' || call.where.kind.in.includes('FIRST_TASK'));
   }
   assert.deepEqual(calls[1].select, { id: true, kind: true, occurredAt: true }, 'no private task/client/title data');
@@ -110,6 +110,8 @@ test('collection respects module permissions and marks a limited recent list as 
   await assert.rejects(service.recognitionsFor({ userId: 'u' }), e => e.statusCode === 404);
 });
 
+// Una edición de la liga o un mes «2026-11», como el repositorio real.
+const inPeriod = (period, dayKey) => typeof period === 'object' ? dayKey >= period.from && dayKey <= period.to : dayKey.startsWith(period);
 const fakeRepo = (seed = []) => {
   const days = new Map(seed.map((row) => [`${row.day_key}:${row.member_id}`, row]));
   const kudos = [];
@@ -117,7 +119,7 @@ const fakeRepo = (seed = []) => {
     days, kudos,
     meetings: [],
     async givenInWeek(memberId, weekKey) { return kudos.find(k => k.giver_member_id === memberId && k.week_key === weekKey) || null; },
-    async meetingsOfMonth(monthKey) { return this.meetings.filter(m => m.day_key.startsWith(monthKey)); },
+    async meetingsOfMonth(period) { return this.meetings.filter(m => inPeriod(period, m.day_key)); },
     async meetingsOfWeek(weekKey) { return this.meetings.filter(m => m.week_key === weekKey); },
     async kudosOfWeek(weekKey) { return kudos.filter(k => k.week_key === weekKey); },
     async daysInRange(fromDay, toDay, { before }) { return [...days.values()].filter((r) => r.day_key >= fromDay && r.day_key <= toDay && r.day_key < before); },
@@ -127,7 +129,7 @@ const fakeRepo = (seed = []) => {
       const saved = {id:`meeting-${this.meetings.length + 1}`,...row}; this.meetings.push(saved); return saved;
     },
     cameras: [],
-    async camerasOfMonth(monthKey) { return this.cameras.filter(c => c.day_key.startsWith(monthKey)); },
+    async camerasOfMonth(period) { return this.cameras.filter(c => inPeriod(period, c.day_key)); },
     async camerasOfWeek(weekKey) { return this.cameras.filter(c => c.week_key === weekKey); },
     async awardCameras({ member_ids, ...row }) {
       const added = member_ids.filter(id => !this.cameras.some(c => c.week_key === row.week_key && c.member_id === id));
@@ -136,13 +138,13 @@ const fakeRepo = (seed = []) => {
     },
     startedAt: async () => at("2026-10-01T05:00:00Z"),
     async saveDays(rows) { for (const row of rows) days.set(`${row.day_key}:${row.member_id}`, { ...row, computed_at: new Date() }); return rows.length; },
-    async computedDays(monthKey) { return [...new Set([...days.values()].filter((r) => r.day_key.startsWith(monthKey)).map((r) => r.day_key))]; },
-    async daysOfMonth(monthKey, { before }) { return [...days.values()].filter((r) => r.day_key.startsWith(monthKey) && r.day_key < before); },
-    async kudosOfMonth(monthKey) { return kudos.filter((k) => k.month_key === monthKey); },
+    async computedDays(period) { return [...new Set([...days.values()].filter((r) => inPeriod(period, r.day_key)).map((r) => r.day_key))]; },
+    async daysOfMonth(period, { before }) { return [...days.values()].filter((r) => inPeriod(period, r.day_key) && r.day_key < before); },
+    async kudosOfMonth(period) { return kudos.filter((k) => typeof period === 'object' ? k.day_key >= period.from && k.day_key <= period.to : k.month_key === period); },
     async giveKudos(row) {
       const monthKey = new Date(new Date(row.created_at || `${DAY}T19:00:00Z`).getTime() - 5 * 3600000).toISOString().slice(0, 7);
       if (kudos.some((k) => k.week_key === row.week_key && k.giver_member_id === row.giver_member_id)) { const error = new Error('dup'); error.code = '23505'; throw error; }
-      const saved = { id: `k${kudos.length + 1}`, ...row, month_key: monthKey, points: 5, created_at: row.created_at || at(`${DAY}T19:00:00Z`) };
+      const saved = { id: `k${kudos.length + 1}`, ...row, month_key: monthKey, day_key: new Date(new Date(row.created_at || `${DAY}T19:00:00Z`).getTime() - 5 * 3600000).toISOString().slice(0, 10), points: 5, created_at: row.created_at || at(`${DAY}T19:00:00Z`) };
       kudos.push(saved); return saved;
     }
   };
@@ -270,7 +272,8 @@ test('created context credits the creator, accepts human comments or active file
 test('the collection changes month at Bogotá midnight and handles a new year', async () => {
   for (const [instant, start, end] of [
     ['2026-11-01T04:59:00Z', '2026-10-01T05:00:00.000Z', '2026-11-01T05:00:00.000Z'],
-    ['2027-01-01T04:59:00Z', '2026-12-01T05:00:00.000Z', '2027-01-01T05:00:00.000Z'],
+    ['2027-01-01T04:59:00Z', '2026-12-18T05:00:00.000Z', '2027-01-01T05:00:00.000Z'],
+    ['2026-12-18T04:59:00Z', '2026-11-01T05:00:00.000Z', '2026-12-18T05:00:00.000Z'],
   ]) {
     const db = fakeDb();
     db.recognitionAward.groupBy = async ({ where }) => {
@@ -279,7 +282,7 @@ test('the collection changes month at Bogotá midnight and handles a new year', 
       return [];
     };
     const service = createPlatformLeagueService({ db, repository: fakeRepo(), snapshots, now: () => at(instant) });
-    assert.equal((await service.recognitionsFor({ userId: 'u-rodny' })).month, start.slice(0, 7));
+    assert.equal((await service.recognitionsFor({ userId: 'u-rodny' })).month, start.slice(0, 7) === '2026-12' ? '2026-12' : start.slice(0, 7));
   }
 });
 
@@ -345,7 +348,7 @@ test('the league of a person: the month so far plus today live, the lanes of the
   assert.equal(league.position.of, 3);
   assert.equal(league.podium[0].name, 'Rodny');
   assert.equal(league.nextStep, null, 'nothing lost yet');
-  assert.match(league.closesOn, /lunes 30/);
+  assert.match(league.closesOn, /jueves 17/, 'the November league closes on December 17 (Rodny, 1 de diciembre de 2026)');
   assert.equal(league.winner, null);
   const helen = await service.leagueFor({ userId: 'u-helen' });
   assert.equal(helen.kudos.givenThisWeek.name, 'Rodny');
