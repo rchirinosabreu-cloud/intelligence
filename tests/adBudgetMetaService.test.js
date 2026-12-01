@@ -43,9 +43,9 @@ const fakeMeta = ({ failAccount = null, calls = [] } = {}) => ({
     }
 });
 
-const setup = ({ day = '2026-11-12', meta = fakeMeta(), token = 'llave', budgetClient = undefined } = {}) => {
+const setup = ({ day = '2026-11-12', meta = fakeMeta(), token = 'llave', budgetClient = fakeBudgets() } = {}) => {
     const db = createAdBudgetsDb({ clients, team: [keila], users: [{ id: 'u-keila', name: 'Keila', isActive: true, role: 'EDITOR', modulePermissions: { pautas: true, pautas_editar: true } }], budgets: budgets.map((row) => ({ ...row })) });
-    const options = { meta, token: () => token, clock: () => at(day), log: () => {}, ...(budgetClient ? { budgetClient } : {}) };
+    const options = { meta, token: () => token, clock: () => at(day), log: () => {}, budgetClient };
     return { db, metaService: adBudgetMetaService(db, options), budgetService: adBudgetService(db, { clock: () => at(day) }) };
 };
 
@@ -86,7 +86,7 @@ test('ligar campañas a una pauta escribe su gasto de Meta como una lectura más
 test('la siguiente lectura del mismo día actualiza la misma lectura en vez de sumar otra', async () => {
     let day = '2026-11-12';
     const db = createAdBudgetsDb({ clients, team: [keila], budgets: budgets.map((row) => ({ ...row })) });
-    const service = adBudgetMetaService(db, { meta: fakeMeta(), token: () => 'llave', clock: () => at(day), log: () => {} });
+    const service = adBudgetMetaService(db, { meta: fakeMeta(), budgetClient: fakeBudgets(), token: () => 'llave', clock: () => at(day), log: () => {} });
     await service.run();
     await service.assign('b-hoff', ['1001'], actor);
     CAMPAIGNS['273405029'][0].perDay = 9000;
@@ -184,7 +184,7 @@ test('una cuenta que falla conserva lo que había y dice por qué; un ciclo que 
     const { metaService, budgetService, db } = setup();
     await metaService.run();
     await metaService.assign('b-hoff', ['1001'], actor);
-    const failing = adBudgetMetaService(db, { meta: fakeMeta({ failAccount: '273405029' }), token: () => 'llave', clock: () => at('2026-11-13'), log: () => {} });
+    const failing = adBudgetMetaService(db, { meta: fakeMeta({ failAccount: '273405029' }), budgetClient: fakeBudgets(), token: () => 'llave', clock: () => at('2026-11-13'), log: () => {} });
     const result = await failing.run();
     assert.equal(result.failures, 1);
     const overview = await failing.overview();
@@ -239,6 +239,7 @@ const fakeBudgets = ({ fail = null } = {}) => {
         readCampaignBudgets: async ({ campaignIds }) => campaignIds.flatMap((id) => {
             if (id === fail) return [{ campaignId: id, error: Object.assign(new Error('Unsupported get request'), { name: 'MetaGraphError', code: 100 }) }];
             const campaign = state[id];
+            if (!campaign) return [];
             if (Number(campaign.daily_budget) || Number(campaign.lifetime_budget)) return [{ campaignId: id, level: 'CAMPAIGN', raw: { ...campaign } }];
             return Object.values(state).filter((row) => row.campaign_id === id).map((raw) => ({ campaignId: id, level: 'ADSET', raw: { ...raw } }));
         })
