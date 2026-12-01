@@ -168,7 +168,7 @@ async function activate(agency, origin) {
 
 test('dos instalaciones aíslan administradores, clientes, conexiones, módulos y configuración pública', async () => {
   const control = localControlUrl();
-  const atlantic = { name: 'Agencia Atlántica', timeZone: 'America/Bogota', modules: ['clientes', 'crm', 'equipo'] };
+  const atlantic = { name: 'Agencia Atlántica', timeZone: 'America/Bogota', modules: ['clientes', 'crm', 'equipo', 'actividad'] };
   const pacific = { name: 'Pacífico Digital', timeZone: 'America/Los_Angeles', modules: ['clientes', 'gestion'] };
   await withDb(control, admin => withAgency(control, admin, atlantic, async a => {
     // A has private data before B even exists. No live provider is contacted with this inactive fixture.
@@ -196,6 +196,38 @@ test('dos instalaciones aíslan administradores, clientes, conexiones, módulos 
           const clients = await request(origin, 'clients', 200, { token: session.token });
           assert.deepEqual(clients.map(client => client.name), [profile.name]);
         }
+        const homeA = await request(originA, 'dashboard/personal', 200, { token: sessionA.token, privateResponse: true });
+        assert.deepEqual(homeA.moduleCounts, { clientes: 1, equipo: 1 });
+        assert.equal(homeA.stats, undefined);
+        assert.deepEqual(homeA.meetings, []);
+        await withDb(a.dbUrl, db => db.query(`INSERT INTO "OperationalEvent"
+          (id,title,type,"startAt","endAt","memberIds","updatedAt") VALUES
+          ('citada','Reunión de prueba','MEETING',now(),now()+interval '2 hours',ARRAY[$1]::text[],now()),
+          ('sin-cita','Reunión de otra persona','MEETING',now(),now()+interval '2 hours',ARRAY[]::text[],now())`, [homeA.member.id]));
+        const agenda = await request(originA, 'dashboard/personal', 200, { token: sessionA.token });
+        assert.deepEqual(agenda.meetings.map(meeting => meeting.id), ['citada']);
+        const homeB = await request(originB, 'dashboard/personal', 200, { token: sessionB.token, privateResponse: true });
+        assert.deepEqual(homeB.moduleCounts, { clientes: 1 });
+        assert.deepEqual(homeB.upcomingTasks, []);
+        assert.equal(homeB.stats.active, 0);
+        // Un histórico puede contener piezas de un paquete anterior. Ni su título ni sus cifras
+        // pueden aparecer en el trabajo de una agencia que hoy sólo tiene Clientes y Gestión.
+        await withDb(b.dbUrl, async db => {
+          const clientId = (await db.query('SELECT id FROM "Client"')).rows[0].id;
+          await db.query('INSERT INTO "ContentPlan"(id,"clientId",month,year,"updatedAt") VALUES ($1,$2,1,2030,now())',
+            ['plan-fixture', clientId]);
+          await db.query(`INSERT INTO "ContentItem"(id,"planId",objective,format,"copyText","captionText","publishDate","updatedAt")
+            VALUES ('pieza-fixture','plan-fixture','Ejemplo','VIDEO','','',now(),now())`);
+          await db.query(`INSERT INTO "Task"(id,title,"clientId","assigneeId","contentItemId","dueDate","updatedAt") VALUES
+            ('tarea-visible', 'Tarea asignada', $1, $2, null, now() + interval '2 days', now()),
+            ('tarea-de-parrillas', 'Pieza de catálogo anterior', $1, $2, 'pieza-fixture', now() + interval '2 days', now())`,
+          [clientId, homeB.member.id]);
+        });
+        const personalB = await request(originB, 'dashboard/personal/' + homeB.member.userId, 200, { token: sessionB.token });
+        assert.equal(personalB.stats.active, 1);
+        assert.deepEqual(personalB.upcomingTasks.map(task => task.id), ['tarea-visible']);
+        await request(originB, 'dashboard/personal/' + homeA.member.userId, 403, { token: sessionB.token });
+        await request(originA, 'dashboard/personal', 401, { token: sessionB.token });
         const member = { name: 'Persona piloto', role: 'Diseño', systemRole: 'VIEWER', email: 'persona@example.test' };
         const added = await request(originA, 'team', 201, { token: sessionA.token, body: member, privateResponse: true });
         const temporary = added.initialAccess?.temporaryPassword;

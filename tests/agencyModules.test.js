@@ -70,7 +70,8 @@ test('el servidor aplica el contrato antes del rol y preserva los permisos perso
 
   process.env.AGENCY_MODULES = 'gestion';
   for (const [path, method] of [
-    ['/crm/leads'], ['/internal-financial'], ['/bria'], ['/league'], ['/dashboard/personal'],
+    ['/crm/leads'], ['/internal-financial'], ['/bria'], ['/league'], ['/dashboard/operational-health'], ['/dashboard/announcements'],
+    ['/global-announcements'], ['/announcement-files/archivo'],
     ['/quotations/public/sample'], ['/db/clients/x'], ['/clients/x', 'PUT'],
     ['/public/commercial-request', 'POST'], ['/activity/google-calendar/webhook', 'POST']
   ]) {
@@ -78,6 +79,7 @@ test('el servidor aplica el contrato antes del rol y preserva los permisos perso
     assert.equal(result.status, 403, path);
     assert.equal(result.body.code, 'AGENCY_MODULE_DISABLED', path);
   }
+  assert.equal((await get('/dashboard/personal')).status, 200);
   assert.equal(hasModulePermission({ role: 'ADMIN' }, 'crm'), false);
   assert.equal((await get('/tasks', 'GET', 'editor')).status, 200);
   for (const path of ['/team', '/clients', '/db/clients']) {

@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **604 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **604 operaciones**. **88** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -102,7 +102,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | GET | `/ai-governance/usage` | Sesión | completo | — |
 | GET | `/ai-governance/usage/export` | Sesión | completo | — |
 | GET | `/ai-governance/usage/summary` | Sesión | completo | — |
-| GET | `/announcement-files/:id` | Pase personal del archivo | — | — |
+| GET | `/announcement-files/:id` | Pase personal del archivo | completo | — |
 | GET | `/auth/me` | Sesión | — | cuenta propia |
 | GET | `/boards` | Sesión | — | módulo inspiracion |
 | POST | `/boards` | Sesión | — | módulo inspiracion |
@@ -261,18 +261,18 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/crm/leads/:leadId/whatsapp/bria` | Sesión | — | módulo crm |
 | POST | `/crm/leads/archive` | Sesión | — | módulo crm |
 | GET | `/crm/metrics` | Sesión | — | módulo crm |
-| POST | `/dashboard/announcements` | Sesión | — | — |
-| GET | `/dashboard/announcements/:id/history` | Sesión | — | — |
-| GET | `/dashboard/announcements/:id/preview` | Sesión | — | — |
-| POST | `/dashboard/announcements/:id/response` | Sesión | — | — |
-| DELETE | `/dashboard/announcements/:scope/:id` | Sesión | — | — |
-| PATCH | `/dashboard/announcements/:scope/:id` | Sesión | — | — |
-| POST | `/dashboard/announcements/files` | Sesión | — | — |
-| PATCH | `/dashboard/clients/:clientId/responsible` | Sesión | clientes | en parcial: clientes |
+| POST | `/dashboard/announcements` | Sesión | completo | — |
+| GET | `/dashboard/announcements/:id/history` | Sesión | completo | — |
+| GET | `/dashboard/announcements/:id/preview` | Sesión | completo | — |
+| POST | `/dashboard/announcements/:id/response` | Sesión | completo | — |
+| DELETE | `/dashboard/announcements/:scope/:id` | Sesión | completo | — |
+| PATCH | `/dashboard/announcements/:scope/:id` | Sesión | completo | — |
+| POST | `/dashboard/announcements/files` | Sesión | completo | — |
+| PATCH | `/dashboard/clients/:clientId/responsible` | Sesión | clientes + equipo | en parcial: clientes + en parcial: equipo |
 | GET | `/dashboard/operational-health` | Sesión | completo | ADMIN |
 | GET | `/dashboard/operational-trace` | Sesión | completo | ADMIN |
-| GET | `/dashboard/personal` | Sesión | completo | — |
-| GET | `/dashboard/personal/:userId` | Sesión | completo | — |
+| GET | `/dashboard/personal` | Sesión | — | cuenta propia o ADMIN (con Equipo en parcial) |
+| GET | `/dashboard/personal/:userId` | Sesión | — | cuenta propia o ADMIN (con Equipo en parcial) |
 | GET | `/db/clients` | Sesión | directorio o selector² | directorio o selector² |
 | GET | `/db/clients/:clientId/links` | Sesión | clientes | en parcial: clientes |
 | POST | `/db/clients/:clientId/links` | Sesión | clientes | en parcial: clientes |
@@ -410,9 +410,9 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/fireflies/graphql` | Sesión | — | módulo minutas |
 | GET | `/general-chat` | Sesión | — | — |
 | POST | `/general-chat` | Sesión | — | — |
-| GET | `/global-announcements` | Sesión | — | — |
-| POST | `/global-announcements` | Sesión | — | MANAGER |
-| DELETE | `/global-announcements/:id` | Sesión | — | MANAGER |
+| GET | `/global-announcements` | Sesión | completo | — |
+| POST | `/global-announcements` | Sesión | completo | MANAGER |
+| DELETE | `/global-announcements/:id` | Sesión | completo | MANAGER |
 | GET | `/health` | Pública · estado del servicio | — | — |
 | GET | `/health/ai` | Pública · estado de IA | — | — |
 | POST | `/important-notices/:id/acknowledge` | Sesión | completo | — |

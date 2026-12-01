@@ -1,3 +1,6 @@
+import { configuredAgencyModules } from '../config/agencyModules.js';
+import { hasFullAgencyCatalog } from '../lib/agencyModules.js';
+import { getAgencyDashboard } from '../services/agencyDashboardService.js';
 import {
   assignClientOwner,
   createDashboardAnnouncement,
@@ -8,11 +11,14 @@ import {
 
 export const getPersonalDashboardHandler = async (req, res) => {
   try {
-    const dashboard = await getPersonalDashboard({
+    const modules = configuredAgencyModules();
+    const load = hasFullAgencyCatalog(modules) ? getPersonalDashboard : getAgencyDashboard;
+    const dashboard = await load({
+      modules,
       requester: req.user,
       targetUserId: req.params.userId || req.query.userId || req.user?.userId
     });
-    return res.json(dashboard);
+    return res.set('Cache-Control', 'private, no-store').json(dashboard);
   } catch (error) {
     const status = error.statusCode || 500;
     if (status >= 500) {
@@ -23,6 +29,8 @@ export const getPersonalDashboardHandler = async (req, res) => {
     });
   }
 };
+
+getPersonalDashboardHandler.resourcePolicy = 'cuenta propia o ADMIN (con Equipo en parcial)';
 
 export const createDashboardAnnouncementHandler = async (req, res) => {
   try {

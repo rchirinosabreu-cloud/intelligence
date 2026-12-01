@@ -16,10 +16,11 @@ export function registerAgencyRoutes(router) {
   router.use('/manager/meeting-tasks', requireAgencyModule('minutas'));
   router.use('/manager/meeting-tasks', requireAgencyModule('gestion'));
 
-  // These handlers combine data or execute actions across modules. The partial-catalog
-  // landing page uses the installation profile instead of the personal dashboard.
+  // These handlers combine data or execute actions across modules. Personal dashboards
+  // have a dedicated query for partial installations, restricted before querying the data.
   router.use([
-    '/dashboard/personal', '/dashboard/operational-health', '/dashboard/operational-trace',
+    '/dashboard/announcements', '/global-announcements', '/announcement-files',
+    '/dashboard/operational-health', '/dashboard/operational-trace',
     '/bria', '/whatsapp', '/league', '/recognitions', '/important-notices', '/notifications', '/push',
     '/manager/bria-memory', '/manager/observer-signals', '/manager/decisions', '/manager/rhythm/reading',
     '/ai-governance', '/service-health', '/platform-health', '/vault', '/openai',
@@ -68,6 +69,7 @@ export function registerAgencyDirectories(router, db) {
     router.use(paths, ...requireDirectoryPermission(module));
   }
   router.use(['/db/links', '/dashboard/clients'], ...requireDirectoryPermission('clientes'));
+  router.use('/dashboard/clients', ...requireDirectoryPermission('equipo'));
   router.use('/talent-radar', ...requireDirectoryPermission('radar'));
   router.use('/user/profile/:userId', ...requireDirectoryPermission('equipo'));
 }
