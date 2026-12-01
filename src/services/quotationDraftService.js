@@ -408,15 +408,25 @@ export const supersedeSiblingDrafts = async (db, quotation, actor = {}, { now = 
   return codes;
 };
 
-/** Keeps the lead in step with its quotation: issued → PROPUESTA_ENVIADA, accepted → APROBADA. Never moves it backwards. */
+/**
+ * Keeps the lead in step with its quotation: issued → PROPUESTA_ENVIADA, accepted → APROBADA, project enabled after
+ * formalization (contract and advance, or an exception) → GANADO. Never moves it backwards, and never reopens a lead
+ * closed as lost or discarded.
+ */
+const STAGE_FOR_EVENT = { ISSUED: 'PROPUESTA_ENVIADA', ACCEPTED: 'APROBADA', ENABLED: 'GANADO' };
 export const syncLeadStageFromQuotation = async (db, quotation, event, { now = new Date() } = {}) => {
   if (!quotation?.lead_id) return null;
-  const target = event === 'ISSUED' ? 'PROPUESTA_ENVIADA' : event === 'ACCEPTED' ? 'APROBADA' : null;
+  const target = STAGE_FOR_EVENT[event] || null;
   if (!target) return null;
   const lead = await db.crmLead.findUnique({ where: { id: quotation.lead_id }, select: { id: true, stage: true } });
   if (!lead) return null;
   if (stageGroup(lead.stage) === 'GANADO' || stageOrder(lead.stage) >= stageOrder(target)) return null;
   const code = formatQuotationCode(quotation.consecutive);
-  return changeStage(db, lead.id, { stage: target, note: event === 'ISSUED' ? `Cotización ${code} emitida al cliente.` : `El cliente aceptó la cotización ${code}.` }, {}, now);
+  const note = {
+    ISSUED: `Cotización ${code} emitida al cliente.`,
+    ACCEPTED: `El cliente aceptó la cotización ${code}.`,
+    ENABLED: `Automático: proyecto de la cotización ${code} formalizado. Ya es cliente.`
+  }[event];
+  return changeStage(db, lead.id, { stage: target, note }, {}, now);
 };
 

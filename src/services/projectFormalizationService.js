@@ -20,6 +20,7 @@ import { normalizeClientProfile } from '../lib/clientProfile.js';
 import { pesosFromRate } from '../lib/receivableCurrency.js';
 import { isWorkingTime } from '../lib/briaNudges.js';
 import { ensureProjectOperation } from './projectOperationsService.js';
+import { syncLeadStageFromQuotation } from './quotationDraftService.js';
 import { CONTRACT_ORDER, selectedContract } from '../lib/clientContractSelection.js';
 import {
     FORMALIZATION_AREAS, FORMALIZATION_CONDITIONS_MAX, contractDayLabel, contractExtensionProblem, documentUploadProblem, documentVoidProblem, exceptionProblem, requirementsProblem,
@@ -244,7 +245,7 @@ const formalizationInclude = async (db, formalization) => {
  * cuenta no tiene, al área de Project management para que alguien la tome). La escritura condicional impide avisar dos
  * veces aunque dos caminos lleguen a la vez.
  */
-export const refreshFormalization = async (db = prisma, formalizationId, { now = new Date(), notify = createNotification, log = console.error } = {}) => {
+export const refreshFormalization = async (db = prisma, formalizationId, { now = new Date(), notify = createNotification, log = console.error, syncLead = syncLeadStageFromQuotation } = {}) => {
     const result = await db.$transaction(async tx => {
         await lockFormalization(tx, formalizationId);
         const formalization = await tx.projectFormalization.findUnique({ where: { id: formalizationId } });
@@ -264,6 +265,17 @@ export const refreshFormalization = async (db = prisma, formalizationId, { now =
     });
     const formalization = result.formalization;
     if (!result.enabled) return formalization;
+
+    // Proyecto habilitado: la oportunidad del CRM pasa a Ganado (1 de diciembre de 2026). Si falla, el proyecto
+    // sigue habilitado y el equipo la puede marcar a mano.
+    try {
+        const quotation = formalization.quotationId
+            ? await db.quotation.findUnique({ where: { id: formalization.quotationId }, select: { id: true, lead_id: true, consecutive: true } })
+            : null;
+        if (quotation?.lead_id) await syncLead(db, quotation, 'ENABLED', { now });
+    } catch (failure) {
+        log('[Formalización] La oportunidad no pasó a Ganado:', failure?.message || failure);
+    }
 
     const client = formalization.clientId
         ? await db.client.findUnique({ where: { id: formalization.clientId }, select: { name: true, slug: true, projectManager: { select: { userId: true, isActive: true } } } })
