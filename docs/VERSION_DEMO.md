@@ -95,6 +95,26 @@ Ambas vías cambian el catálogo de la instalación y conservan sus usuarios, cl
 
 El servidor local `scripts/demo-local-server.mjs` aplica el perfil Faro después de comprobar los candados. Para ensayar desde cero, prepara **otra** base local con pgvector cuyo nombre contenga `demo`, aplica `npm run db:release`, siembra con `npm run demo:seed` y arranca ese script. Usa la dirección de esa base en `DATABASE_URL` y `DEMO_MODE=true` para los tres comandos.
 
+## Presentar el catálogo nuevo conservando la demo en uso
+
+La semilla anterior ya enlazó usuarios, clientes, planes y movimientos. La ampliación incluye permisos de Liga, propuestas asociadas a oportunidades y documentos. Repetir sus bloques sobre la base en uso puede modificar fichas previas o duplicar datos al reintentar. Para enseñar exclusivamente más módulos con los clientes actuales, aplica el cambio de catálogo de la sección anterior.
+
+Para disponer también de los nuevos ejemplos, prepara una **segunda aplicación de demo con una base nueva**. La candidata tendrá los clientes y las cuentas ficticias de la semilla de esa versión. Los clientes y los cambios introducidos en la demo anterior seguirán en su instalación original.
+
+1. Identifica el servicio que atiende `demo.brainstudioagencia.com`, su destino de dominio y el nombre de su base. Conserva un respaldo privado y el acceso al servicio anterior para la vuelta. En el entorno de demo crea una aplicación y un PostgreSQL/pgvector separados, con un nombre de base distinto que incluya `demo`, claves propias y una URL temporal propia. Configura el origen de la candidata para esa URL, `DEMO_MODE=true`, `AGENCY_NAME=Agencia Faro`, el perfil `faro` y una clave de acceso de muestra propia. Mantén las integraciones externas sin credenciales.
+2. Desde un checkout de la versión a presentar, en una sesión que apunta **únicamente a la nueva base**, verifica el destino antes de aplicar la migración. En estos comandos `BASE_ANTERIOR` y `BASE_CANDIDATA` son nombres de base consignados por el operador. El verificador consulta solo la candidata y coteja su nombre con el que responde PostgreSQL.
+
+   ```sh
+   node scripts/check-demo-candidate.mjs nueva --anterior BASE_ANTERIOR --candidata BASE_CANDIDATA &&
+   npm run db:release &&
+   npm run db:release -- --check &&
+   node scripts/check-demo-candidate.mjs vacia --anterior BASE_ANTERIOR --candidata BASE_CANDIDATA
+   ```
+
+3. Cuando la comprobación confirme que está vacía, ejecuta `npm run demo:seed` **en esa sesión**. Al terminar, ejecuta `node scripts/check-demo-candidate.mjs sembrada --anterior BASE_ANTERIOR --candidata BASE_CANDIDATA`. Esta comprobación es de solo lectura y se puede repetir. Si la siembra queda a medias, conserva esa candidata para diagnosticar el fallo y ensaya la corrección en otra base nueva.
+4. Abre la URL temporal. Comprueba `/api/health`, el nombre y catálogo en `/api/agency-config`, y entra con la administradora de la candidata. Abre un evento, una parrilla, un reporte, una propuesta, una minuta y un documento. Si se necesita seguir trabajando con los clientes de la demo anterior, conserva el dominio actual para ella y comparte la URL temporal para el catálogo de muestra.
+5. Si se decide presentar la candidata con el dominio habitual, pausa las ediciones en la demo durante el cambio. Añade el origen público a la configuración de la candidata y cambia el destino **de ese dominio de demo** en Railway o en su proxy/DNS. Conserva el servicio y el volumen anteriores. Repite las comprobaciones del paso anterior desde el dominio habitual. Para volver, restablece su destino anterior y verifica el acceso y los clientes conocidos. Los cambios hechos en una instalación durante ese intervalo están en su propia base.
+
 ## Qué se ve en la pantalla
 
 - Un distintivo **Demo** en el header (`src/components/layout/DemoBadge.jsx`), amarillo de la marca, con la explicación al pasar el ratón. Lo decide el servidor (`/api/health` → `demo`), nunca una variable de compilación: el mismo build sirve para las dos instancias. En producción no se dibuja.
