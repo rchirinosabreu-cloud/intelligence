@@ -1,0 +1,91 @@
+name: Demo completa de Agencia Faro
+
+on:
+  pull_request:
+    paths: &demo_paths
+      - '.github/workflows/faro-demo.yml'
+      - 'scripts/demo/**'
+      - 'scripts/demo-local-server.mjs'
+      - 'scripts/seed-demo.js'
+      - 'scripts/check-demo-candidate.mjs'
+      - 'src/config/agency*.js'
+      - 'src/components/modules/Dashboard.jsx'
+      - 'src/components/layout/AppLayout.jsx'
+      - 'src/App.jsx'
+      - 'tests/browser/faroCatalog.mjs'
+  push:
+    branches: [main]
+    paths: *demo_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    name: Sembrar Faro y recorrer su catálogo en Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: faro
+          POSTGRES_DB: faro_catalogo_demo
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      DEMO_MODE: 'true'
+      AGENCY_NAME: Agencia Faro
+      AGENCY_DEMO_PROFILE: faro
+      AGENCY_TIMEZONE: America/Bogota
+      AGENCY_MODULES: equipo,clientes,parrillas
+      DEMO_EMAIL: valentina@agenciafaro.test
+      SITE: http://127.0.0.1:3407
+      PORT: 3407
+      CORS_ORIGINS: http://127.0.0.1:3407
+      DOTENV_CONFIG_PATH: /dev/null
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install playwright-core install --with-deps --only-shell chromium
+      - run: npm run build
+      - name: Preparar los datos ficticios en PostgreSQL
+        env:
+          DATABASE_URL: postgresql://faro@127.0.0.1:${{ job.services.postgres.ports[5432] }}/faro_catalogo_demo
+        run: |
+          DEMO_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$DEMO_PASSWORD"
+          export DEMO_PASSWORD
+          printf 'DEMO_PASSWORD=%s\n' "$DEMO_PASSWORD" >> "$GITHUB_ENV"
+          node scripts/check-demo-candidate.mjs nueva --anterior demo_anterior --candidata faro_catalogo_demo
+          npm run db:release
+          node scripts/check-demo-candidate.mjs vacia --anterior demo_anterior --candidata faro_catalogo_demo
+          npm run demo:seed
+          node scripts/check-demo-candidate.mjs sembrada --anterior demo_anterior --candidata faro_catalogo_demo
+      - name: Comprobar las pantallas con la aplicación y su API
+        env:
+          DATABASE_URL: postgresql://faro@127.0.0.1:${{ job.services.postgres.ports[5432] }}/faro_catalogo_demo
+          SCREENSHOT_DIR: ${{ runner.temp }}/capturas-faro
+        run: |
+          node scripts/demo-local-server.mjs > "$RUNNER_TEMP/faro-api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent "$SITE/api/health" --output /dev/null
+          node tests/browser/faroCatalog.mjs
+      - name: Guardar las capturas del recorrido
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agencia-faro-escritorio-y-movil
+          path: ${{ runner.temp }}/capturas-faro/*.png
+          retention-days: 14
+          if-no-files-found: error
