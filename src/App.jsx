@@ -183,7 +183,7 @@ function AppContent() {
           ) : !isAuthenticated ? (
             <Route path="*" element={restoreFailed ? (
               <main className="mx-auto grid min-h-screen max-w-lg place-content-center gap-4 px-6 text-center">
-                <p role="alert">No se pudo cargar tu perfil.</p>
+                <p role="alert" className="text-destructive">No se pudo cargar tu perfil.</p>
                 <button type="button" className="min-h-11 rounded-lg border px-4" onClick={retrySession}>Volver a intentar</button>
                 <button type="button" className="min-h-11 underline" onClick={logout}>Usar otra cuenta</button>
               </main>
