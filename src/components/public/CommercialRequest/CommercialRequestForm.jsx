@@ -210,13 +210,13 @@ const Welcome = ({ onStart, content = WELCOME }) => (
   </div>
 );
 
-const Thanks = ({ answers, result, agencyName }) => {
+const Thanks = ({ answers, result, agencyName, demo }) => {
   const services = selectedServices(answers).map(value => SERVICE_CATEGORIES.find(item => item.value === value)?.label).filter(Boolean);
   return (
     <div className="space-y-6 text-center" data-request-thanks>
       <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-primary text-white shadow-md shadow-brand-cyan/25"><CheckCircle2 className="h-8 w-8" /></span>
       <h1 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">{THANKS.title}</h1>
-      <p className="mx-auto max-w-xl text-base leading-7 text-zinc-600 dark:text-zinc-300">{THANKS.body}</p>
+      <p className="mx-auto max-w-xl text-base leading-7 text-zinc-600 dark:text-zinc-300">{demo ? 'Tu solicitud de práctica ya está disponible en el CRM de Agencia Faro.' : THANKS.body}</p>
       {services.length > 0 && (
         <div className="flex flex-wrap justify-center gap-2">
           {services.map(label => <span key={label} className="rounded-full border border-brand-green/30 bg-brand-green/10 px-3 py-1 text-xs font-semibold text-brand-green-deep dark:text-brand-green">{label}</span>)}
@@ -236,7 +236,7 @@ const Thanks = ({ answers, result, agencyName }) => {
  * `onSubmit(answers)` must resolve with { reference } or throw with a readable message.
  */
 export default function CommercialRequestForm({ onSubmit, initialAnswers = null, policy = null, agencyName }) {
-  const draftKey = policy ? JSON.stringify(['commercial-request', agencyName]) : DRAFT_KEY;
+  const draftKey = policy?.demo ? 'faro-commercial-demo' : policy ? JSON.stringify(['commercial-request', agencyName]) : DRAFT_KEY;
   const notice = policy ? JSON.stringify(policy) : null;
   const draft = useRef(initialAnswers ? null : readDraft(draftKey, notice)).current;
   const [answers, setAnswers] = useState(() => initialAnswers || draft?.answers || {});
@@ -322,13 +322,13 @@ export default function CommercialRequestForm({ onSubmit, initialAnswers = null,
         {screen === 'welcome' && (
           <motion.div key="welcome" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.25 }}>
             <Welcome content={policy ? {
-              title: 'Cuéntanos qué necesitas', paragraphs: [], closing: `Completa la solicitud para que ${agencyName} pueda preparar una propuesta y contactarte.`
+              title: 'Cuéntanos qué necesitas', paragraphs: [], closing: policy.demo ? 'Prueba el recorrido comercial con datos inventados. Las respuestas se guardan en el CRM de la demo.' : `Completa la solicitud para que ${agencyName} pueda preparar una propuesta y contactarte.`
             } : WELCOME} onStart={() => { setDirection(1); setScreen('step'); setStepIndex(0); }} />
           </motion.div>
         )}
         {screen === 'thanks' && (
           <motion.div key="thanks" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={{ duration: 0.25 }}>
-            <Thanks answers={answers} result={result} agencyName={policy ? agencyName : null} />
+            <Thanks answers={answers} result={result} demo={policy?.demo} agencyName={policy ? agencyName : null} />
           </motion.div>
         )}
         {screen === 'step' && step && (

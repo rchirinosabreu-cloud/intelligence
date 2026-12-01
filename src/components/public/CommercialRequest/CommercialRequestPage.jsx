@@ -54,9 +54,9 @@ export default function CommercialRequestPage() {
       <main className="mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
         {config?.available ? <>
           <CommercialRequestForm key={JSON.stringify(config.policy)} onSubmit={submit} policy={config.policy} agencyName={agency.name} />
-          <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+          {!config.policy?.demo && <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-5 text-zinc-500 dark:text-zinc-400">
             Usaremos estos datos únicamente para preparar tu propuesta y contactarte. {config.policy?.controller || 'Brain Studio Agencia Creativa S.A.S.'}
-          </p>
+          </p>}
         </> : <section className="mx-auto max-w-3xl space-y-4" aria-live="polite">
           <h1 className="text-2xl font-semibold">{config ? 'Solicitud comercial no disponible' : 'Cargando la solicitud…'}</h1>
           {config && <button type="button" className="min-h-11 underline" onClick={refresh}>Volver a comprobar</button>}

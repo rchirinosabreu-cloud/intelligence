@@ -73,6 +73,7 @@ export const receiveCommercialRequest = async (db, payload = {}, {
     throw new CommercialRequestError('El aviso de privacidad ha cambiado. Actualiza el formulario y revisa el consentimiento.', null, 409);
   }
   const answers = sanitizeAnswers(payload.answers);
+  if (config.policy?.demo) delete answers.dataAuthorization;
   const errors = validateAnswers(answers, config.policy);
   if (Object.keys(errors).length > 0) throw new CommercialRequestError('Faltan datos o hay campos con formato inválido.', errors);
 
@@ -86,7 +87,9 @@ export const receiveCommercialRequest = async (db, payload = {}, {
       locale: typeof payload.meta.locale === 'string' ? payload.meta.locale.slice(0, 20) : null
     } : {}),
     // Prueba de la autorización de datos: cuándo y con qué versión de la política.
-    dataAuthorization: draft.request.dataAuthorization
+    ...(config.policy?.demo
+      ? { demoAcknowledgement: { version: config.policy.version, acknowledgedAt: now.toISOString() } }
+      : { dataAuthorization: draft.request.dataAuthorization })
   };
 
   return db.$transaction(async tx => {

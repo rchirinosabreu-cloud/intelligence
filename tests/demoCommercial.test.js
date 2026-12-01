@@ -10,10 +10,12 @@ const reference = new Date('2026-01-01T02:00:00Z');
 test('la solicitud del colegio ficticio pasa la validación del formulario y se conserva en su fecha original', () => {
     const lead = buildDemoDataset({ now: reference }).leads.find(row => row.stage === 'CITA_SOLICITADA');
     const request = buildDemoRequest({ ...lead, id: 'oportunidad-del-colegio' });
-    assert.deepEqual(validateAnswers(request.answers), {});
+    assert.deepEqual(Object.keys(validateAnswers(request.answers)), ['dataAuthorization']);
     assert.equal(request.answers.company, lead.company);
     assert.equal(request.receivedAt, lead.enteredAt);
-    assert.equal(request.meta.dataAuthorization.grantedAt, lead.enteredAt.toISOString());
+    assert.equal(request.meta.synthetic, true);
+    assert.equal(request.meta.dataAuthorization, undefined);
+    assert.equal(request.answers.dataAuthorization, undefined);
     assert.ok(request.suggestedItems.some(row => row.name === 'Estrategia de contenidos'));
 });
 

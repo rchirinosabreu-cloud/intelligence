@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { receiveCommercialRequest } from '../../src/services/commercialRequestService.js';
+import { normalizeCompanyKey } from '../../src/services/crmService.js';
 import { createFinancialRecord } from '../../src/services/financialRecordService.js';
 import { buildLeadDraft } from '../../src/lib/commercialRequestForm.js';
 import { buildNewQuotationValidity, calculateQuotationTotals, prepareQuotationItems } from '../../src/services/quotationDomainService.js';
@@ -27,11 +27,11 @@ export function buildDemoRequest(lead) {
         location: 'Bogotá, Colombia', need: lead.serviceInterest, hasKeyDate: 'NO', startWhen: 'ASAP',
         services: ['MARKETING'], 'mkt.needs': ['ESTRATEGIA'], 'mkt.mode': 'CAMPANA',
         'event.related': 'NO', 'amc.interest': 'NO', 'budget.has': 'NO', stage: 'PRONTO',
-        'decision.others': 'NO', 'proposal.when': 'ASAP', source: 'OTRO', workedBefore: 'NO', dataAuthorization: true
+        'decision.others': 'NO', 'proposal.when': 'ASAP', source: 'OTRO', workedBefore: 'NO'
     };
     const { request } = buildLeadDraft(answers, { receivedAt: lead.enteredAt });
-    return { leadId: lead.id, version: request.version, answers, services: request.services, suggestedItems: request.suggestedItems,
-        receivedAt: lead.enteredAt, meta: { dataAuthorization: request.dataAuthorization, source: 'demo' } };
+    return { version: request.version, answers, services: request.services, suggestedItems: request.suggestedItems,
+        receivedAt: lead.enteredAt, meta: { source: 'demo', synthetic: true } };
 }
 
 function buildQuotation(offer, lead, services) {
@@ -65,7 +65,7 @@ async function seedOffers(prisma, dataset) {
         const lead = leads.find(row => row.stage === offer.stage);
         if (!lead) throw new Error(`Falta la oportunidad ficticia de la etapa ${offer.stage}.`);
         const quote = await prisma.quotation.create({ data: buildQuotation(offer, lead, services) });
-        if (offer.status === 'BORRADOR') await prisma.crmRequest.create({ data: buildDemoRequest(lead) });
+        if (offer.status === 'BORRADOR') await prisma.crmRequest.create({ data: { ...buildDemoRequest(lead), leadId: lead.id } });
         else await prisma.crmLead.update({ where: { id: lead.id }, data: { quotationId: quote.id, quotedValue: quote.total_amount } });
         if (offer.status === 'APROBADA') approved = quote;
     }
@@ -88,11 +88,13 @@ export async function seedDemoCommercial(context) {
     const { prisma, dataset, accounts, admin, accountant, thirdParties } = context;
     const newLead = { company: 'Vivero Nube Clara', contactName: 'Alicia Montes', email: 'alicia@nubeclara.test',
         phone: '+57 300 000 0120', serviceInterest: 'Presentar las nuevas colecciones del vivero en redes.', enteredAt: dataset.now };
-    const { answers } = buildDemoRequest(newLead);
-    const policy = { version: 'demo-1', controller: dataset.agency.name, url: '/privacidad',
-        consentText: 'Autorización de ejemplo para la solicitud comercial ficticia de Agencia Faro.' };
-    await receiveCommercialRequest(prisma, { answers, policyVersion: policy.version, meta: { source: 'demo' } },
-        { now: dataset.now, ownerName: context.members.daniel.name, config: { available: true, policy } });
+    const request = buildDemoRequest(newLead);
+    const { lead } = buildLeadDraft(request.answers, { receivedAt: dataset.now });
+    await prisma.crmLead.create({ data: {
+        ...lead, companyKey: normalizeCompanyKey(lead.company), stage: 'POR_GESTIONAR', enteredAt: dataset.now,
+        ownerId: context.members.daniel.id, nextFollowUpAt: new Date(`${lead.nextFollowUpAt}T00:00:00Z`),
+        request: { create: request }, activities: { create: { type: 'NOTA', occurredAt: dataset.now, note: 'Solicitud ficticia para practicar el primer contacto comercial.' } }
+    } });
     await prisma.teamMember.updateMany({ where: { id: context.members.natalia.id, areas: { isEmpty: true } }, data: { areas: ['ADMINISTRATIVA'] } });
     await prisma.teamMember.updateMany({ where: { id: context.members.valentina.id, areas: { isEmpty: true } }, data: { areas: ['DIRECCION'] } });
     const approved = await seedOffers(prisma, dataset);
