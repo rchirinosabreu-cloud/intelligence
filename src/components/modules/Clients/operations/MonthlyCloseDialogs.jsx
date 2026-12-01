@@ -204,7 +204,8 @@ export function CloseDialog({ month, monthlyReport, onClose, onConfirm }) {
                         {month.services ? 'Confirmar el cierre deja el mes como revisado: servicios, jornadas y pendientes.' : `${complete ? '' : `${preview.published} de ${preview.quota} publicadas. `}${closeSummaryText(preview)}`}
                     </p>
                     <label className="block space-y-1.5 text-sm"><span className="block">Nota <span className="text-zinc-400">(opcional)</span></span>
-                        <input className={FIELD} maxLength={CLOSE_NOTE_MAX} value={note} data-close-note placeholder="Por ejemplo: el cliente pidió mover dos piezas a noviembre"
+                        {/* Un espacio para escribir de verdad (Rodny, 1 de diciembre de 2026: «como el triple de alto»). */}
+                        <textarea className={cn(FIELD, 'min-h-[7.5rem] resize-y')} rows={4} maxLength={CLOSE_NOTE_MAX} value={note} data-close-note placeholder="Por ejemplo: el cliente pidió mover dos piezas a noviembre"
                             onChange={(event) => { setNote(event.target.value); setProblem(''); }} />
                     </label>
                     {problem && <p role="alert" className="brain-destructive-text text-destructive text-sm">{problem}</p>}
