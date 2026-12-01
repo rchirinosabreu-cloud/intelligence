@@ -24,6 +24,7 @@ import ServiceCatalogModal from './ServiceCatalogModal';
 import ProposalDetailsEditor, { ExecutionEditor, ProposalRichField, proposalInput } from './ProposalDetailsEditor';
 import { formatHoursLimit, normalizeProposalDetails, plainTextToProposalHtml } from '@/services/quotationProposalDetails';
 import { catalogServiceHtml } from '@/services/serviceCatalogDescription';
+import QuotationMonthlyLine from './QuotationMonthlyLine';
 import { QuotationValidationError, calculateQuotationEconomics, calculateQuotationTotals, clampQuotationDuration, normalizeQuotationItemTitle, quotationTaxExemptionReason } from '@/services/quotationDomainService';
 import { matchesServiceSearch } from '@/utils/serviceCatalogSearch';
 
@@ -978,7 +979,7 @@ const QuotationForm = () => {
                                 <p className="text-xs font-medium text-primary">Valor de la opción activa</p>
                                 <div className="flex justify-between text-base font-bold"><span>{activeScenario?.name}</span><span className="text-primary">{formatCurrency(activeScenarioTotals.totalAmount)}</span></div>
                                 <div className="space-y-2 border-t border-zinc-100 pt-3 text-xs dark:border-zinc-800">
-                                    {activeScenarioTotals.monthlySubtotal > 0 && <div className="flex justify-between"><span className="text-zinc-500">Mensual</span><span>{formatCurrency(activeScenarioTotals.monthlySubtotal)}</span></div>}
+                                    <QuotationMonthlyLine totals={activeScenarioTotals} format={formatCurrency} label="Mensual" />
                                     {activeScenarioTotals.monthlySubtotal > 0 && durationMonths > 1 && <div className="flex justify-between"><span className="text-zinc-500">{durationMonths} meses × mensualidad</span><span>{formatCurrency(activeScenarioTotals.monthlySubtotal * durationMonths)}</span></div>}
                                     {activeScenarioTotals.oneTimeSubtotal > 0 && <div className="flex justify-between"><span className="text-zinc-500">Pagos únicos</span><span>{formatCurrency(activeScenarioTotals.oneTimeSubtotal)}</span></div>}
                                     {activeScenarioTotals.discountAmount > 0 && <div className="flex justify-between text-brand-magenta-deep dark:text-brand-magenta-soft"><span>{activeScenario?.discountLabel || 'Descuento'}</span><span>-{formatCurrency(activeScenarioTotals.discountAmount)}</span></div>}
@@ -989,10 +990,7 @@ const QuotationForm = () => {
                                 <p className="text-xs leading-4 text-zinc-500">La propuesta no mostrará un total general. El valor definitivo se calculará cuando el cliente elija una opción.</p>
                             </div>
                         ) : <div className="space-y-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-                            <div className="flex justify-between text-xs">
-                                <span className="text-zinc-500">{totals.monthlySubtotal > 0 ? "Inversión mensual" : "Servicios recurrentes"}</span>
-                                <span className="font-medium">{totals.monthlySubtotal > 0 ? formatCurrency(totals.monthlySubtotal) : "No incluidos"}</span>
-                            </div>
+                            <QuotationMonthlyLine totals={totals} format={formatCurrency} emptyLabel="Servicios recurrentes" />
                             {totals.monthlySubtotal > 0 && durationMonths > 1 && <div className="flex justify-between text-xs"><span className="text-zinc-500">{durationMonths} meses × mensualidad</span><span className="font-medium">{formatCurrency(totals.monthlySubtotal * durationMonths)}</span></div>}
                             {totals.oneTimeSubtotal > 0 && <div className="flex justify-between text-xs"><span className="text-zinc-500">Servicios de pago único</span><span className="font-medium">{formatCurrency(totals.oneTimeSubtotal)}</span></div>}
                             {totals.discountAmount > 0 && <div className="flex justify-between text-xs text-brand-magenta-deep dark:text-brand-magenta-soft"><span>{discountLabel || 'Descuento'}</span><span className="font-medium">-{formatCurrency(totals.discountAmount)}</span></div>}
