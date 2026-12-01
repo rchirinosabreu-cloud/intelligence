@@ -44,6 +44,9 @@ test('las instrucciones fijan lo que Bria no hace y no cambian entre mensajes', 
   assert.match(text, /Los precios y lo que incluyen van en prosa, nunca en viñetas/);
   assert.match(text, /nunca por debajo ni por encima de lo que establece/);
   assert.equal(text, agentInstructions({ agencyName: 'Agencia Uno' }));
+  // 1 de diciembre de 2026: narrativo, pero breve y directo.
+  assert.match(text, /Sé breve y directa/);
+  assert.match(text, /dos a cuatro frases, hasta 450 caracteres/);
   assert.deepEqual(AGENT_OUTPUT_SCHEMA.required, ['reply', 'handoff', 'handoffReason', 'brief']);
 });
 
