@@ -253,3 +253,26 @@ test('scenario PDF shows each discounted three-month option independently', asyn
   assert.match(text, /3 meses/i);
   assert.doesNotMatch(text, /INVERSIÓN TOTAL\s+\$\s*0/i);
 });
+
+// Rodny, 1 de diciembre de 2026: al expedir la propuesta el descuento solo se veía en el resumen del final; cada
+// servicio dice ahora su valor descontado y, tachado, el de antes.
+test('con descuento cada servicio muestra su valor descontado y el de antes', async () => {
+  const discounted = { ...quotation, discount_type: 'PERCENTAGE', discount_value: 10, duration_months: 12, items: [{ ...quotation.items[0], billingType: 'MONTHLY' }] };
+  const parser = new PDFParse({ data: generateQuotationPdfBuffer(discounted, issuer) });
+  const { text } = await parser.getText();
+  await parser.destroy();
+  assert.match(text, /2\.250\.000/);
+  assert.match(text, /Antes \$\s?2\.500\.000/);
+  const rich = { ...discounted, items: [{ ...discounted.items[0], descriptionHtml: '<p>Con formato</p>' }] };
+  const richParser = new PDFParse({ data: generateQuotationPdfBuffer(rich, issuer) });
+  const richText = (await richParser.getText()).text;
+  await richParser.destroy();
+  assert.match(richText, /Antes \$\s?2\.500\.000 · 1 unidad\(es\) · Mensual/);
+});
+
+test('sin descuento el servicio no dice «Antes»', async () => {
+  const parser = new PDFParse({ data: generateQuotationPdfBuffer(quotation, issuer) });
+  const { text } = await parser.getText();
+  await parser.destroy();
+  assert.doesNotMatch(text, /Antes \$/);
+});

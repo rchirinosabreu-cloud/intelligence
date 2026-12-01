@@ -108,6 +108,7 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
     // solo el ahorro del año entero.
     const showMonthlyDiscount = displayedAmounts.monthlySubtotal > 0 && displayedAmounts.discountAmount > 0 && displayedAmounts.monthlyAfterDiscount < displayedAmounts.monthlySubtotal;
     const hideItemPrices = Boolean(details?.hideItemPrices);
+    const itemRatio = quotationAmounts.discountAmount > 0 && quotationAmounts.grossSubtotal > 0 ? quotationAmounts.subtotal / quotationAmounts.grossSubtotal : 1;
     const heroMonthly = scenarios.length === 0 && quotationAmounts.monthlySubtotal > 0 ? quotationAmounts : null;
 
     return (
@@ -240,7 +241,9 @@ export const QuotationClientView = ({ quotation, preview = false, onAccept = () 
                                                 </div>
                                                 {!hideItemPrices && <div className="border-t border-zinc-100 pt-4 text-left sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 sm:text-right dark:border-zinc-800">
                                                     <p className="text-xs font-medium text-zinc-400">{Number(item.quantity)} {Number(item.quantity) === 1 ? 'unidad' : 'unidades'}</p>
-                                                    <p className="mt-1 text-xl font-bold">{formatCurrency(Number(item.price) * Number(item.quantity))}</p>
+                                                    {/* Con descuento, el valor de cada servicio ya descontado y el de antes tachado (Rodny, 1 de diciembre de 2026). */}
+                                                    {itemRatio < 1 && Number(item.price) > 0 ? <p className="mt-1" data-item-discount><span className="block text-xl font-bold text-brand-green-deep dark:text-brand-green">{formatCurrency(Math.round(Number(item.price) * Number(item.quantity) * itemRatio * 100) / 100)}</span><span className="text-xs text-zinc-400 line-through">{formatCurrency(Number(item.price) * Number(item.quantity))}</span></p>
+                                                        : <p className="mt-1 text-xl font-bold">{formatCurrency(Number(item.price) * Number(item.quantity))}</p>}
                                                     <p className="mt-1 text-xs font-medium text-zinc-400">{item.billingType === 'ONE_TIME' ? 'Pago único' : 'Pago mensual'}</p>
                                                 </div>}
                                             </div>
