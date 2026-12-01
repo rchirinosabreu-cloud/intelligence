@@ -60,6 +60,8 @@ const pieces = (count) => `${count} ${count === 1 ? 'pieza' : 'piezas'}`;
 /** «Quedaron 2 piezas por publicar y el informe en revisión», para la tarjeta y el historial. */
 export const closeSummaryText = (snapshot) => {
     if (!snapshot) return '';
+    // Un cliente de servicios no tiene piezas contratadas: su cierre solo dice que el mes quedó revisado.
+    if (!snapshot.quota && !snapshot.published && !snapshot.report) return 'Mes revisado.';
     const parts = [];
     if (snapshot.missing > 0) parts.push(`${pieces(snapshot.missing)} por publicar`);
     if (snapshot.report && snapshot.report !== 'ENVIADO') parts.push(`el informe ${reportStatusLabel(snapshot.report).toLowerCase()}`);

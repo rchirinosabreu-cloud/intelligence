@@ -274,7 +274,7 @@ function NoticeBody({ notice, leaving = false, onDecided, onRefresh, onHeightCha
                   </NoticeButton>
                 ) : isCycle ? (
                   <NoticeButton primary disabled={busy} data-notice-action="open-cycle" onClick={() => navigateFrom(notice.url || '/financiero?tab=cartera')}>
-                    {policy.openLabel}
+                    {notice.actionLabel || policy.openLabel}
                   </NoticeButton>
                 ) : noticeAllows(notice, 'follow-up') ? (
                   <NoticeButton primary disabled={busy} data-notice-action="follow-up" onClick={() => openOptions('channels', 'follow-up')}>

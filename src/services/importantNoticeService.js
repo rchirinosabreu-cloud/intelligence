@@ -18,8 +18,9 @@ import { userHasArea, userCanReceiveFinancialNotices } from './teamAreaService.j
 import { collectionStillDue, collectionNoticeReceivableIds } from './collectionState.js';
 import { hasCollectionActivitySince, recordCollectionActivity } from './collectionActivityService.js';
 import { NOTICE_ARCHIVE_OUTCOME, isFollowUpChannel, isReviewOutcome, pickCurrentNotice, snoozeUntil } from '../lib/importantNotices.js';
-import { isPlanNotice, parsePlanSubject, planNoticeText, isClosing } from '../lib/planCloseNotices.js';
-import { isCycleNotice, parseCycleSubject, billingPendingNotice } from '../lib/contractCycleAlerts.js';
+import { isPlanNotice, parsePlanSubject, planNoticeText, isClosing, planDigestClients, planDigestUrl } from '../lib/planCloseNotices.js';
+import { digestNames } from '../lib/digestNames.js';
+import { isCycleNotice, parseCycleSubject, billingPendingNotice, parseRenewalDigestSubject, isBillingDigestSubject, renewalDigestText, renewalDigestUrl } from '../lib/contractCycleAlerts.js';
 import { issuedMonthsByClient, clientCycleBilled } from './cycleBillingState.js';
 import { isAdNotice } from '../lib/adBudgetNotices.js';
 import { clientOperationPlanPath } from '../lib/clientOperationAlerts.js';
@@ -50,6 +51,7 @@ const serialize = (notice, receivableIds, operation, sourceRevision) => ({
     ...(sourceRevision ? { sourceRevision } : {}),
     ...(operation?.continuity ? { continuity: { ...operation.continuity, clientId: operation.clientId } } : {}),
     ...(isOperationalNotice(notice) ? { operational: true, acknowledge: operationalNoticeAcknowledges(notice), actionLabel: 'Revisar operación' } : {}),
+    ...(parseRenewalDigestSubject(notice.subjectId) ? { actionLabel: 'Ver los clientes' } : isBillingDigestSubject(notice.subjectId) ? { actionLabel: 'Ver sus cuentas' } : {}),
     // El ciclo del aviso del cierre, para que su botón abra la confirmación de ese cierre en la ficha.
     ...(cycleStartOf(notice) ? { cycleStart: cycleStartOf(notice) } : {})
 });
@@ -161,7 +163,8 @@ const planStillPending = async (db, notice, overduePlans, now, coveredCycles = n
     if (!rows.length) return {reason:'FUENTE_ACTUALIZADA'};
     const today = new Date(now.getTime()-5*3600*1000).toISOString().slice(0,10);
     if (subject) return { refresh: {...planNoticeText({...rows[0],closing:isClosing(rows[0].cycle,today)}),url:rows[0].planUrl || clientOperationPlanPath(rows[0],rows[0].cycle)} };
-    return {refresh:{label:'Parrillas · Períodos pendientes',message:`${rows.length === 1 ? '1 período tiene' : `${rows.length} períodos tienen`} piezas que pasaron su fecha y siguen sin publicar.`,url:'/parrillas'}};
+    const clients = planDigestClients(rows);
+    return {refresh:{label:'Parrillas · Períodos pendientes',message:`${rows.length === 1 ? '1 período tiene' : `${rows.length} períodos tienen`} piezas que pasaron su fecha y siguen sin publicar: ${digestNames(clients.map(client => client.name))}.`,url:planDigestUrl(clients.map(client => client.id))}};
 };
 
 // ¿La oportunidad sigue esperando al cliente y nadie registró una gestión desde que salió el aviso? Si no, por qué.
@@ -198,9 +201,12 @@ const billingStillPending = async (db, notice) => {
     const issued = await issuedMonthsByClient(db, contracts.map(contract => contract.clientId), today);
     const pending = rows.filter(row => byId.has(row.contractId) && !clientCycleBilled(issued, byId.get(row.contractId).clientId, row.cycleKey));
     if (!pending.length) return { reason: 'FACTURADO', subject: subject ? byId.get(rows[0].contractId)?.client?.name || null : null };
-    if (subject || pending.length === rows.length) return null;
-    const next = billingPendingNotice(pending.map(row => byId.get(row.contractId).client?.name || 'un cliente'), today);
-    return next.label === notice.label && next.message === notice.message ? null : { refresh: next };
+    if (subject) return null;
+    // El resumen nombra las que siguen sin emitir y su botón abre Cartera solo con ellas (1 de diciembre de 2026).
+    const clients = [...new Map(pending.map(row => byId.get(row.contractId)).map(contract => [contract.clientId, { id: contract.clientId, name: contract.client?.name || 'un cliente' }])).values()]
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const next = billingPendingNotice(clients, today);
+    return next.label === notice.label && next.message === notice.message && next.url === notice.url ? null : { refresh: next };
 };
 
 // Un proyecto entregado (30 de noviembre de 2026): se cae al deshacer la entrega o al emitir después una cuenta de
@@ -214,6 +220,27 @@ const deliveryStillPending = async (db, notice) => {
     return issued ? { reason: 'FACTURADO', subject: project.title } : null;
 };
 
+// El resumen de renovaciones (Elisa, 1 de diciembre de 2026) relee los contratos de su pase: dice cuáles siguen sin
+// renovar, su botón abre Operación con esos clientes y se cae solo cuando ya no queda ninguno.
+const renewalDigestStillPending = async (db, notice) => {
+    const digest = parseRenewalDigestSubject(notice.subjectId);
+    if (!digest || typeof db.contractCycleAlert?.findMany !== 'function' || typeof db.clientContract?.findMany !== 'function') return null;
+    const created = new Date(notice.createdAt).getTime();
+    const rows = (await db.contractCycleAlert.findMany({ where: { step: digest.step, sentAt: { gte: new Date(created - BILLING_PASS_MS) } }, select: { contractId: true, sentAt: true } }))
+        .filter(row => Math.abs(new Date(row.sentAt).getTime() - created) <= BILLING_PASS_MS);
+    if (!rows.length) return null;
+    const contracts = await db.clientContract.findMany({ where: { id: { in: rows.map(row => row.contractId) } },
+        select: { id: true, clientId: true, status: true, startDate: true, renewalDecision: true, client: { select: { name: true, isArchived: true } } } });
+    const live = contracts.filter(contract => contract.status === 'ACTIVO' && !contract.client?.isArchived && contract.renewalDecision !== 'NO_RENOVAR');
+    const later = live.length ? await db.clientContract.findMany({ where: { clientId: { in: live.map(contract => contract.clientId) }, status: 'ACTIVO' }, select: { id: true, clientId: true, startDate: true } }) : [];
+    const pending = live.filter(contract => !later.some(next => next.clientId === contract.clientId && next.id !== contract.id && new Date(next.startDate) > new Date(contract.startDate)));
+    if (!pending.length) return { reason: 'CONTRATO_ACTUALIZADO', subject: null };
+    const clients = pending.map(contract => ({ id: contract.clientId, name: contract.client?.name || 'un cliente' }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const next = { label: `Renovaciones · ${clients.length} ${clients.length === 1 ? 'contrato' : 'contratos'}`, message: renewalDigestText(digest.step, clients), url: renewalDigestUrl(clients.map(client => client.id)) };
+    return next.label === notice.label && next.message === notice.message && next.url === notice.url ? null : { refresh: next };
+};
+
 const cycleStillNeeded = async (db, notice) => {
     if (db.user?.findUnique) {
         const user = await db.user.findUnique({ where: { id: notice.userId }, select: { isActive: true, role: true, modulePermissions: true, teamMember: { select: { isActive: true } } } });
@@ -224,6 +251,7 @@ const cycleStillNeeded = async (db, notice) => {
         if (billing) return billing;
     }
     if (notice.kind === 'CICLO_ENTREGA') return deliveryStillPending(db, notice);
+    if (parseRenewalDigestSubject(notice.subjectId)) return renewalDigestStillPending(db, notice);
     const subject = parseCycleSubject(notice.subjectId);
     if (!subject || typeof db.clientContract?.findUnique !== 'function') return null;
     const contract = await db.clientContract.findUnique({

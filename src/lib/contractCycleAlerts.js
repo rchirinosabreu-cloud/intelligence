@@ -13,6 +13,7 @@
 // cierre, el del cierre hasta tres días después. Lo vencido no se avisa: un contrato que ya terminó lo dice el semáforo.
 // La regla es pura; quién recibe y qué ya se avisó lo decide `contractCycleAlertService`.
 import { MONTH_NAMES, cycleForDate, previousCycle } from './clientOperations.js';
+import { digestNames } from './digestNames.js';
 
 // Cerrar bien el mes es de las dos personas a cargo de la cuenta (Rodny, 30 de octubre de 2026: «debería aparecerle al
 // PM y al CM, las mismas porque, en tal caso, las dos son responsables»). El informe sigue siendo del project manager y
@@ -123,28 +124,73 @@ export const cycleBandNotice = (alert, contract, { clientName, operationUrl } = 
     const name = clientName || 'un cliente';
     if (alert.step === 'FACTURACION') return {
         kind, level: 'IMPORTANTE', subjectId: `CICLO:${contract.id}`, label: `Facturación · ${name}`,
-        message: cycleAlertText(alert, name), url: CYCLE_BILLING_URL
+        message: cycleAlertText(alert, name), url: digestClientsUrl('FACTURACION', [contract.clientId])
     };
     return {
         kind, level: alert.step === 'RENOVACION_15' ? 'IMPORTANTE' : 'SEGUIMIENTO', subjectId: `RENOV:${contract.id}`,
         label: `Renovación · ${name}`, message: cycleAlertText(alert, name), url: operationUrl || '/clientes'
     };
 };
+export { digestNames };
+// Cada resumen dice cuáles son y su botón abre la lista solo con esas cuentas (Elisa y Rodny, 1 de diciembre de 2026:
+// «las notificaciones no me llevan a ver lo que notifican. ¿Cuáles son esos 5 clientes?»). La facturación abre Cartera;
+// lo demás, Operación de clientes.
+const uniqueIds = (ids) => [...new Set(ids.filter(Boolean))].join(',');
+export const digestClientsUrl = (step, clientIds = []) => {
+    const ids = uniqueIds(clientIds);
+    const base = step === 'FACTURACION' ? CYCLE_BILLING_URL : '/clientes?tab=operacion';
+    return ids ? `${base}&clientes=${ids}` : base;
+};
+export const renewalDigestUrl = (clientIds) => digestClientsUrl('RENOVACION_30', clientIds);
+export const renewalDigestText = (step, clients) => {
+    const names = digestNames(clients.map((client) => client.name || 'un cliente'));
+    const days = step === 'RENOVACION_15' ? 15 : 30;
+    if (clients.length === 1) return `El contrato de ${names} termina en menos de ${days} días: ${step === 'RENOVACION_15' ? 'su renovación sigue pendiente' : 'activa su renovación'}.`;
+    return step === 'RENOVACION_15'
+        ? `${clients.length} contratos terminan en menos de 15 días y su renovación sigue pendiente: ${names}.`
+        : `${clients.length} contratos terminan en menos de 30 días: ${names}. Activa su renovación.`;
+};
+/** El texto de un resumen con los nombres de sus cuentas. */
+export const namedDigestText = (step, clients) => {
+    const count = clients.length;
+    const names = digestNames(clients.map((client) => client.name || 'un cliente'));
+    switch (step) {
+        case 'REVISION': return `${count} cuentas cierran el mes en tres días: ${names}. Revisa contenidos, jornadas y pendientes.`;
+        case 'INFORME': return `${count} cuentas cierran el mes en dos días: ${names}. Prepara sus informes.`;
+        case 'FACTURACION': return count === 1
+            ? `La cuenta de cobro de ${names} sigue sin emitir: revisa su facturación.`
+            : `${count} cuentas están cerrando el mes sin su cuenta de cobro emitida: ${names}.`;
+        case 'CIERRE': return `${count} cuentas cerraron el mes: ${names}. Consolida entregables e informes.`;
+        case 'RENOVACION_30': case 'RENOVACION_15': return renewalDigestText(step, clients);
+        default: return cycleDigestText(step, count);
+    }
+};
+/** Lo que dice la campana en un resumen: los nombres y el enlace a esas cuentas, si se conocen todas. */
+export const cycleDigest = (step, clients) => (clients.length && clients.every((client) => client.id)
+    ? { message: namedDigestText(step, clients), url: digestClientsUrl(step, clients.map((client) => client.id)) }
+    : { message: cycleDigestText(step, clients.length), url: step === 'FACTURACION' ? CYCLE_BILLING_URL : '/clientes?tab=operacion' });
+export const parseRenewalDigestSubject = (subjectId) => {
+    const match = /^RENOV:RESUMEN:(RENOVACION_\d+):(\d{4}-\d{2})$/.exec(String(subjectId || ''));
+    return match ? { step: match[1], month: match[2] } : null;
+};
+export const isBillingDigestSubject = (subjectId) => /^CICLO:RESUMEN:/.test(String(subjectId || ''));
 /** Más de tres del mismo paso en un pase: un solo aviso en la banda, uno por mes de Bogotá. */
-export const cycleBandDigest = (step, count, today) => {
+export const cycleBandDigest = (step, count, today, clients = []) => {
     const kind = CYCLE_BAND_KINDS[step];
     if (!kind) return null;
     const month = String(today).slice(0, 7);
-    return step === 'FACTURACION'
-        ? { kind, level: 'IMPORTANTE', subjectId: `CICLO:RESUMEN:${month}`, label: `Facturación · ${count} cuentas`, message: cycleDigestText(step, count), url: CYCLE_BILLING_URL }
-        : { kind, level: step === 'RENOVACION_15' ? 'IMPORTANTE' : 'SEGUIMIENTO', subjectId: `RENOV:RESUMEN:${step}:${month}`, label: `Renovaciones · ${count} contratos`, message: cycleDigestText(step, count), url: '/clientes' };
+    const named = clients.length === count ? cycleDigest(step, clients) : cycleDigest(step, Array.from({ length: count }, () => ({})));
+    if (step === 'FACTURACION') return { kind, level: 'IMPORTANTE', subjectId: `CICLO:RESUMEN:${month}`, label: `Facturación · ${count} cuentas`, ...named };
+    return {
+        kind, level: step === 'RENOVACION_15' ? 'IMPORTANTE' : 'SEGUIMIENTO', subjectId: `RENOV:RESUMEN:${step}:${month}`, label: `Renovaciones · ${count} contratos`, ...named
+    };
 };
 
 /** El resumen de facturación cuando ya se emitieron algunas: con una sola, su nombre. */
-export const billingPendingNotice = (names, today) => {
-    if (names.length === 1) return { label: `Facturación · ${names[0]}`, message: `La cuenta de cobro de ${names[0]} sigue sin emitir: revisa su facturación.` };
-    const digest = cycleBandDigest('FACTURACION', names.length, today);
-    return { label: digest.label, message: digest.message };
+export const billingPendingNotice = (clients, today) => {
+    if (clients.length === 1) return { label: `Facturación · ${clients[0].name}`, ...cycleDigest('FACTURACION', clients) };
+    const digest = cycleBandDigest('FACTURACION', clients.length, today, clients);
+    return { label: digest.label, message: digest.message, url: digest.url };
 };
 
 /** Más de tres avisos del mismo paso para una persona salen en uno solo. */

@@ -114,7 +114,7 @@ function ClientPage() {
   // El informe y el cierre de un mes, en el mes en curso o en el historial (29 de octubre de 2026).
   const patchMonth = (month, patch) => update(client.id, (c) => {
     const apply = (m) => (m && m.label === month.label ? { ...m, ...patch(m) } : m);
-    return { ...c, history: (c.history || []).map(apply), cycles: { ...c.cycles, current: apply(c.cycles.current), previous: apply(c.cycles.previous) } };
+    return { ...c, history: (c.history || []).map(apply), serviceCloses: c.serviceCloses?.map(apply), cycles: { ...c.cycles, current: apply(c.cycles.current), previous: apply(c.cycles.previous) } };
   });
   const saveReport = (month, data) => patchMonth(month, (m) => {
     const sent = data.status === 'ENVIADO';

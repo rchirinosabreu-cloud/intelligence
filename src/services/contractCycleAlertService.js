@@ -7,7 +7,7 @@ import { createNotification } from './notificationService.js';
 import { activeAreaUserIds } from './teamAreaService.js';
 import { isWorkingTime } from '../lib/briaNudges.js';
 import { issuedMonthsByClient, clientCycleBilled } from './cycleBillingState.js';
-import { contractCycleAlerts, cycleAlertText, cycleDigestText, cycleBandNotice, cycleBandDigest, addDays } from '../lib/contractCycleAlerts.js';
+import { contractCycleAlerts, cycleAlertText, cycleDigest, cycleBandNotice, cycleBandDigest, digestClientsUrl, addDays } from '../lib/contractCycleAlerts.js';
 import { queueImportantNotice } from './importantNoticeService.js';
 
 export const CYCLE_CLOSE_TYPE = 'CIERRE_MENSUAL';
@@ -15,7 +15,6 @@ export const BILLING_REVIEW_TYPE = 'FACTURACION_MENSUAL';
 export const RENEWAL_TYPE = 'RENOVACION_CONTRATO';
 const CHECK_MS = 30 * 60 * 1000;
 const DIGEST_THRESHOLD = 3;
-const BILLING_URL = '/financiero?tab=cartera';
 
 const typeOf = (step) => (step === 'FACTURACION' ? BILLING_REVIEW_TYPE : step.startsWith('RENOVACION') ? RENEWAL_TYPE : CYCLE_CLOSE_TYPE);
 const bogotaToday = (now) => new Date(now.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -93,10 +92,10 @@ export const runContractCycleAlerts = async (db = prisma, { now = new Date(), no
             // El community manager de esa cuenta, sin respaldo por área: si no lo tiene, el aviso es del PM.
             const cm = contract.client?.responsible;
             if (alert.audience.includes('CM') && cm?.userId && cm.isActive !== false && !recipients.has(cm.userId)) recipients.set(cm.userId, operationUrl);
-            if (alert.audience.includes('ADMINISTRATIVA')) for (const userId of administrative) if (!recipients.has(userId)) recipients.set(userId, BILLING_URL);
+            if (alert.audience.includes('ADMINISTRATIVA')) for (const userId of administrative) if (!recipients.has(userId)) recipients.set(userId, digestClientsUrl(alert.step, [contract.clientId]));
             if (!recipients.size) log(`[Cierre mensual] ${contract.client?.name || contract.clientId}: el aviso ${alert.step} no tiene a quién llegar.`);
             const band = cycleBandNotice(alert, contract, { clientName: contract.client?.name, operationUrl });
-            for (const [userId, url] of recipients) queue(userId, alert.step, { message, url, relatedId: contract.clientId, band });
+            for (const [userId, url] of recipients) queue(userId, alert.step, { message, url, relatedId: contract.clientId, band, clientName: contract.client?.name || null });
         }
     }
 
@@ -123,11 +122,13 @@ export const runContractCycleAlerts = async (db = prisma, { now = new Date(), no
         for (const [step, items] of bySteps) {
             const type = typeOf(step);
             if (items.length > DIGEST_THRESHOLD) {
-                const bell = await deliver({ userId, type, url: type === BILLING_REVIEW_TYPE ? BILLING_URL : '/clientes', message: cycleDigestText(step, items.length) });
-                await toBand(userId, cycleBandDigest(step, items.length, today), bell);
+                const clients = items.map((item) => ({ id: item.relatedId, name: item.clientName }));
+                const digest = cycleBandDigest(step, items.length, today, clients);
+                const bell = await deliver({ userId, type, ...cycleDigest(step, clients) });
+                await toBand(userId, digest, bell);
                 continue;
             }
-            for (const { band, ...item } of items) {
+            for (const { band, clientName: _name, ...item } of items) {
                 const bell = await deliver({ userId, type, ...item });
                 await toBand(userId, band, bell);
             }
