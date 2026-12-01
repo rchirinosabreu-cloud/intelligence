@@ -17,3 +17,11 @@ test('el operador y la agencia con catálogo completo conservan el dashboard gen
     assert.equal(dashboardAccess(modules, { role: 'ADMIN' }).full, true);
   }
 });
+
+test('un recordatorio evita sugerir módulos fuera del plan aunque la cuenta admin pueda usarlos', async () => {
+  const { listDashboardReminders } = await import('../src/lib/dashboardTips.js');
+  const dashboard = { stats: { overdue: 4, returned: 1 } };
+  const options = { dashboard, user: { id: 'demo', role: 'ADMIN' }, now: new Date('2026-12-02T15:00:00Z') };
+  assert.equal(listDashboardReminders({ ...options, modules: ['parrillas'] }).length, 0);
+  assert.ok(listDashboardReminders({ ...options, modules: ['gestion'] }).some(tip => tip.moduleKey === 'gestion'));
+});

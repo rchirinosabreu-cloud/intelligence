@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import TeamAvatar from '@/components/ui/TeamAvatar';
 import ClientAvatar from '@/components/ui/ClientAvatar';
 import { useAuth } from '@/context/AuthContext';
+import { useAgency } from '@/context/AgencyContext';
+import { dashboardAccess } from '@/lib/dashboardAccess';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { cn } from '@/lib/utils';
 import { useFirstVisit } from '@/lib/firstVisit';
@@ -117,6 +119,8 @@ const EmptyState = ({ icon: Icon, title, description }) => (
 
 const Dashboard = () => {
   const { currentUser } = useAuth();
+  const agency = useAgency();
+  const access = dashboardAccess(agency.modules, currentUser);
   // La entrada escalonada solo en la primera visita de la sesión: al volver, el tablero ya aparece puesto.
   const firstVisit = useFirstVisit('dashboard');
   const navigateFrom = useNavigateFrom();
@@ -129,20 +133,22 @@ const Dashboard = () => {
 
   const queryClient = useQueryClient();
   const baseUrl = getApiBaseUrl();
-  const canViewTeamDashboards = currentUser?.role === 'ADMIN';
+  const canViewTeamDashboards = currentUser?.role === 'ADMIN' && (access.full || access.team);
   const canManageDashboard = ['ADMIN', 'PROJECT_MANAGER'].includes(currentUser?.role);
+
+  const canAssignClient = canManageDashboard && (access.full || (access.clients && access.team));
 
   const { data: teamMembers = [] } = useQuery({
     queryKey: ['dashboard-team-members'],
     queryFn: () => fetchJson(`${baseUrl}/api/team`),
-    enabled: canViewTeamDashboards || canManageDashboard,
+    enabled: canViewTeamDashboards || canAssignClient,
     staleTime: 60000
   });
 
   const { data: clients = [] } = useQuery({
     queryKey: ['dashboard-assignment-clients'],
     queryFn: () => fetchJson(`${baseUrl}/api/clients`),
-    enabled: canManageDashboard,
+    enabled: canAssignClient,
     staleTime: 60000
   });
 
@@ -165,6 +171,7 @@ const Dashboard = () => {
     [teamMembers]
   );
 
+  const visible = dashboard?.access || access;
   const selectedMember = dashboard?.member;
   const isViewingAnotherMember = Boolean(selectedMember?.userId && currentUser?.id && selectedMember.userId !== currentUser.id);
   const firstName = firstNameOf(currentUser?.name);
@@ -277,14 +284,14 @@ const Dashboard = () => {
               </Select>
             </label>
           )}
-          <Button className="gap-2 rounded-xl px-5 shadow-sm shadow-primary/15" onClick={() => navigateFrom('/gestion')}>
+          {(access.full || access.tasks) && <Button className="gap-2 rounded-xl px-5 shadow-sm shadow-primary/15" onClick={() => navigateFrom('/gestion')}>
             Ver gestión
             <ArrowUpRight className="w-4 h-4" />
-          </Button>
+          </Button>}
         </div>
       </motion.header>
 
-      {isLoading ? (
+      {(isLoading || (!error && !dashboard)) ? (
         <div className="h-96 flex items-center justify-center">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
@@ -297,7 +304,7 @@ const Dashboard = () => {
       ) : (
         <>
           {/* Always one row: five equal tiles on wide screens, horizontal scroll on narrow ones. */}
-          <motion.section
+          {(access.full || visible.tasks) && <motion.section
             variants={item}
             aria-label="Resumen de tareas"
             className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 scroll-px-4 custom-scrollbar md:mx-0 md:px-0 md:pb-0 md:scroll-px-0 [&>*]:min-w-[150px] [&>*]:flex-1 md:[&>*]:min-w-0"
@@ -317,13 +324,15 @@ const Dashboard = () => {
                 </div>
               </div>
             ))}
-          </motion.section>
+          </motion.section>}
+
+          {!access.full && <DashboardModuleCounts counts={dashboard.moduleCounts} navigate={navigateFrom} />}
 
           {/* La liga del mes no vive aquí (Rodny, 3 de noviembre de 2026: «no quiero nada en el dashboard»): es la copa asomada a la derecha, en toda la plataforma. */}
 
           <div className={dashboardColumnsClass}>
             {/* Row 1: announcements across two columns, achievements beside them at the same height. */}
-            <motion.div variants={item} className="min-w-0 xl:col-span-2">
+            {access.full && <motion.div variants={item} className="min-w-0 xl:col-span-2">
               <DashboardAnnouncements
                 announcements={dashboard.announcements}
                 teamMembers={teamMembers}
@@ -335,27 +344,27 @@ const Dashboard = () => {
                 error={createAnnouncementMutation.error || updateAnnouncementMutation.error || deleteAnnouncementMutation.error}
                 className={topDashboardPanelClass}
               />
-            </motion.div>
+            </motion.div>}
 
             {/* Beside the announcements, always at the same height: everything that asks for this person's attention today. */}
             <motion.div variants={item} className="flex min-w-0">
               {/* Quien mira: el panel decide si es su propio dashboard o el de otra persona (9 de octubre de 2026). */}
-              <DashboardReminders dashboard={dashboard} user={currentUser} className={cn(topDashboardPanelClass, 'flex-1')} />
+              <DashboardReminders dashboard={dashboard} modules={agency.modules} user={currentUser} className={cn(topDashboardPanelClass, 'flex-1')} />
             </motion.div>
 
             {/* Row 2: recent achievements | upcoming work | cited meetings, all stretched to the same height. */}
-            <AchievementsPanel variants={item} feed={completedFeed} onOpenHistory={() => setShowHistoryModal(true)} className={dashboardPanelClass} />
+            {access.full && <AchievementsPanel variants={item} feed={completedFeed} onOpenHistory={() => setShowHistoryModal(true)} className={dashboardPanelClass} />}
 
-            <motion.div variants={item} className="flex min-w-0">
+            {(access.full || visible.tasks) && <motion.div variants={item} className="flex min-w-0">
               <DashboardUpcomingTasks tasks={dashboard.upcomingTasks || []} className="flex-1" />
-            </motion.div>
+            </motion.div>}
 
-            <motion.div variants={item} className="flex min-w-0">
+            {(access.full || visible.activity) && <motion.div variants={item} className="flex min-w-0">
               <DashboardMeetings meetings={dashboard.meetings || []} className="flex-1" />
-            </motion.div>
+            </motion.div>}
 
             {/* Row 3: account leadership for community managers, then management tools. */}
-            {selectedMember?.isCommunityManager && (
+            {(access.full || visible.clients) && selectedMember?.isCommunityManager && (
                   <motion.section variants={item} className={cn(dashboardPanelClass, 'min-w-0 p-6 xl:col-span-3')} aria-labelledby="dashboard-clients-title">
                     <div className="flex items-center gap-3 mb-5">
                       <FileText className="w-5 h-5 text-brand-cyan-deep dark:text-brand-cyan" />
@@ -369,13 +378,13 @@ const Dashboard = () => {
                               <ClientAvatar client={client} size={32} />
                               <div className="min-w-0">
                                 <p className="text-sm font-semibold text-zinc-950 dark:text-white truncate">{client.name}</p>
-                                <p className="text-xs text-zinc-500 dark:text-zinc-400">{client.activeTasks} tareas activas</p>
+                                {access.full && <p className="text-xs text-zinc-500 dark:text-zinc-400">{client.activeTasks} tareas activas</p>}
                               </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-2 mt-4 text-center text-xs">
+                            {access.full && <div className="grid grid-cols-2 gap-2 mt-4 text-center text-xs">
                               <span className="rounded-lg bg-white dark:bg-zinc-900 py-2 text-brand-yellow-deep dark:text-brand-yellow">{client.overdueTasks} venc.</span>
                               <span className="rounded-lg bg-white dark:bg-zinc-900 py-2 text-destructive">{client.returnedTasks} dev.</span>
-                            </div>
+                            </div>}
                           </div>
                         ))}
                       </div>
@@ -385,7 +394,7 @@ const Dashboard = () => {
                   </motion.section>
             )}
 
-            {canManageDashboard && (
+            {canAssignClient && (
               <motion.section variants={item} className={cn(dashboardPanelClass, 'min-w-0 p-6 xl:col-span-3')} aria-labelledby="dashboard-assign-title">
                 <div className="flex items-center gap-3 mb-5">
                   <UsersRound className="w-5 h-5 text-brand-cyan-deep dark:text-brand-cyan" />
@@ -515,6 +524,28 @@ function AchievementsPanel({ feed, onOpenHistory, className, variants }) {
         </Button>
       </div>
     </motion.section>
+  );
+}
+
+const moduleTiles = [
+  { key: 'clientes', label: 'Clientes activos', path: '/clientes', surface: 'brain-stat-glass-primary' },
+  { key: 'equipo', label: 'Personas en el equipo', path: '/equipo', surface: 'brain-stat-glass-cyan' },
+  { key: 'parrillas', label: 'Parrillas', path: '/parrillas', surface: 'brain-stat-glass-energy' }
+];
+
+function DashboardModuleCounts({ counts, navigate }) {
+  const tiles = moduleTiles.filter(tile => Number.isInteger(counts?.[tile.key]));
+  if (!tiles.length) return null;
+  return (
+    <section aria-label="Resumen de módulos" className="grid gap-3 sm:grid-cols-3">
+      {tiles.map(tile => (
+        <button key={tile.key} onClick={() => navigate(tile.path)}
+          className={cn('brain-stat-glass flex min-h-[108px] flex-col justify-end rounded-2xl p-4 text-left text-white', tile.surface)}>
+          <strong className="text-3xl font-semibold">{counts[tile.key]}</strong>
+          <span className="text-xs font-medium">{tile.label}</span>
+        </button>
+      ))}
+    </section>
   );
 }
 
