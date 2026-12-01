@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { NoticeClientsBanner, useNoticeClients } from '@/components/notifications/NoticeClients';
 import { useNavigateFrom } from '@/components/layout/BackToOrigin';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
@@ -137,11 +138,14 @@ const ContentGrids = () => {
     return Object.values(grouped).sort((a, b) => lastActivity(b) - lastActivity(a));
   }, [plans, externalPlans]);
 
+  // El resumen de parrillas atrasadas abre esta lista solo con sus cuentas (1 de diciembre de 2026).
+  const fromNotice = useNoticeClients();
   const filteredClientGroups = useMemo(() => {
-    if (!searchTerm) return plansGroupedByClient;
+    const groups = plansGroupedByClient.filter(group => fromNotice.matches(group.id));
+    if (!searchTerm) return groups;
     const term = searchTerm.toLowerCase();
 
-    return plansGroupedByClient.filter(group => {
+    return groups.filter(group => {
       const clientName = group.client?.name?.toLowerCase() || '';
       const matchesClient = clientName.includes(term);
       const matchesPlan = group.plans.some(p =>
@@ -150,7 +154,7 @@ const ContentGrids = () => {
       );
       return matchesClient || matchesPlan;
     });
-  }, [plansGroupedByClient, searchTerm]);
+  }, [plansGroupedByClient, searchTerm, fromNotice.ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const navigateToPlan = (plan) => {
     if (plan.client?.slug) {
@@ -199,6 +203,7 @@ const ContentGrids = () => {
           {filteredClientGroups.length} {filteredClientGroups.length === 1 ? 'cliente' : 'clientes'}
         </p>
       </div>
+      <NoticeClientsBanner notice={fromNotice} noun={['la cuenta del aviso', 'cuentas del aviso']} allLabel="Ver todas las parrillas" />
 
       {isLoading ? (
         <div className="flex flex-col items-center justify-center gap-3 p-16">

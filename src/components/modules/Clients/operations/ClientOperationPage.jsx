@@ -1,6 +1,7 @@
 import { isSheetCycle } from '@/lib/externalPlan';
 import { useAgency } from '@/context/AgencyContext';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { CheckCircle2, CheckSquare, Edit, ExternalLink, FileBarChart, LayoutGrid, Plus, RotateCcw } from '@/components/ui/icons';
 import { InstagramLogo } from '@/components/ui/SocialBrandLogos';
 import PageHeader from '@/components/ui/PageHeader';
@@ -119,6 +120,26 @@ function CloseStatus({ cycle, today, onClose, onReopen, compact = false }) {
     return <button type="button" onClick={() => onClose(cycle)} data-close-open className={cn(TEXT_ACTION, '-ml-3 min-h-9')}><CheckCircle2 className="h-4 w-4" />Confirmar cierre</button>;
   }
   return <span className="text-xs text-zinc-500" data-close-status="later">Se confirma desde el {shortDate(closeOpensOn(cycle))}</span>;
+}
+
+// El cierre de un cliente de servicios, sin cupo de piezas (Rodny, 1 de diciembre de 2026, con Mio Agencia: «¿cómo se
+// confirma el cierre? No hay nada al respecto»). Los mismos meses que mira el aviso del cierre.
+function ServiceCloses({ months, today, onClose, onReopen }) {
+  if (!months?.length) return null;
+  return (
+    <section className={CARD} aria-label="Cierre del mes" data-service-closes>
+      <h2 className={CARD_TITLE}>Cierre del mes</h2>
+      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Sin parrilla contratada, el cierre confirma que el mes quedó revisado: servicios, jornadas y pendientes.</p>
+      <ul className="mt-3 divide-y divide-zinc-100 dark:divide-white/5">
+        {[...months].reverse().map((cycle) => (
+          <li key={cycle.start} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+            <span className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{cycle.label} <span className="font-normal text-zinc-500">· {shortDate(cycle.start)} al {shortDate(cycle.end)}</span></span>
+            <CloseStatus cycle={cycle} today={today} onClose={onClose} onReopen={onReopen} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function CurrentCycle({ cycle, next, today, monthlyReport, onReport, onClose, onReopen, externalPlanUrl, onMarkPublished, onUndoPublished, onOpenPlan, onPeek }) {
@@ -487,8 +508,10 @@ export default function ClientOperationPage({
   useEffect(() => {
     if (!confirmCloseStart) return;
     const month = confirmCloseStart.slice(0, 7);
-    const cycle = [current, client.cycles?.previous, ...history].find(c => c && (c.start === confirmCloseStart || `${c.year}-${String(c.month).padStart(2, '0')}` === month));
+    const cycle = [current, client.cycles?.previous, ...history, ...(client.serviceCloses || [])].find(c => c && (c.start === confirmCloseStart || `${c.year}-${String(c.month).padStart(2, '0')}` === month));
     if (cycle && !cycle.close && canConfirmClose(cycle, today)) setCloseFor(cycle);
+    // Nunca un clic que no hace nada: si ya no se puede confirmar, se dice por qué.
+    else toast(!cycle ? 'Ese mes ya no está entre los que se pueden cerrar.' : cycle.close ? `El cierre de ${cycle.label.toLowerCase()} ya está confirmado.` : `El cierre de ${cycle.label.toLowerCase()} se confirma desde el ${shortDate(closeOpensOn(cycle))}.`);
     onConfirmCloseRequested?.();
   }, [confirmCloseStart]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -510,6 +533,7 @@ export default function ClientOperationPage({
           {measured && current && <CurrentCycle cycle={current} next={client.cycles?.next} today={today} monthlyReport={current.monthlyReport ?? monthlyReport} onReport={setReportFor} onClose={setCloseFor} onReopen={onReopenClose} externalPlanUrl={client.externalPlanUrl}
             onMarkPublished={onMarkPublished} onUndoPublished={onUndoPublished} onOpenPlan={onOpenPlan} onPeek={setPeeking} />}
           <ProductionDaysSection production={client.production} cardClassName={CARD} titleClassName={CARD_TITLE} />
+          {!measured && <ServiceCloses months={client.serviceCloses} today={today} onClose={setCloseFor} onReopen={onReopenClose} />}
           {!measured && <Tasks tasks={client.openTasks || []} onNewTask={onNewTask} onOpenTask={onOpenTask} />}
           {measured && history.length > 0 && <History months={history} monthlyReport={monthlyReport} today={today} onReport={setReportFor} onClose={setCloseFor} onReopen={onReopenClose} />}
         </div>

@@ -106,7 +106,7 @@ test('la facturación y la renovación se quedan en la banda de Administrativa, 
     const { bells, band } = await run(fakeDb([contract({ client: clientOf('c-1'), endDate: '2026-11-20' })]));
     assert.deepEqual(band.map((item) => [item.userId, item.kind, item.level, item.subjectId]),
         [['u-elisa', 'CICLO_FACTURACION', 'IMPORTANTE', 'CICLO:k-1'], ['u-elisa', 'CICLO_RENOVACION', 'SEGUIMIENTO', 'RENOV:k-1']], 'a 22 días la renovación va en verde');
-    assert.equal(band[0].url, '/financiero?tab=cartera');
+    assert.equal(band[0].url, '/financiero?tab=cartera&clientes=c-1', 'el botón abre Cartera solo con esa cuenta');
     assert.match(band[0].message, /^El mes de Cliente c-1 cierra el 31 de octubre: revisa su facturación/);
     assert.equal(band[1].url, '/clientes/operacion/cliente-c-1');
     for (const item of band) assert.equal(item.notificationId, bells.findIndex((bell) => bell.userId === item.userId && bell.message === item.message) + 1, 'decidir en la banda deja leída su campana');
@@ -117,7 +117,9 @@ test('más de tres cuentas van a la banda en un solo aviso del mes; un aviso de 
     const db = fakeDb(['a', 'b', 'c', 'd', 'e'].map((id) => contract({ id: `k-${id}`, clientId: id, client: clientOf(id) })));
     const { bells, band } = await run(db);
     assert.deepEqual(band.map((item) => [item.kind, item.subjectId]), [['CICLO_FACTURACION', 'CICLO:RESUMEN:2026-10']]);
-    assert.match(band[0].message, /^5 cuentas están cerrando el mes sin su cuenta de cobro emitida: revisa su facturación/);
+    assert.equal(band[0].message, '5 cuentas están cerrando el mes sin su cuenta de cobro emitida: Cliente a, Cliente b, Cliente c, Cliente d y Cliente e.');
+    assert.equal(band[0].url, '/financiero?tab=cartera&clientes=a,b,c,d,e', 'el resumen abre Cartera solo con esas cuentas');
+    assert.equal(bells.find((bell) => bell.userId === 'u-elisa').url, band[0].url);
     assert.equal(bells.filter((bell) => bell.userId === 'u-elisa').length, 1);
 
     const failing = fakeDb([contract({ client: clientOf('c-1') })]);
@@ -161,7 +163,7 @@ test('el project manager recibe lo suyo, Administrativa la facturación, y nada 
     assert.deepEqual(of('u-kamila'), [['CIERRE_MENSUAL', 'c-1'], ['CIERRE_MENSUAL', 'c-2']], 'sin project manager en la cuenta, al área');
     assert.deepEqual(of('u-rodny'), [['CIERRE_MENSUAL', 'c-2']]);
     assert.deepEqual(of('u-elisa'), [['FACTURACION_MENSUAL', 'c-1'], ['FACTURACION_MENSUAL', 'c-2']]);
-    assert.equal(bells.find((bell) => bell.userId === 'u-elisa').url, '/financiero?tab=cartera');
+    assert.equal(bells.find((bell) => bell.userId === 'u-elisa').url, '/financiero?tab=cartera&clientes=c-1');
     assert.equal(bells.find((bell) => bell.userId === 'u-kamila').url, '/clientes/operacion/cliente-c-1');
 
     const again = await run(db);
@@ -174,8 +176,8 @@ test('más de tres avisos del mismo paso para una persona salen en uno solo', as
     const { bells } = await run(db);
     const kamila = bells.filter((bell) => bell.userId === 'u-kamila');
     assert.equal(kamila.length, 1);
-    assert.match(kamila[0].message, /^5 cuentas cierran el mes en tres días/);
-    assert.equal(kamila[0].url, '/clientes');
+    assert.equal(kamila[0].message, '5 cuentas cierran el mes en tres días: Cliente a, Cliente b, Cliente c, Cliente d y Cliente e. Revisa contenidos, jornadas y pendientes.');
+    assert.equal(kamila[0].url, '/clientes?tab=operacion&clientes=a,b,c,d,e', 'la campana lleva a esas cuentas');
     assert.equal(bells.filter((bell) => bell.userId === 'u-elisa').length, 1);
 });
 
@@ -198,4 +200,14 @@ test('la facturación no se pide de las cuentas que ya tienen su cuenta de cobro
     assert.equal(isCycleBilled('2026-11-01', ['2026-12']), true);
     assert.equal(isCycleBilled('2026-11-01', ['2026-10']), false);
     assert.equal(isCycleBilled('2026-12-15', ['2027-01']), true);
+});
+
+test('más de tres renovaciones van en un resumen que nombra los clientes y abre Operación con ellos', async () => {
+    const db = fakeDb(['a', 'b', 'c', 'd', 'e'].map((id) => contract({ id: `k-${id}`, clientId: id, client: clientOf(id), endDate: '2026-11-20' })));
+    const { bells, band } = await run(db);
+    const renewal = band.find((item) => item.kind === 'CICLO_RENOVACION');
+    assert.equal(renewal.subjectId, 'RENOV:RESUMEN:RENOVACION_30:2026-10');
+    assert.match(renewal.message, /^5 contratos terminan en menos de 30 días: Cliente a, Cliente b, Cliente c, Cliente d y Cliente e\. Activa su renovación\.$/);
+    assert.equal(renewal.url, '/clientes?tab=operacion&clientes=a,b,c,d,e');
+    assert.ok(bells.some((bell) => bell.url === renewal.url && bell.message === renewal.message), 'la campana lleva al mismo lugar');
 });

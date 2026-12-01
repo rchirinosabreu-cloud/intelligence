@@ -27,7 +27,7 @@ function fixture({ kind = 'CICLO_FACTURACION', subjectId = 'CICLO:k-1' } = {}) {
 test('la regla: facturación en coral, renovación verde a 30 y coral a 15, el contrato como asunto', () => {
     const billing = cycleBandNotice({ step: 'FACTURACION', close: '2026-11-30' }, contract, { clientName: 'Bonsai' });
     assert.deepEqual(billing, { kind: 'CICLO_FACTURACION', level: 'IMPORTANTE', subjectId: 'CICLO:k-1', label: 'Facturación · Bonsai',
-        message: 'El mes de Bonsai cierra el 30 de noviembre: revisa su facturación.', url: '/financiero?tab=cartera' });
+        message: 'El mes de Bonsai cierra el 30 de noviembre: revisa su facturación.', url: '/financiero?tab=cartera&clientes=c-1' });
     const thirty = cycleBandNotice({ step: 'RENOVACION_30', endDate: '2026-12-15' }, contract, { clientName: 'Bonsai', operationUrl: '/clientes/operacion/bonsai' });
     const fifteen = cycleBandNotice({ step: 'RENOVACION_15', endDate: '2026-12-15' }, contract, { clientName: 'Bonsai', operationUrl: '/clientes/operacion/bonsai' });
     assert.equal(thirty.level, 'SEGUIMIENTO'); assert.equal(fifteen.level, 'IMPORTANTE');
@@ -117,6 +117,7 @@ test('la facturación se cae al emitir la cuenta de cobro; el resumen dice cuán
     const shown = (await currentImportantNotice(digest.db, digest.actor.id, now)).notice;
     assert.equal(shown.label, 'Facturación · MIO');
     assert.match(shown.message, /La cuenta de cobro de MIO sigue sin emitir/);
+    assert.equal(shown.url, '/financiero?tab=cartera&clientes=c-4', 'el botón abre Cartera con la que falta');
     digest.data.accountsReceivable.push({ id: 'r-4', clientId: 'c-4', kind: 'CLIENTE', period: new Date('2026-12-01'), issuedAt: new Date('2026-11-13') });
     assert.equal((await currentImportantNotice(digest.db, digest.actor.id, now)).notice, null);
 });
@@ -133,4 +134,31 @@ test('el aviso de un proyecto entregado se cae al emitir una cuenta de cobro del
     const undone = fixture({ kind: 'CICLO_ENTREGA', subjectId: 'ENTREGA:p-1' });
     undone.db.projectOperation = { findUnique: async () => ({ id: 'p-1', clientId: 'c-1', title: 'Catálogo', deliveredAt: null }) };
     assert.equal((await currentImportantNotice(undone.db, undone.actor.id, now)).notice, null);
+});
+
+// Elisa, 1 de diciembre de 2026: «las notificaciones no me llevan a ver lo que notifican. ¿Cuáles son esos 5 clientes?».
+test('el resumen de renovaciones dice cuáles son, abre Operación con esos clientes y se cae cuando ya no queda ninguno', async () => {
+    const digest = fixture({ kind: 'CICLO_RENOVACION', subjectId: 'RENOV:RESUMEN:RENOVACION_30:2026-11' });
+    const created = digest.data.importantNotice[0].createdAt;
+    Object.assign(digest.data.importantNotice[0], { label: 'Renovaciones · 5 contratos', message: '5 contratos terminan en menos de 30 días: activa su renovación.', url: '/clientes' });
+    for (const id of ['1', '2', '3', '4', '5']) {
+        if (id !== '1') digest.data.clientContract.push({ ...contract, id: `k-${id}`, clientId: `c-${id}`, client: { name: `Cliente ${id}`, isArchived: false } });
+        digest.data.contractCycleAlert.push({ id: `p-${id}`, contractId: `k-${id}`, cycleKey: 'RENOVACION', step: 'RENOVACION_30', sentAt: created });
+    }
+    digest.data.clientContract.find((row) => row.id === 'k-1').client = { name: 'Bonsai', isArchived: false };
+    const shown = (await currentImportantNotice(digest.db, digest.actor.id, now)).notice;
+    assert.equal(shown.label, 'Renovaciones · 5 contratos');
+    assert.match(shown.message, /^5 contratos terminan en menos de 30 días: Bonsai, Cliente 2, Cliente 3, Cliente 4 y Cliente 5\. Activa su renovación\.$/);
+    assert.equal(shown.url, '/clientes?tab=operacion&clientes=c-1,c-2,c-3,c-4,c-5');
+    assert.equal(shown.actionLabel, 'Ver los clientes');
+
+    // Uno renovó y otro no continúa: el resumen se queda con los que faltan.
+    digest.data.clientContract.push({ ...contract, id: 'k-6', clientId: 'c-2', startDate: '2026-12-16', client: { name: 'Cliente 2', isArchived: false } });
+    digest.data.clientContract.find((row) => row.id === 'k-3').renewalDecision = 'NO_RENOVAR';
+    const fewer = (await currentImportantNotice(digest.db, digest.actor.id, now)).notice;
+    assert.equal(fewer.label, 'Renovaciones · 3 contratos');
+    assert.equal(fewer.url, '/clientes?tab=operacion&clientes=c-1,c-4,c-5');
+
+    for (const id of ['1', '4', '5']) digest.data.clientContract.find((row) => row.id === `k-${id}`).status = 'TERMINADO';
+    assert.equal((await currentImportantNotice(digest.db, digest.actor.id, now)).notice, null);
 });

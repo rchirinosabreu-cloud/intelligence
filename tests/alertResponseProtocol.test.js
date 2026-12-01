@@ -53,8 +53,8 @@ test('el resumen solo incluye las cuentas que siguen asignadas y lleva a Parrill
   data.importantNotice.push({id:'digest',kind:'PARRILLA_RESUMEN',subjectId:'RESUMEN:2026-11',userId:actor.id,level:'IMPORTANTE',createdAt:new Date('2026-11-01'),resolvedAt:null});
   const row=(id,userId)=>({clientId:id,clientName:id,slug:id,cycle:{year:2026,month:11,label:'Noviembre',end:'2026-11-30'},overdue:2,communityManager:{userId}});
   const result=await currentImportantNotice(db,actor.id,now,{overduePlans:async()=>[row('propio',actor.id),row('ajeno','otra')]});
-  assert.match(result.notice.message,/1 período/);
-  assert.equal(result.notice.url,'/parrillas');
+  assert.match(result.notice.message,/1 período .*: propio\.$/);
+  assert.equal(result.notice.url,'/parrillas?clientes=propio','abre Parrillas solo con sus cuentas');
 });
 
 test('una alerta de publicaciones abierta no permite posponer una cuenta reasignada', async()=>{

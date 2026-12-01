@@ -89,8 +89,8 @@ test('más de tres cuentas se dicen en un solo aviso, no en una fila de avisos',
     assert.equal(create.length, 1);
     assert.equal(create[0].kind, PLAN_DIGEST_KIND);
     assert.equal(create[0].subjectId, digestSubjectId('2026-10-20'));
-    assert.match(create[0].message, /5 cuentas/);
-    assert.equal(create[0].url, '/parrillas');
+    assert.equal(create[0].message, '5 cuentas tienen piezas que pasaron su fecha y siguen sin publicar: Cuenta 0, Cuenta 1, Cuenta 2, Cuenta 3 y Cuenta 4');
+    assert.equal(create[0].url, '/parrillas?clientes=c0,c1,c2,c3,c4', 'abre Parrillas solo con esas cuentas');
 });
 
 test('el resumen y los avisos de cuenta no conviven: al pasar el umbral se reemplazan', () => {
