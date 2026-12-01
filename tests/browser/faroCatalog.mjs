@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { PLATFORM_MODULES } from '../../src/lib/platformModules.js';
+import { getTaskTimingTutorialStorageKey, hasSeenTaskTimingTutorial, shouldShowTaskTimingTutorialAgain } from '../../src/lib/taskTiming.js';
 
 let stage = 'preparación';
 let step = 'validar origen de loopback';
@@ -107,11 +108,9 @@ async function runCatalog() {
     }
 
     function knownGuides(page) {
-        const timing = page.getByRole('dialog').filter({ hasText: 'El tiempo de trabajo será visible para ti' });
         return [
             page.getByRole('button', { name: 'Cerrar bienvenida', exact: true }),
-            page.getByRole('button', { name: 'Cerrar guía', exact: true }),
-            timing.getByRole('button', { name: 'Entendido', exact: true })
+            page.getByRole('button', { name: 'Cerrar guía', exact: true })
         ];
     }
 
@@ -134,6 +133,39 @@ async function runCatalog() {
         throw new Error('La guía sigue abierta.');
     }
 
+    async function finishTimingTutorial(page, userId) {
+        const key = getTaskTimingTutorialStorageKey(userId);
+        const pending = async () => {
+            const value = await page.evaluate(key => localStorage.getItem(key), key);
+            const storage = { getItem: () => value };
+            return !hasSeenTaskTimingTutorial(storage, userId) || shouldShowTaskTimingTutorialAgain(storage, userId);
+        };
+        if (!await pending()) return;
+        const dialog = page.getByRole('dialog').filter({ hasText: 'El tiempo de trabajo será visible para ti' });
+        // NativeTasks abre el tutorial después de montar la pantalla. «Entendido» registra la
+        // presentación (inicial o de la tarde) para esta persona en el propio navegador.
+        await dialog.getByRole('button', { name: 'Entendido', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await pending(), false, 'El tutorial debe haber registrado el cierre.');
+    }
+
+    async function waitForMobileMenu(page, open) {
+        // La barra permanece en el DOM durante el deslizamiento. Esperamos su posición real antes
+        // de desplazar los enlaces o pulsar el lanzador de la siguiente pantalla.
+        await page.waitForFunction(open => {
+            const sidebar = document.querySelector('nav[aria-label="Módulos de la agencia"]')?.closest('aside');
+            if (!sidebar) return false;
+            const rect = sidebar.getBoundingClientRect();
+            return open ? rect.left >= -1 && rect.right <= innerWidth + 1 : rect.right <= 1;
+        }, open);
+    }
+
+    async function mobileMenu(page, open) {
+        const button = page.getByRole('button', { name: open ? 'Abrir menú' : 'Cerrar menú', exact: true });
+        await button.click();
+        await waitForMobileMenu(page, open);
+    }
+
     async function screenshot(page, label) {
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: path.join(outputDir, label + '.png'), animations: 'disabled' });
@@ -148,12 +180,12 @@ async function runCatalog() {
     });
     const failures = [];
     try {
-        const context = await browser.newContext({ serviceWorkers: 'block', locale: 'es-CO', timezoneId: 'America/Bogota', reducedMotion: 'reduce' });
+        // El recordatorio de la tarde usa la hora local tanto en el componente como en esta comprobación.
+        process.env.TZ = agency.timeZone;
+        const context = await browser.newContext({ serviceWorkers: 'block', locale: 'es-CO', timezoneId: agency.timeZone, reducedMotion: 'reduce' });
         await localReadsOnly(context);
         const page = await context.newPage();
         page.setDefaultTimeout(8000);
-        // Gestión presenta su tutorial 500 ms después de montar la pantalla.
-        // Puede aparecer entre la lectura de su API y el siguiente clic en el menú.
         for (const close of knownGuides(page)) {
             await page.addLocatorHandler(close, () => closeGuide(close));
         }
@@ -171,7 +203,8 @@ async function runCatalog() {
             page.getByRole('button', { name: 'Acceder', exact: true }).click()
         ]);
         assert.equal(login.status(), 200, 'Login de la cuenta ficticia');
-        assert.equal((await login.json()).user?.role, 'ADMIN', 'El recorrido completo requiere el administrador de Faro.');
+        const { user } = await login.json();
+        assert.ok(user?.id && user.role === 'ADMIN', 'El recorrido completo requiere el administrador de Faro.');
         await page.waitForFunction(() => Boolean(localStorage.getItem('authToken')));
         const clients = await readData(page, '/clients');
         const cafe = clients.find(row => row.name === 'Café Altura');
@@ -195,22 +228,34 @@ async function runCatalog() {
             await readyWithGuides(page, page.getByRole('region', { name: 'Resumen de tareas' }).locator('[data-stat]').first());
             if (size === 'movil') {
                 await screenshot(page, 'dashboard-movil');
-                await page.getByRole('button', { name: 'Abrir menú', exact: true }).click();
+                await mobileMenu(page, true);
             }
             await menu.waitFor();
             for (const { path: route } of PLATFORM_MODULES) assert.equal(await menu.locator('a[href="' + route + '"]').count(), 1, 'Menú ' + route);
             await screenshot(page, size === 'movil' ? 'menu-movil' : 'dashboard-menu-escritorio');
-            if (size === 'movil') await page.getByRole('button', { name: 'Cerrar menú', exact: true }).click();
+            if (size === 'movil') await mobileMenu(page, false);
             for (const { key, path: route } of PLATFORM_MODULES) {
                 stage = size + ' ' + route;
                 try {
                     const { heading, api, visible, valid } = checks[key];
-                    step = 'abrir la ruta desde el menú';
-                    if (size === 'movil') await page.getByRole('button', { name: 'Abrir menú', exact: true }).click();
+                    if (size === 'movil') {
+                        step = 'abrir y esperar el menú móvil';
+                        await mobileMenu(page, true);
+                    }
+                    step = 'pulsar el enlace del módulo';
                     const link = menu.locator('a[href="' + route + '"]');
                     await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
                     await link.click();
+                    step = 'esperar la ruta seleccionada';
                     await page.waitForURL(new URL(route, target).href);
+                    if (size === 'movil') {
+                        step = 'esperar el cierre del menú móvil';
+                        await waitForMobileMenu(page, false);
+                    }
+                    if (key === 'gestion') {
+                        step = 'cerrar el tutorial de tiempos y verificar su registro en el navegador';
+                        await finishTimingTutorial(page, user.id);
+                    }
                     const main = page.locator('main');
                     step = 'esperar el encabezado y cerrar la guía si aparece';
                     await readyWithGuides(page, main.getByRole('heading', { name: heading }).first());
