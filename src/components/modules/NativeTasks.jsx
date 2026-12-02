@@ -1,6 +1,6 @@
 import BriaNoticeHeader from '@/components/bria/BriaNoticeHeader';
 import Select from '@/components/ui/Select';
-import TeamAvatar from "../../components/ui/TeamAvatar";
+import TeamAvatar from "../../components/ui/TeamAvatar"; import FestiveDecor from '@/components/festive/FestiveDecor';
 import UserAvatarPopover from "../../components/ui/UserAvatarPopover";
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -1519,7 +1519,7 @@ const NativeTasks = () => {
                         {columns.map((col) => {
                             const columnTasks = filteredTasks.filter(t => (t.pendingColumnId ?? getColumnId(t.status)) === col.id);
                             return (
-                                <div key={col.id} className="brain-glass flex min-w-0 flex-col p-3">
+                                <div key={col.id} className="brain-glass relative flex min-w-0 flex-col p-3">{col.id === columns[0].id && <FestiveDecor kind="rama" position="esquina" />}{columns.length > 2 && col.id === columns[1].id && <FestiveDecor kind="rama" position="arriba-derecha" />}{col.id === columns[columns.length - 1].id && <FestiveDecor kind="esferas" position="derecha" />}
                                     <div className="flex items-center justify-between gap-2 px-1 pb-3">
                                         <div className="flex min-w-0 items-center gap-2">
                                             <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', col.accent)} aria-hidden="true" />

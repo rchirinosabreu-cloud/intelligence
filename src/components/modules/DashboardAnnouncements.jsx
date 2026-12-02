@@ -1,4 +1,5 @@
 import Select from '@/components/ui/Select';
+import FestiveDecor from '@/components/festive/FestiveDecor';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Edit2, FileText, History, Loader2, Megaphone, Paperclip, Plus, Send, Trash2, X } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
@@ -324,7 +325,8 @@ const DashboardAnnouncements = ({
 
   return (
     <>
-      <section className={cn('brain-glass', className, 'p-0 flex flex-col min-h-[360px]')} aria-labelledby="dashboard-announcements-title">
+      <section className={cn('brain-glass', className, 'relative p-0 flex flex-col min-h-[360px]')} aria-labelledby="dashboard-announcements-title">
+        <FestiveDecor kind="guirnalda" position="arriba" />
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-zinc-200/70 dark:border-white/10">
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-brand-cyan/10 dark:bg-brand-cyan/15 flex items-center justify-center shrink-0">

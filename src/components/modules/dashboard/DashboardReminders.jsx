@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import FestiveDecor from '@/components/festive/FestiveDecor';
 import { ArrowUpRight, Sparkles, Target, X } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { bogotaDayKey, listDashboardReminders, reminderSubject } from '@/lib/dashboardTips';
@@ -91,7 +92,8 @@ const DashboardReminders = ({ dashboard, user: currentUser, className, now }) =>
     : `${items.length} ${items.length === 1 ? 'punto' : 'puntos'} sobre ${whose}${crmCount ? ` · ${crmCount} del CRM` : ''}`;
 
   return (
-    <section className={cn('brain-glass flex min-w-0 flex-col overflow-hidden p-0', className)} aria-labelledby="dashboard-reminders-title">
+    <section className={cn('brain-glass flex min-w-0 flex-col overflow-hidden p-0 relative', className)} aria-labelledby="dashboard-reminders-title">
+      <FestiveDecor kind="esferas" position="derecha" />
       <div className="flex shrink-0 items-center gap-3 border-b border-zinc-200/70 px-5 py-4 dark:border-white/10">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-coral/15 text-brand-coral-deep dark:text-brand-coral">
           <Sparkles className="h-[18px] w-[18px]" />

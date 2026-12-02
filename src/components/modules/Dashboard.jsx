@@ -1,4 +1,5 @@
 import Select from '@/components/ui/Select';
+import FestiveDecor, { FestiveTitleAccent } from '@/components/festive/FestiveDecor';
 import { agencyTimeZone } from '@/lib/agencyTime';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -242,7 +243,7 @@ const Dashboard = () => {
       <motion.header variants={item} className="pt-2 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 dark:text-white">
-            Hola, {firstName || 'equipo'}
+            Hola, {firstName || 'equipo'}<FestiveTitleAccent kind="baston" />
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{todayLabel}</p>
           {isViewingAnotherMember && (
@@ -308,6 +309,7 @@ const Dashboard = () => {
                 data-stat={key}
                 className={cn('brain-stat-glass flex min-h-[108px] snap-start flex-col justify-between rounded-2xl p-4 text-white', surface)}
               >
+                {key === statConfig[statConfig.length - 1].key && <FestiveDecor kind="lazo" position="derecha" />}
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
                   <Icon className="w-4 h-4 text-white" />
                 </span>
@@ -338,7 +340,7 @@ const Dashboard = () => {
             </motion.div>
 
             {/* Beside the announcements, always at the same height: everything that asks for this person's attention today. */}
-            <motion.div variants={item} className="flex min-w-0">
+            <motion.div variants={item} className="relative flex min-w-0">
               {/* Quien mira: el panel decide si es su propio dashboard o el de otra persona (9 de octubre de 2026). */}
               <DashboardReminders dashboard={dashboard} user={currentUser} className={cn(topDashboardPanelClass, 'flex-1')} />
             </motion.div>
@@ -346,11 +348,13 @@ const Dashboard = () => {
             {/* Row 2: recent achievements | upcoming work | cited meetings, all stretched to the same height. */}
             <AchievementsPanel variants={item} feed={completedFeed} onOpenHistory={() => setShowHistoryModal(true)} className={dashboardPanelClass} />
 
-            <motion.div variants={item} className="flex min-w-0">
+            <motion.div variants={item} className="relative flex min-w-0">
+              <FestiveDecor kind="rama" position="esquina" />
               <DashboardUpcomingTasks tasks={dashboard.upcomingTasks || []} className="flex-1" />
             </motion.div>
 
-            <motion.div variants={item} className="flex min-w-0">
+            <motion.div variants={item} className="relative flex min-w-0">
+              <FestiveDecor kind="rama" position="arriba-derecha" />
               <DashboardMeetings meetings={dashboard.meetings || []} className="flex-1" />
             </motion.div>
 
@@ -387,6 +391,7 @@ const Dashboard = () => {
 
             {canManageDashboard && (
               <motion.section variants={item} className={cn(dashboardPanelClass, 'min-w-0 p-6 xl:col-span-3')} aria-labelledby="dashboard-assign-title">
+                <FestiveDecor kind="rama" position="abajo-derecha" />
                 <div className="flex items-center gap-3 mb-5">
                   <UsersRound className="w-5 h-5 text-brand-cyan-deep dark:text-brand-cyan" />
                   <h3 id="dashboard-assign-title" className="text-lg font-semibold text-zinc-950 dark:text-white">Asignar cliente</h3>

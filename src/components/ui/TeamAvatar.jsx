@@ -2,6 +2,7 @@ import React from 'react';
 import Avatar from 'boring-avatars';
 import { cn } from '../../lib/utils';
 import { avatarRingClass } from '../../lib/avatarRing';
+import { FestiveHat } from '../festive/FestiveDecor';
 
 // Vibrant, high-contrast palette for easy identification
 const brainstudioColors = ["#ef4444", "#eab308", "#22c55e", "#06b6d4", "#d946ef", "#f97316"];
@@ -17,7 +18,16 @@ const ringClasses = (member) => cn(
  * Supports real profile photos (avatarUrl or photo) with fallback to initials/beam.
  * `ring` draws the per-person brand ring (used on large photos: sidebar, profile, team cards).
  */
-export default function TeamAvatar({ member, className, size = 32, showTitle = true, ring = false }) {
+// Con el modo navideño encendido cada avatar lleva gorro; apagado, el avatar es exactamente el de siempre.
+export default function TeamAvatar(props) {
+  return (
+    <FestiveHat fill={/\bh-full\b/.test(props.className || '')}>
+      <BaseTeamAvatar {...props} />
+    </FestiveHat>
+  );
+}
+
+function BaseTeamAvatar({ member, className, size = 32, showTitle = true, ring = false }) {
   if (!member) {
     return (
       <div
