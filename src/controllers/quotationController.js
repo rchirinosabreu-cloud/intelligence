@@ -31,6 +31,7 @@ import { linkQuotationParty, readQuotationParty } from '../services/quotationPar
 import { quotationEmailDraft, sendQuotationByChannel } from '../services/quotationDeliveryService.js';
 import { AgencyQuotationError, quotationIssuer, quotationDocumentBranding } from '../services/quotationAgencyIssuer.js';
 import { holdQuotationEditLock, quotationLockHeldByOther, releaseQuotationEditLock } from '../services/quotationEditLockService.js';
+import { clearWorkingCopy, dropWorkingCopyAfterSave, readWorkingCopy, saveWorkingCopy, workingCopyLiveKey } from '../services/quotationWorkingCopyService.js';
 import { QUOTATION_EMISORES } from '../components/public/legalEntity.js';
 import { assertQuotationFilesAttachable, listQuotationFiles, publicQuotationFile, setQuotationFiles } from '../services/quotationFileService.js';
 
@@ -395,6 +396,7 @@ export const updateQuotation = async (req, res) => {
             }
         });
 
+        await dropWorkingCopyAfterSave(prisma, quotation.id);
         // Los adjuntos antes del correo: salen con la propuesta que se acaba de emitir.
         await setQuotationFiles(prisma, { fileIds: req.body.file_ids, quotationId: quotation.id });
         const attachments = (await listQuotationFiles(prisma, quotation.id)).map(row => publicQuotationFile(row));
@@ -701,7 +703,15 @@ const rejectionHandler = (action, fallback) => async (req, res) => {
     }
 };
 /** Turno de edición: tomarlo o renovarlo, y soltarlo al salir del formulario. */
-export const holdQuotationLockHandler = rejectionHandler(req => holdQuotationEditLock(prisma, req.params.id, req.user, { takeover: req.body?.takeover === true }), 'No pudimos comprobar quién edita la cotización.');
+export const holdQuotationLockHandler = rejectionHandler(async (req) => {
+    const turn = await holdQuotationEditLock(prisma, req.params.id, req.user, { takeover: req.body?.takeover === true });
+    // A quien mira se le dice también si algo cambió, para que vuelva a leer solo cuando hace falta.
+    return turn.locked ? { ...turn, live: await workingCopyLiveKey(prisma, req.params.id) } : turn;
+}, 'No pudimos comprobar quién edita la cotización.');
+/** Copia de trabajo: lo que se va escribiendo, guardado solo. El cliente no la ve hasta que se guarda o se emite. */
+export const getWorkingCopyHandler = rejectionHandler(req => readWorkingCopy(prisma, req.params.id), 'No pudimos leer lo que se está escribiendo.');
+export const saveWorkingCopyHandler = rejectionHandler(req => saveWorkingCopy(prisma, req.params.id, req.body?.form, req.user), 'No pudimos guardar lo que estás escribiendo.');
+export const clearWorkingCopyHandler = rejectionHandler(req => clearWorkingCopy(prisma, req.params.id, req.user), 'No pudimos descartar los cambios.');
 export const releaseQuotationLockHandler = rejectionHandler(req => releaseQuotationEditLock(prisma, req.params.id, req.user), 'No pudimos soltar la cotización.');
 export const rejectQuotationHandler = rejectionHandler(req => rejectQuotation(prisma, req.params.id, { reason: req.body?.reason }, req.user), 'No pudimos marcar la cotización como rechazada.');
 export const reopenQuotationHandler = rejectionHandler(req => reopenQuotation(prisma, req.params.id, req.user), 'No pudimos reabrir la cotización.');

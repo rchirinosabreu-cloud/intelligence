@@ -79,6 +79,10 @@ router.post('/:id/restore', quotationController.restoreQuotationHandler);
 // Turno de edición (2 de diciembre de 2026): quién tiene abierta la cotización en el formulario.
 router.post('/:id/lock', quotationController.holdQuotationLockHandler);
 router.delete('/:id/lock', quotationController.releaseQuotationLockHandler);
+// Copia de trabajo (2 de diciembre de 2026): el guardado automático del formulario y la vista en vivo de quien mira.
+router.get('/:id/working-copy', quotationController.getWorkingCopyHandler);
+router.put('/:id/working-copy', quotationController.saveWorkingCopyHandler);
+router.delete('/:id/working-copy', quotationController.clearWorkingCopyHandler);
 router.post('/:id/reject', quotationController.rejectQuotationHandler);
 router.post('/:id/reopen', quotationController.reopenQuotationHandler);
 

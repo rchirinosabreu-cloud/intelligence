@@ -42,13 +42,17 @@ try {
   await service.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await page.getByPlaceholder('Escribe una condición específica...').fill('Cláusula que voy a descartar');
   await page.getByRole('button', { name: 'Añadir cláusula personalizada' }).click();
-  await page.getByRole('button', { name: 'Descartar borrador', exact: true }).click();
+  // Una cotización ya guardada se autoguarda en el servidor (2 de diciembre de 2026): el aviso dice «cambios».
+  await page.getByRole('button', { name: 'Descartar cambios', exact: true }).click();
   assert.ok(!(await page.locator('textarea').evaluateAll(nodes => nodes.map(node => node.value))).includes('Cláusula que voy a descartar'), 'descartar también retira los términos locales');
   await page.getByPlaceholder('Ej: Acme Corp SAS').fill('Cambio local pendiente');
+  await page.waitForTimeout(100); // antes del guardado automático, que espera segundo y medio
   const originalDraft = await page.evaluate(() => {
     const remote = JSON.parse(sessionStorage.getItem('quotation-proposal-demo'));
     remote.updated_at = '2026-11-04T18:00:00Z'; remote.client_company = 'Cambio remoto confirmado';
     sessionStorage.setItem('quotation-proposal-demo', JSON.stringify(remote));
+    // Sin copia en el servidor (lo escrito no alcanzó a subir): queda el borrador de este navegador y hay que elegir.
+    sessionStorage.removeItem('quotation-wc');
     return localStorage.getItem('brain.formDraft.v1.draft-test-user.quotation%3Alocal-sunpartners');
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -59,12 +63,12 @@ try {
   await page.getByRole('button', { name: 'Recuperar borrador', exact: true }).click();
   assert.equal(await page.getByPlaceholder('Ej: Acme Corp SAS').inputValue(), 'Cambio local pendiente');
   assert.deepEqual(await page.evaluate(() => window.__quotationDemoCalls()), [], 'elegir recuperar no confirma cambios remotos');
-  await page.getByRole('button', { name: 'Descartar borrador', exact: true }).click();
+  await page.getByRole('button', { name: 'Descartar cambios', exact: true }).click();
   assert.equal(await page.getByPlaceholder('Ej: Acme Corp SAS').inputValue(), 'Cambio remoto confirmado', 'descartar vuelve a la revisión vigente');
   await page.getByPlaceholder('Ej: Acme Corp SAS').fill('Texto después de un error');
   await page.evaluate(() => history.replaceState(null, '', `${location.pathname}?saveError=1`));
   await page.getByRole('button', { name: 'Guardar como Borrador' }).click();
-  await page.getByText('Error de guardado simulado', { exact: true }).waitFor();
+  await page.getByText('No se guardó: Error de guardado simulado').waitFor();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByPlaceholder('Ej: Acme Corp SAS').waitFor();
   assert.equal(await page.getByPlaceholder('Ej: Acme Corp SAS').inputValue(), 'Texto después de un error', 'un rechazo del servidor conserva lo escrito');
@@ -75,7 +79,7 @@ try {
   await page.getByRole('button', { name: 'Añadir servicio personalizado', exact: true }).click();
   await page.getByLabel('Nombre del servicio 1').fill('Servicio emitido');
   await page.getByRole('button', { name: 'Emitir Propuesta', exact: true }).click();
-  await page.getByRole('heading', { name: 'Propuesta Generada', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Propuesta emitida', exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__quotationDemoCalls()), ['POST /api/quotations'], 'la nueva dirección conserva la confirmación de emisión');
   assert.deepEqual(errors, []);
   console.log('OK: recuperación de propuesta sin duplicar ni emitir');

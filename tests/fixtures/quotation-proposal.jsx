@@ -25,7 +25,7 @@ async function downloadPdf() {
 }
 window.__quotationDemo = () => structuredClone(saved);
 // Cada guardado queda anotado: «Nueva propuesta» debe crear una vez y después actualizar la misma.
-const saveCalls = [];
+const saveCalls = [], workingCopyCalls = [];
 const listRow = (over) => ({ emisor_type: 'BRAIN_STUDIO', currency: 'COP', status: 'ACTIVA', isExpired: false, created_at: '2026-10-20T15:00:00Z', updated_at: '2026-10-20T15:00:00Z', items: [{ name: 'Servicio' }], ...over });
 const listRows = [
   listRow({ id: 'q-42', uuid_slug: 'cafe-42', consecutive_formatted: 'COT-0042', client_name: 'Laura Gómez', client_company: 'Café Altura', total_amount: 4000000 }),
@@ -34,11 +34,12 @@ const listRows = [
   listRow({ id: 'q-35', uuid_slug: 'bahia-35', consecutive_formatted: 'COT-0035', client_name: 'Marta Ruiz', client_company: 'Hotel Bahía', total_amount: 6000000, status: 'APROBADA', accepted_at: '2026-10-24T15:00:00Z' })
 ];
 window.__quotationDemoCalls = () => saveCalls.slice();
+window.__quotationWorkingCopyCalls = () => workingCopyCalls.slice();
 // Adjuntos (27 de noviembre de 2026): la subida devuelve el archivo con su peso real; nada sale de la pestaña.
 const uploadedFiles = new Map((saved.attachments || []).map(file => [file.id, file]));
 window.fetch = async (input, config = {}) => {
   const path = new URL(String(input), location.origin).pathname;
-  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !path.endsWith('/lock')) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
+  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !/\/(lock|working-copy)$/.test(path)) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
   let data = saved, status = 200;
   try {
     if (path.endsWith('/api/quotations/files') && config.method === 'POST') {
@@ -47,11 +48,20 @@ window.fetch = async (input, config = {}) => {
       uploadedFiles.set(row.id, row); data = row; status = 201;
     }
     else if (path.endsWith('/catalog')) data = [];
-    // Turno de edición: `?lockedBy=Nombre` simula que otra persona tiene abierta la cotización hasta «Tomar el control».
+    // Turno de edición: `?lockedBy=Nombre` simula que otra persona tiene abierta la cotización hasta «Tomar el control»;
+    // `?watchers=Ana,Luis` simula quién mira. La copia de trabajo vive en sessionStorage (`quotation-wc`).
     else if (path.endsWith('/lock')) {
-      const other = new URLSearchParams(location.search).get('lockedBy');
+      const params = new URLSearchParams(location.search), other = params.get('lockedBy');
       if (config.method === 'POST' && JSON.parse(config.body || '{}').takeover) sessionStorage.setItem('quotation-lock-taken', '1');
-      data = other && !sessionStorage.getItem('quotation-lock-taken') ? { locked: true, by: { name: other } } : { locked: false };
+      const copy = JSON.parse(sessionStorage.getItem('quotation-wc') || 'null');
+      data = other && !sessionStorage.getItem('quotation-lock-taken') ? { locked: true, by: { name: other }, live: `${copy?.revision || 0}:${saved.updated_at || ''}` }
+        : { locked: false, watchers: (params.get('watchers') || '').split(',').filter(Boolean) };
+    }
+    else if (path.endsWith('/working-copy')) {
+      const copy = JSON.parse(sessionStorage.getItem('quotation-wc') || 'null');
+      if (config.method === 'PUT') { const next = { form: JSON.parse(config.body).form, revision: (copy?.revision || 0) + 1, byId: 'muestra', byName: 'Tú', updatedAt: new Date().toISOString() }; sessionStorage.setItem('quotation-wc', JSON.stringify(next)); workingCopyCalls.push('PUT'); data = { revision: next.revision }; }
+      else if (config.method === 'DELETE') { sessionStorage.removeItem('quotation-wc'); workingCopyCalls.push('DELETE'); data = { cleared: true }; }
+      else data = { copy };
     }
     // `?view=list` (29 de octubre de 2026): el historial con «Registrar aprobación».
     else if (path.endsWith('/api/quotations') && !config.method) data = listRows;
@@ -95,6 +105,7 @@ window.fetch = async (input, config = {}) => {
     }
     else if (path.endsWith('/accept')) { saved.status = 'APROBADA'; saved.accepted_at = new Date().toISOString(); data = serializePublicQuotation(saved); }
     else if (['POST', 'PUT'].includes(config.method)) {
+      sessionStorage.removeItem('quotation-wc'); // guardar deja la copia de trabajo sin objeto, como el servidor
       if (new URLSearchParams(location.search).has('saveError')) throw new Error('Error de guardado simulado');
       if (saved.status === 'APROBADA') throw new Error('La propuesta aprobada no se puede modificar');
       const body = JSON.parse(config.body), items = prepareQuotationItems(body.items);

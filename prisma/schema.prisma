@@ -2410,6 +2410,18 @@ model QuotationEditLock {
   userId      String
   userName    String
   heartbeatAt DateTime @db.Timestamptz(6)
+  watchers    Json?
+}
+
+// Lo que se va escribiendo en el formulario de una cotización, guardado solo (2 de diciembre de 2026). El cliente no
+// lo ve: pasa a ser la cotización al guardar o emitir. Ver src/services/quotationWorkingCopyService.js.
+model QuotationWorkingCopy {
+  quotationId   String   @id
+  form          Json
+  revision      Int      @default(1)
+  updatedById   String
+  updatedByName String
+  updatedAt     DateTime @db.Timestamptz(6)
 }
 
 model AnnouncementDelivery {
