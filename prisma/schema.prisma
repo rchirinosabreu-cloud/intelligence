@@ -2497,6 +2497,8 @@ enum QuotationStatus {
   REEMPLAZADA
   // En la papelera (2 de diciembre de 2026): sale de las listas y su enlace público no abre; se puede restaurar.
   ELIMINADA
+  // El cliente dijo que no (2 de diciembre de 2026): sigue en el historial con su motivo y se puede reabrir.
+  RECHAZADA
 }
 
 enum QuotationDiscountType {
@@ -3396,6 +3398,10 @@ model Quotation {
   deleted_at           DateTime?              @db.Timestamptz()
   deleted_by_name      String?
   deleted_status       String?
+  rejected_at          DateTime?              @db.Timestamptz()
+  rejected_by_name     String?
+  rejected_reason      String?
+  rejected_status      String?
   lead_id              String?
   lead                 CrmLead?               @relation("QuotationLead", fields: [lead_id], references: [id])
 

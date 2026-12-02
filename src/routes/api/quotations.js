@@ -74,6 +74,12 @@ router.delete('/:id', quotationController.deleteQuotationHandler);
 router.post('/:id/restore', quotationController.restoreQuotationHandler);
 
 /**
+ * Rechazada (2 de diciembre de 2026): el cliente dijo que no. Sigue en el historial con su motivo y se puede reabrir.
+ */
+router.post('/:id/reject', quotationController.rejectQuotationHandler);
+router.post('/:id/reopen', quotationController.reopenQuotationHandler);
+
+/**
  * POST /api/quotations/:id/accept
  * Comercial registra que el cliente aprobó por fuera del enlace; abre la formalización del proyecto.
  */

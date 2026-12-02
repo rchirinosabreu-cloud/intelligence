@@ -7,14 +7,15 @@ import { userHasArea } from './teamAreaService.js';
  * estado anterior, y el consecutivo no se reutiliza. Solo no se elimina la de un proyecto ya habilitado.
  */
 export const DELETED_QUOTATION_STATUS = 'ELIMINADA';
-const TRASH_AREAS = ['DIRECCION', 'ADMINISTRATIVA'];
-const RESTORABLE = ['BORRADOR', 'ACTIVA', 'APROBADA', 'REEMPLAZADA'];
+// Comercial también (reunión del 2 de diciembre de 2026: Francys no veía «la basurita» y Francisco contaba con que sí).
+const TRASH_AREAS = ['DIRECCION', 'ADMINISTRATIVA', 'COMERCIAL'];
+const RESTORABLE = ['BORRADOR', 'ACTIVA', 'APROBADA', 'REEMPLAZADA', 'RECHAZADA'];
 
 const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const actorIdOf = (actor) => actor?.userId || actor?.id || null;
 const code = (quotation) => `COT-${String(quotation.consecutive).padStart(4, '0')}`;
 
-/** Administradores, Dirección y Administrativa y contable. */
+/** Administradores, Dirección, Administrativa y contable, y Comercial. */
 export const canTrashQuotations = async (db, user) => {
     if (user?.role === 'ADMIN') return true;
     const userId = actorIdOf(user);

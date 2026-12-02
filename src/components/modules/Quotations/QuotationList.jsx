@@ -32,6 +32,7 @@ import { useNavigateFrom } from '@/components/layout/BackToOrigin';
 import { useNavigationSelection } from '@/hooks/useNavigationSelection';
 import { toast } from 'react-hot-toast';
 import { QuotationEmailDialog } from './QuotationSendEmail';
+import { RejectedBadge, RejectQuotationButton, RejectQuotationDialog, ReopenQuotationButton } from './QuotationReject';
 import { DeleteQuotationButton, DeleteQuotationDialog, RestoreQuotationButton, useQuotationTrashAccess } from './QuotationTrash';
 
 // Comercial registra la aprobación (punto 3 de la solicitud de Elisa, 29 de octubre de 2026): el cliente aprobó por
@@ -112,7 +113,7 @@ const QuotationList = () => {
     const navigateFrom = useNavigateFrom();
     const [navigation, updateNavigation] = useNavigationSelection();
     const searchTerm = navigation.get('q') || '';
-    const statusFilter = ['ALL', 'ACTIVA', 'EXPIRADA', 'APROBADA', 'BORRADOR', 'REEMPLAZADA', 'ELIMINADA'].includes(navigation.get('status')) ? navigation.get('status') : 'ALL';
+    const statusFilter = ['ALL', 'ACTIVA', 'EXPIRADA', 'APROBADA', 'RECHAZADA', 'BORRADOR', 'REEMPLAZADA', 'ELIMINADA'].includes(navigation.get('status')) ? navigation.get('status') : 'ALL';
     const setSearchTerm = q => updateNavigation({ q });
     const setStatusFilter = status => updateNavigation({ status });
     const [downloadingId, setDownloadingId] = useState(null);
@@ -144,6 +145,7 @@ const QuotationList = () => {
             : (statusFilter === 'ACTIVA' && q.status === 'ACTIVA' && !q.isExpired)
             || (statusFilter === 'EXPIRADA' && q.isExpired)
             || (statusFilter === 'APROBADA' && q.status === 'APROBADA')
+            || (statusFilter === 'RECHAZADA' && q.status === 'RECHAZADA')
             || (statusFilter === 'BORRADOR' && q.status === 'BORRADOR')
             || (statusFilter === 'REEMPLAZADA' && q.status === 'REEMPLAZADA')
             || (statusFilter === 'ELIMINADA' && q.status === 'ELIMINADA');
@@ -205,6 +207,7 @@ const QuotationList = () => {
     };
     // El correo no sale al tocar el botón: se abre para revisar destinatario, asunto y mensaje (2 de diciembre de 2026).
     const [emailing, setEmailing] = useState(null);
+    const [rejecting, setRejecting] = useState(null);
     const whatsAppQuotation = async (quotation) => {
         const link = `${window.location.origin}/cotizaciones/ver/${quotation.uuid_slug}`;
         const url = whatsAppLink(quotation.client_phone, proposalWhatsAppText({ consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company, link, issuerName: !agency.originalBrand ? agency.name : undefined }));
@@ -262,6 +265,7 @@ const QuotationList = () => {
                         <option value="EXPIRADA">Expiradas</option>
                         <option value="APROBADA">Aprobadas</option>
                         <option value="BORRADOR">Borradores</option>
+                        <option value="RECHAZADA">Rechazadas</option>
                         <option value="REEMPLAZADA">Reemplazadas</option>
                         {canTrash && <option value="ELIMINADA">Papelera</option>}
                     </Select>
@@ -338,6 +342,8 @@ const QuotationList = () => {
                                                 <span className="flex items-center gap-1 text-zinc-400 text-xs font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-full w-fit">
                                                     <FileText className="w-3 h-3" /> Borrador
                                                 </span>
+                                            ) : q.status === 'RECHAZADA' ? (
+                                                <RejectedBadge quotation={q} />
                                             ) : q.status === 'REEMPLAZADA' ? (
                                                 <span data-quotation-replaced className="flex items-center gap-1 text-zinc-400 text-xs font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-full w-fit">
                                                     <FileText className="w-3 h-3" /> Reemplazada
@@ -360,6 +366,8 @@ const QuotationList = () => {
                                         <td className="px-6 py-4 whitespace-nowrap text-right">
                                             {q.status === 'ELIMINADA' ? (
                                                 <div className="flex items-center justify-end">{canTrash && <RestoreQuotationButton quotation={q} />}</div>
+                                            ) : q.status === 'RECHAZADA' ? (
+                                                <div className="flex items-center justify-end gap-2"><ReopenQuotationButton quotation={q} />{canTrash && <DeleteQuotationButton quotation={q} onOpen={setDeleting} />}</div>
                                             ) : (
                                             <div className="flex items-center justify-end gap-2">
                                                 {q.status === 'ACTIVA' && !q.isExpired && (
@@ -397,6 +405,7 @@ const QuotationList = () => {
                                                 >
                                                     <Copy className="w-4 h-4" />
                                                 </button>
+                                                {['BORRADOR', 'ACTIVA'].includes(q.status) && <RejectQuotationButton quotation={q} onOpen={setRejecting} />}
                                                 {!['BORRADOR', 'ELIMINADA'].includes(q.status) && (
                                                     <button
                                                         onClick={() => setEmailing(q)}
@@ -438,6 +447,7 @@ const QuotationList = () => {
                 </div>
             </Card>
             {approving && <RegisterApprovalDialog quotation={approving} onClose={() => setApproving(null)} />}
+            {rejecting && <RejectQuotationDialog quotation={rejecting} onClose={() => setRejecting(null)} />}
             {emailing && <QuotationEmailDialog quotation={emailing} onClose={() => setEmailing(null)} />}
             {deleting && <DeleteQuotationDialog quotation={deleting} onClose={() => setDeleting(null)} />}
         </div>
