@@ -43,7 +43,7 @@ export function QuotationFormNotices({ lock, draft, disabled }) {
     if (!lock.lockedBy) return <DraftNotice draft={draft} disabled={disabled} />;
     return <div data-quotation-edit-lock role="status" className="sticky top-2 z-30 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-950 dark:text-amber-50">
         <p className="font-semibold">No puedes editar esta cotización porque {lock.lockedBy} está trabajando en ella.</p>
-        <p className="mt-1">Si quieres continuar editándola, ponte en contacto con {lock.lockedBy}.</p>
+        <p className="mt-1">Si quieres continuar editándola, ponte en contacto con {String(lock.lockedBy).trim().split(/\s+/)[0]}.</p>
         <button type="button" onClick={lock.takeOver} className="mt-1 min-h-11 underline underline-offset-2">Tomar el control</button>
     </div>;
 }
