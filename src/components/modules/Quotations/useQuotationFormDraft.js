@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { useFormDraft } from '@/hooks/useFormDraft';
 import { quotationFingerprint } from '@/lib/quotationSaveTarget';
+import { useQuotationEditLock } from './QuotationEditLock';
 
 const emptyQuotationForm = () => ({
     emisorType: 'BRAIN_STUDIO',
@@ -42,6 +43,7 @@ export function useQuotationFormDraft(id, navigate) {
     const isEditing = Boolean(id);
     const [draftForm, setDraftForm, localDraft] = useFormDraft({ scope: `quotation:${id || 'new'}`, initial: emptyQuotationForm(), defer: isEditing });
     const [isLoadingData, setIsLoadingData] = useState(false);
+    const editLock = useQuotationEditLock(id);
 
     const fetchQuotation = useCallback(async (signal) => {
         setIsLoadingData(true);
@@ -115,5 +117,5 @@ export function useQuotationFormDraft(id, navigate) {
         return () => controller.abort();
     }, [fetchQuotation, isEditing]);
 
-    return { draftForm, setDraftForm, localDraft, isLoadingData };
+    return { draftForm, setDraftForm, localDraft, isLoadingData, editLock };
 }

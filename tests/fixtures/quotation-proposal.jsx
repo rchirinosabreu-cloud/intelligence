@@ -38,7 +38,7 @@ window.__quotationDemoCalls = () => saveCalls.slice();
 const uploadedFiles = new Map((saved.attachments || []).map(file => [file.id, file]));
 window.fetch = async (input, config = {}) => {
   const path = new URL(String(input), location.origin).pathname;
-  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations')) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
+  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !path.endsWith('/lock')) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
   let data = saved, status = 200;
   try {
     if (path.endsWith('/api/quotations/files') && config.method === 'POST') {
@@ -47,6 +47,12 @@ window.fetch = async (input, config = {}) => {
       uploadedFiles.set(row.id, row); data = row; status = 201;
     }
     else if (path.endsWith('/catalog')) data = [];
+    // Turno de edición: `?lockedBy=Nombre` simula que otra persona tiene abierta la cotización hasta «Tomar el control».
+    else if (path.endsWith('/lock')) {
+      const other = new URLSearchParams(location.search).get('lockedBy');
+      if (config.method === 'POST' && JSON.parse(config.body || '{}').takeover) sessionStorage.setItem('quotation-lock-taken', '1');
+      data = other && !sessionStorage.getItem('quotation-lock-taken') ? { locked: true, by: { name: other } } : { locked: false };
+    }
     // `?view=list` (29 de octubre de 2026): el historial con «Registrar aprobación».
     else if (path.endsWith('/api/quotations') && !config.method) data = listRows;
     // Papelera (2 de diciembre de 2026): eliminar y restaurar, como el servidor.

@@ -2403,6 +2403,15 @@ model QuotationFile {
   @@index([createdAt])
 }
 
+// Quién está editando una cotización (2 de diciembre de 2026). Sin FK: es un turno que se renueva y se borra solo.
+// Ver src/services/quotationEditLockService.js.
+model QuotationEditLock {
+  quotationId String   @id
+  userId      String
+  userName    String
+  heartbeatAt DateTime @db.Timestamptz(6)
+}
+
 model AnnouncementDelivery {
   id String @id @default(uuid())
   announcementId String

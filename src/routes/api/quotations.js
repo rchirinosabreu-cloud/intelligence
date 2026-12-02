@@ -76,6 +76,9 @@ router.post('/:id/restore', quotationController.restoreQuotationHandler);
 /**
  * Rechazada (2 de diciembre de 2026): el cliente dijo que no. Sigue en el historial con su motivo y se puede reabrir.
  */
+// Turno de edición (2 de diciembre de 2026): quién tiene abierta la cotización en el formulario.
+router.post('/:id/lock', quotationController.holdQuotationLockHandler);
+router.delete('/:id/lock', quotationController.releaseQuotationLockHandler);
 router.post('/:id/reject', quotationController.rejectQuotationHandler);
 router.post('/:id/reopen', quotationController.reopenQuotationHandler);
 

@@ -30,6 +30,7 @@ import { syncLeadStageFromQuotation, supersedeSiblingDrafts } from '../services/
 import { linkQuotationParty, readQuotationParty } from '../services/quotationPartyService.js';
 import { quotationEmailDraft, sendQuotationByChannel } from '../services/quotationDeliveryService.js';
 import { AgencyQuotationError, quotationIssuer, quotationDocumentBranding } from '../services/quotationAgencyIssuer.js';
+import { holdQuotationEditLock, quotationLockHeldByOther, releaseQuotationEditLock } from '../services/quotationEditLockService.js';
 import { QUOTATION_EMISORES } from '../components/public/legalEntity.js';
 import { assertQuotationFilesAttachable, listQuotationFiles, publicQuotationFile, setQuotationFiles } from '../services/quotationFileService.js';
 
@@ -312,6 +313,8 @@ export const updateQuotation = async (req, res) => {
         if (existing.status === REJECTED_QUOTATION_STATUS) {
             return res.status(409).json({ error: "Esta cotización está marcada como rechazada. Reábrela para editarla." });
         }
+        const editor = await quotationLockHeldByOther(prisma, id, req.user);
+        if (editor) return res.status(409).json({ error: `${editor.userName} está editando esta cotización. Ponte en contacto con ${editor.userName} o toma el control desde el aviso.` });
 
         const targetStatus = status || existing.status;
         const targetEmisor = emisor_type || existing.emisor_type;
@@ -697,5 +700,8 @@ const rejectionHandler = (action, fallback) => async (req, res) => {
         res.status(500).json({ error: fallback });
     }
 };
+/** Turno de edición: tomarlo o renovarlo, y soltarlo al salir del formulario. */
+export const holdQuotationLockHandler = rejectionHandler(req => holdQuotationEditLock(prisma, req.params.id, req.user, { takeover: req.body?.takeover === true }), 'No pudimos comprobar quién edita la cotización.');
+export const releaseQuotationLockHandler = rejectionHandler(req => releaseQuotationEditLock(prisma, req.params.id, req.user), 'No pudimos soltar la cotización.');
 export const rejectQuotationHandler = rejectionHandler(req => rejectQuotation(prisma, req.params.id, { reason: req.body?.reason }, req.user), 'No pudimos marcar la cotización como rechazada.');
 export const reopenQuotationHandler = rejectionHandler(req => reopenQuotation(prisma, req.params.id, req.user), 'No pudimos reabrir la cotización.');

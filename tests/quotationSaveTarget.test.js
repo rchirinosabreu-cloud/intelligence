@@ -37,10 +37,10 @@ test('la huella del borrador local no cambia si la fila se toca sin cambiar la p
         assert.notEqual(quotationFingerprint({ ...saved, ...change }), quotationFingerprint(saved), JSON.stringify(change));
 });
 
-test('guardar responde con la misma forma que leer, y el aviso de conflicto dice que la pantalla está en pausa', () => {
+test('guardar responde con la misma forma que leer, y el aviso de conflicto se ve y pide elegir', () => {
     const controller = fs.readFileSync(new URL('../src/controllers/quotationController.js', import.meta.url), 'utf8');
     assert.match(controller, /res\.json\(\{\s*\.\.\.normalizeQuotationTaxForCurrency\(quotation\),\s*\.\.\.\(party/);
     const notice = fs.readFileSync(new URL('../src/components/ui/DraftNotice.jsx', import.meta.url), 'utf8');
     assert.match(notice, /data-form-draft-conflict/);
-    assert.match(notice, /Esta pantalla está en pausa/);
+    assert.match(notice, /Elige con cuál versión seguir/);
 });
