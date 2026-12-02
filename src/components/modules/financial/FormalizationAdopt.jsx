@@ -4,13 +4,14 @@ import axios from 'axios';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader2 } from '@/components/ui/icons';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
+import { agencyTimeZone } from '@/lib/agencyTime';
 
 // Traer una propuesta aprobada que nunca tuvo tarjeta (Elisa, 2 de diciembre de 2026, FoobeSpain: el contrato del
 // servicio de la COT-0022 no tenía dónde vivir porque se aprobó antes de que existiera Formalización). La tarjeta nace
 // habilitada, sin cuentas por cobrar ni avisos: solo es el lugar de su contrato y sus otrosíes.
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
 const money = (value, currency = 'COP') => new Intl.NumberFormat('es-CO', { style: 'currency', currency, maximumFractionDigits: currency === 'USD' ? 2 : 0 }).format(Number(value) || 0);
-const day = (value) => (value ? new Date(value).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha');
+const day = (value) => (value ? new Date(value).toLocaleDateString('es-CO', { timeZone: agencyTimeZone(), day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha');
 
 export function AdoptQuotationButton({ group, onOpen }) {
     if (!group.clientId) return null;
