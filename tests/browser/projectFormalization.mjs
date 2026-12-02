@@ -131,7 +131,7 @@ test('Administración carga el contrato, autoriza empezar sin anticipo y liga el
   await shot(page, '10-empezar-sin-anticipo');
   await dialog.locator('[data-exception-save]').click();
   await page.getByText('Autorización guardada').waitFor();
-  const enabled = page.locator('[data-formalization-section="done"] [data-formalization="f-cafe"]');
+  const enabled = page.locator('[data-formalization="f-cafe"][data-formalization-status="HABILITADO"]');
   await enabled.waitFor();
   assert.match(await enabled.innerText(), /Elisa Mestra autorizó empezar sin el anticipo el 29 de oct de 2026: Cliente referido por Hotel Bahía; arranca la campaña de diciembre\. Paga el anticipo con la primera entrega\. Pago acordado para el 15 de nov de 2026\./);
   assert.match(await enabled.innerText(), /Se le avisó a Kamila del Toro/);
@@ -158,7 +158,7 @@ test('Administración carga el contrato, autoriza empezar sin anticipo y liga el
   await shot(page, '13-que-se-pide');
   await requirements.locator('[data-requirements-save]').click();
   await page.getByText('Requisitos guardados').waitFor();
-  const foobeDone = page.locator('[data-formalization-section="done"] [data-formalization="f-foobe"]');
+  const foobeDone = page.locator('[data-formalization="f-foobe"][data-formalization-status="HABILITADO"]');
   await foobeDone.waitFor();
   assert.match(await foobeDone.innerText(), /No se pide ni contrato ni anticipo\.\s+Elisa Mestra lo ajustó el 29 de oct de 2026: Cliente activo/);
   assert.equal(await foobeDone.locator('[data-formalization-requirements-open]').count(), 0, 'un proyecto habilitado ya no se cambia');
