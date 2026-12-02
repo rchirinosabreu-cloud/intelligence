@@ -130,3 +130,32 @@ test('solo el valor total y el tope de horas al mes viajan con la propuesta (Fra
   const [item] = prepareQuotationItems([{ name: 'Actualización de presentaciones', price: 100, quantity: 1, hoursLimit: 8 }]);
   assert.equal(serializePublicQuotation({ status: 'ACTIVA', items: [item] }).items[0].hoursLimit, 8);
 });
+
+// Reunión del 2 de diciembre de 2026: 5.000.000 de pago único más 200.000 al mes por 13 meses; el 50 % de anticipo
+// salía en 3.800.000. Rodny eligió que cada propuesta decida qué reparte el plan, por defecto solo los pagos únicos.
+test('el plan puede repartir solo los pagos únicos y deja la mensualidad aparte', async () => {
+  const { calculateQuotationTotals } = await import('../src/services/quotationDomainService.js');
+  const items = [{ name: 'Actualización', price: 5000000, quantity: 1, billingType: 'ONE_TIME' }, { name: 'Administración', price: 200000, quantity: 1, billingType: 'MONTHLY' }];
+  const totals = calculateQuotationTotals(items, true, { durationMonths: 13 });
+  const half = [{ id: 'a', label: 'Anticipo', value: 50, dueType: 'MILESTONE', milestone: 'Al iniciar' }, { id: 'b', label: 'Saldo', value: 50, dueType: 'MILESTONE', milestone: 'Al finalizar' }];
+  assert.deepEqual(call('calculateProposalPayments', { mode: 'PERCENTAGE', installments: half }, totals).map(row => row.amount), [3800000, 3800000], 'un plan anterior sigue repartiendo todo');
+  const plan = { mode: 'PERCENTAGE', base: 'ONE_TIME', installments: half };
+  assert.deepEqual(call('calculateProposalPayments', plan, totals).map(row => row.amount), [2500000, 2500000]);
+  const base = call('paymentPlanBase', plan, totals);
+  assert.deepEqual([base.split, base.amount, base.monthly, base.months], [true, 500000000, 200000, 13]);
+  // Con IVA y descuento, la parte de pagos únicos lleva su proporción de ambos.
+  const taxed = calculateQuotationTotals(items, false, { durationMonths: 13, discountType: 'PERCENTAGE', discountValue: 10 });
+  const rows = call('calculateProposalPayments', plan, taxed);
+  assert.equal(rows.reduce((sum, row) => sum + row.amount, 0), 5355000, '5.000.000 menos 10 % más 19 %');
+  assert.equal(rows.reduce((sum, row) => sum + row.taxAmount, 0), 855000);
+  // Importes exactos se validan contra lo que se reparte.
+  assert.throws(() => call('calculateProposalPayments', { mode: 'FIXED', base: 'ONE_TIME', installments: [{ ...half[0], value: 3800000 }, { ...half[1], value: 3800000 }] }, totals), /el total es 5\.000\.000/);
+  // Sin mezcla, la marca no cambia nada.
+  const onlyOnce = calculateQuotationTotals([items[0]], true, { durationMonths: 13 });
+  assert.equal(call('paymentPlanBase', plan, onlyOnce).split, false);
+  assert.deepEqual(call('calculateProposalPayments', plan, onlyOnce).map(row => row.amount), [2500000, 2500000]);
+  // La marca sobrevive al guardado y un plan sin ella no la gana.
+  const kept = call('normalizeProposalDetails', { version: 1, paymentPlans: [{ scenarioId: null, ...plan }] }).paymentPlans[0];
+  assert.equal(kept.base, 'ONE_TIME');
+  assert.equal('base' in call('normalizeProposalDetails', { version: 1, paymentPlans: [{ scenarioId: null, mode: 'PERCENTAGE', base: 'OTRA', installments: half }] }).paymentPlans[0], false);
+});

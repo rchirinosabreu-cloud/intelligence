@@ -86,6 +86,8 @@ export const PLATFORM_OPERATIONS = {
   'PUT /quotations/:id': { que: 'Actualiza una cotización (precios, líneas, estado).', campos: 'los mismos de crear; status para emitirla (emitir no envía el correo al cliente)' },
   'POST /quotations/:id/accept': { que: 'Registra que el cliente aprobó la cotización por fuera de su enlace (WhatsApp, correo, reunión) y abre la formalización del proyecto.', campos: 'scenarioId (si tiene escenarios), expectedUpdatedAt' },
   'POST /quotations/:id/restore': { que: 'Restaura desde la papelera una cotización eliminada, a su estado anterior. Solo Dirección, Administración y Comercial.' },
+  'POST /quotations/:id/lock': { que: 'Toma o renueva el turno de edición de una cotización. Si otra persona la tiene abierta, responde quién es; con takeover pasa el turno a quien lo pide.', campos: 'takeover (opcional, true para tomar el control)' },
+  'DELETE /quotations/:id/lock': { que: 'Suelta el turno de edición de una cotización al salir del formulario.' },
   'POST /quotations/:id/reject': { que: 'Marca una cotización en borrador o emitida como rechazada por el cliente. Sigue en el historial, su enlace deja de abrir y queda como respuesta del cliente en el CRM.', campos: 'reason (opcional, el motivo que dio el cliente)' },
   'POST /quotations/:id/reopen': { que: 'Reabre una cotización rechazada y la devuelve al estado que tenía.' },
   'POST /quotations/:id/send': { que: 'Envía una propuesta emitida por correo al cliente con el enlace para aceptar y el PDF, o registra que se mandó por WhatsApp. Emitir una cotización no envía nada: el correo solo sale por aquí.', campos: 'channel (CORREO o WHATSAPP); to, subject y message opcionales para cambiar destinatario, asunto y mensaje' },

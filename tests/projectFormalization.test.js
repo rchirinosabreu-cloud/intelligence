@@ -189,6 +189,12 @@ test('las cuotas salen del plan de pagos del escenario aprobado y suman exactame
     });
     assert.deepEqual(quotationInstallments(scenarios).map((row) => row.id), ['b1', 'b2'], 'el plan del escenario que el cliente eligió');
     assert.deepEqual(quotationInstallments(quotationFixture({ proposal_details: null })), [], 'sin plan de pagos no hay cuotas');
+    // Plan que reparte solo los pagos únicos (2 de diciembre de 2026): el anticipo sale del proyecto, no de las mensualidades.
+    const mixed = quotationFixture({ total_amount: 7600000, duration_months: 13,
+        items: [{ name: 'Actualización', price: 5000000, quantity: 1, billingType: 'ONE_TIME' }, { name: 'Administración', price: 200000, quantity: 1, billingType: 'MONTHLY' }] });
+    assert.deepEqual(quotationInstallments(mixed).map((row) => row.amount), [3800000, 3800000], 'un plan anterior reparte todo');
+    mixed.proposal_details = { ...mixed.proposal_details, paymentPlans: mixed.proposal_details.paymentPlans.map((item) => ({ ...item, base: 'ONE_TIME' })) };
+    assert.deepEqual(quotationInstallments(mixed).map((row) => row.amount), [2500000, 2500000]);
 });
 
 test('aprobar abre la formalización: ficha del cliente, cuotas sin emitir y aviso solo a Administrativa', async () => {

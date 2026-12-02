@@ -125,8 +125,20 @@ export const equalInstallmentValues = (total, count) => {
   const totalCents = Math.round((Number(total) || 0) * 100), base = Math.floor(totalCents / count);
   return Array.from({ length: count }, (_, i) => (i === count - 1 ? totalCents - base * (count - 1) : base) / 100);
 };
+// Qué reparte el plan (Rodny, 2 de diciembre de 2026, tras la reunión de Francisco con Francys: con 5.000.000 de pago
+// único y 200.000 al mes por 13 meses, el 50 % de anticipo salía en 3.800.000). Con `base: 'ONE_TIME'` y una
+// propuesta que mezcla pagos únicos y mensualidades, el plan reparte solo los pagos únicos, con su parte del
+// descuento y del impuesto; la mensualidad se cobra aparte. Un plan sin `base` reparte todo, como siempre.
+export const paymentPlanBase = (plan, totals) => {
+  const total = cents(totals.totalAmount), tax = cents(totals.taxAmount);
+  const oneTime = Number(totals.oneTimeSubtotal) || 0, monthly = Number(totals.monthlySubtotal) || 0, gross = Number(totals.grossSubtotal) || 0;
+  const mixed = oneTime > 0 && monthly > 0 && gross > 0;
+  if (plan?.base !== 'ONE_TIME' || !mixed) return { amount: total, tax, total, mixed, split: false, monthly: 0 };
+  const amount = Math.round(total * oneTime / gross), months = Math.max(1, Number(totals.durationMonths) || 1);
+  return { amount, tax: Math.round(tax * oneTime / gross), total, mixed, split: true, monthly: Math.round((total - amount) / months) / 100, months };
+};
 export const calculateProposalPayments = (plan, totals) => {
-  const amount = cents(totals.totalAmount), tax = cents(totals.taxAmount);
+  const { amount, tax } = paymentPlanBase(plan, totals);
   if (tax > amount) fail('El impuesto supera el total');
   // Una cuota en cero no cuenta: al emitir se descarta (ver normalizeProposalDetails).
   const installments = plan.installments.filter(row => cents(row.value) > 0);
@@ -174,7 +186,7 @@ export const normalizeProposalDetails = (value, { issue = false, totalsByScenari
       return parsed;
     });
     unique(installments);
-    return { scenarioId: plan.scenarioId ? text(plan.scenarioId, 100) : null, mode: plan.mode, installments };
+    return { scenarioId: plan.scenarioId ? text(plan.scenarioId, 100) : null, mode: plan.mode, ...(plan.base === 'ONE_TIME' ? { base: 'ONE_TIME' } : {}), installments };
   }).filter(plan => !issue || plan.installments.length);
   if (new Set(paymentPlans.map(plan => plan.scenarioId)).size !== paymentPlans.length) fail('Plan de pagos duplicado');
   if (totalsByScenario) {

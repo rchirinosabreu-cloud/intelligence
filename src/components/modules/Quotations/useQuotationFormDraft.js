@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { useFormDraft } from '@/hooks/useFormDraft';
+import { quotationFingerprint } from '@/lib/quotationSaveTarget';
+import { useQuotationEditLock } from './QuotationEditLock';
 
 const emptyQuotationForm = () => ({
     emisorType: 'BRAIN_STUDIO',
@@ -41,6 +43,7 @@ export function useQuotationFormDraft(id, navigate) {
     const isEditing = Boolean(id);
     const [draftForm, setDraftForm, localDraft] = useFormDraft({ scope: `quotation:${id || 'new'}`, initial: emptyQuotationForm(), defer: isEditing });
     const [isLoadingData, setIsLoadingData] = useState(false);
+    const editLock = useQuotationEditLock(id);
 
     const fetchQuotation = useCallback(async (signal) => {
         setIsLoadingData(true);
@@ -96,7 +99,7 @@ export function useQuotationFormDraft(id, navigate) {
                 quotationMode: loadedScenarios.length ? 'SCENARIOS' : 'STANDARD', scenarios: loadedScenarios,
                 activeScenarioId: loadedScenarios[0]?.id || null,
                 attachments: Array.isArray(data.attachments) ? data.attachments : []
-            }, { fingerprint: JSON.stringify([data.updated_at, data.status, data.accepted_at, data.items, data.proposal_details, data.terms_and_conditions]) });
+            }, { fingerprint: quotationFingerprint(data) });
         } catch (error) {
             if (signal.aborted) return;
             toast.error("No se pudo cargar la cotización");
@@ -114,5 +117,5 @@ export function useQuotationFormDraft(id, navigate) {
         return () => controller.abort();
     }, [fetchQuotation, isEditing]);
 
-    return { draftForm, setDraftForm, localDraft, isLoadingData };
+    return { draftForm, setDraftForm, localDraft, isLoadingData, editLock };
 }

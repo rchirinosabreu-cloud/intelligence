@@ -1,8 +1,8 @@
 import Select from '@/components/ui/Select';
 import { createScenario, useQuotationFormDraft } from './useQuotationFormDraft';
-import DraftNotice from '@/components/ui/DraftNotice';
+import { QuotationFormNotices } from './QuotationEditLock';
 import React, { useState, useEffect, useRef } from 'react';
-import { quotationSaveTarget } from '@/lib/quotationSaveTarget';
+import { quotationFingerprint, quotationSaveTarget } from '@/lib/quotationSaveTarget';
 import { useQuery } from '@tanstack/react-query';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { Search, Plus, Trash2, Copy, Check, DollarSign, Eye, FileText, Globe, Building2, User as UserIcon, ArrowLeft, Loader2, RefreshCw } from '@/components/ui/icons';
@@ -38,7 +38,7 @@ const QuotationForm = () => {
     const backLabel = `Volver a ${origin?.label || 'Cotizaciones'}`;
     const isEditing = !!id;
 
-    const { draftForm, setDraftForm, localDraft, isLoadingData } = useQuotationFormDraft(id, navigate);
+    const { draftForm, setDraftForm, localDraft, isLoadingData, editLock } = useQuotationFormDraft(id, navigate);
     const { emisorType, clientCompany, clientName, clientEmail, clientPhone, clientType, currency, isTaxExempt, durationMonths: draftDurationMonths, discountType, discountValue, discountLabel, selectedItems, proposalDetails, savedQuotationId, party, wasExpired, issuedAt, exchangeRate, exchangeRateSource, exchangeRateDate, contractTermsText, quotationMode, scenarios, activeScenarioId } = draftForm;
     const durationMonths = clampQuotationDuration(draftDurationMonths, 3);
     const setEmisorType = value => setDraftForm(current => ({ ...current, emisorType: typeof value === 'function' ? value(current.emisorType) : value }));
@@ -348,7 +348,7 @@ const QuotationForm = () => {
     };
 
     const handleSubmit = async (targetStatus = 'ACTIVA') => {
-        if (localDraft.conflict) return;
+        if (localDraft.conflict || editLock.lockedBy) return;
         if (uploadingAttachmentsRef.current) { toast.error('Espera a que terminen de subir los adjuntos.'); return; }
         if (calculationIssue) { toast.error(`${calculationIssue}. Corrígelo antes de guardar.`); return; }
         // Un servicio sin nombre lo rechaza el servidor, y el aviso pasaba inadvertido (Francys, 23 de noviembre de
@@ -438,7 +438,7 @@ const QuotationForm = () => {
                 exchangeRate: data.exchange_rate ? Number(data.exchange_rate) : '',
                 exchangeRateSource: data.exchange_rate_source || null, exchangeRateDate: data.exchange_rate_date || null,
                 attachments: Array.isArray(data.attachments) ? data.attachments : (draftForm.attachments || [])
-            }, { fingerprint: isEditing ? JSON.stringify([data.updated_at, data.status, data.accepted_at, data.items, data.proposal_details, data.terms_and_conditions]) : null });
+            }, { fingerprint: isEditing ? quotationFingerprint(data) : null });
             toast.success(
                 wasReactivated
                     ? "Cotización reactivada por 15 días"
@@ -497,7 +497,7 @@ const QuotationForm = () => {
 
     return (
         <div className="space-y-8 pb-20" inert={isSaving ? '' : undefined} aria-busy={isSaving}>
-            <DraftNotice draft={localDraft} disabled={isSaving} />
+            <QuotationFormNotices lock={editLock} draft={localDraft} disabled={isSaving} />
             {previewQuotation && <QuotationPreview quotation={previewQuotation} onClose={() => setPreviewQuotation(null)} />}
             <SuccessModal
                 isOpen={isModalOpen}
@@ -528,7 +528,7 @@ const QuotationForm = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8" inert={localDraft.conflict ? '' : undefined}>
+            <div className={`grid grid-cols-1 lg:grid-cols-3 gap-8 ${localDraft.conflict || editLock.lockedBy ? 'opacity-50' : ''}`} inert={localDraft.conflict || editLock.lockedBy ? '' : undefined}>
                 {/* Form Column */}
                 <div className="lg:col-span-2 space-y-6">
                     <Card className="p-6">
