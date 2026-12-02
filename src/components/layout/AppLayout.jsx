@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { RouteErrorBoundary } from '@/components/errors/ApplicationErrorBoundary';
 import TeamChat from '@/components/chat/TeamChat';
 import Sidebar from './Sidebar';
+import FestiveSnow from '@/components/festive/FestiveSnow';
 import DemoBadge from './DemoBadge';
 import BriaAssistant from '@/components/bria/BriaAssistant';
 import { Menu, Bell, Search, MessageSquare, Loader2, RotateCcw, CheckCircle2, Zap, Star, Check, Eye, Clock, Users, Activity, AlertTriangle } from '@/components/ui/icons';
@@ -317,6 +318,8 @@ const AppLayout = ({ children }) => {
     <OnboardingProvider key={currentUser?.id} userId={currentUser?.id} pathname={pathname}
       blocked={isSidebarOpen || isNotificationsOpen} onBlockingChange={setIsOnboardingBlocking}>
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 selection:bg-primary/20 relative transition-colors duration-300 font-sans">
+      {/* Nevada suave del modo navideño: por encima del contenido y por debajo de la cabecera, la barra y las ventanas. */}
+      <FestiveSnow />
       {/* Sidebar - z-[60] (Internal) */}
       <Sidebar isOpen={isSidebarOpen} collapsed={isSidebarCollapsed} onClose={() => setIsSidebarOpen(false)} />
       <RecognitionRuntime userId={currentUser?.id} leagueEnabled={canUseLeague(currentUser)} disabled={Boolean(recognitionExperience) || isOnboardingBlocking} />

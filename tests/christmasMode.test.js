@@ -45,3 +45,13 @@ test('every person avatar wears the hat, every module title gets an accent, and 
   const dashboard = await read('src/components/modules/Dashboard.jsx');
   assert.equal((dashboard.match(/className="relative flex min-w-0">\s*<FestiveDecor kind="rama"/g) || []).length, 2, 'on panels that clip their content the sprig hangs from the wrapper, outside the clip');
 });
+
+test('la nevada es suave, no estorba y respeta a quien pide menos movimiento', async () => {
+  const snow = await read('src/components/festive/FestiveSnow.jsx');
+  assert.match(snow, /if \(!festive\) return null/, 'nothing is painted with the mode off');
+  assert.match(snow, /pointer-events-none fixed inset-0 z-\[45\]/, 'never takes clicks; below the header (z-50), the sidebar and dialogs');
+  assert.match(snow, /prefers-reduced-motion: reduce/);
+  assert.match(snow, /document\.hidden/, 'stops with the tab hidden');
+  assert.match(snow, /MAX_FLAKES = 46/, 'few flakes');
+  assert.match(await read('src/components/layout/AppLayout.jsx'), /<FestiveSnow \/>/);
+});
