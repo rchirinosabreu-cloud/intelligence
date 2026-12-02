@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -6,7 +6,8 @@ import { Card } from '@/components/ui/Card';
 import Select from '@/components/ui/Select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BrainDatePicker } from '@/components/ui/BrainDatePicker';
-import { CheckCircle2, Clock, Loader2 } from '@/components/ui/icons';
+import { CheckCircle2, Clock, Loader2, Search } from '@/components/ui/icons';
+import { groupFormalizations, matchesFormalizationSearch, orderedFormalizations } from '@/lib/formalizationGroups';
 import { cn } from '@/lib/utils';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { FORMALIZATION_CONDITIONS_MAX, FORMALIZATION_NOTE_MAX, FORMALIZATION_REASON_MAX, exceptionProblem, missingText, requirementsText } from '@/lib/projectFormalization';
@@ -187,15 +188,15 @@ function RequirementsDialog({ item, onClose, onSaved }) {
 function FormalizationCard({ item, onSaved, onError, onOpenReceivables, onException, onRequirements }) {
     const enabled = item.status === 'HABILITADO';
     const { state } = item;
-    const name = item.client?.name || item.quotation?.company || item.quotation?.clientName || 'Cliente';
+    const name = item.quotation?.company && item.quotation.company !== item.client?.name ? `Propuesta ${item.quotation?.code} · ${item.quotation.company}` : `Propuesta ${item.quotation?.code || ''}`.trim();
     return (
         <Card data-formalization={item.id} data-formalization-status={item.status}
             className="rounded-2xl border-zinc-200/50 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-zinc-900">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <p className="truncate text-base font-semibold text-zinc-900 dark:text-white">{name}</p>
+                    <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{name}</p>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {item.quotation?.code} · aprobada el {day(item.quotation?.acceptedAt || item.requestedAt)} · {money(item.quotation?.total, item.quotation?.currency)}
+                        Aprobada el {day(item.quotation?.acceptedAt || item.requestedAt)} · {money(item.quotation?.total, item.quotation?.currency)}
                     </p>
                 </div>
                 <span className={cn('rounded-full px-3 py-1 text-xs font-semibold',
@@ -257,6 +258,35 @@ function FormalizationCard({ item, onSaved, onError, onOpenReceivables, onExcept
     );
 }
 
+// Un cliente con todas sus propuestas aprobadas, su contrato y sus otrosíes (2 de diciembre de 2026).
+function ClientGroup({ group, children }) {
+    const end = group.contract?.endDate;
+    return (
+        <section className="space-y-3 rounded-3xl border border-zinc-200 bg-zinc-50/70 p-3 sm:p-4 dark:border-white/10 dark:bg-white/[0.02]" data-formalization-client={group.name}>
+            <div className="space-y-1 px-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-base font-semibold text-zinc-900 dark:text-white">{group.name}</h3>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300" data-formalization-client-contract>
+                        {group.contract ? (end ? `Contrato hasta el ${civilDay(end)}` : 'Contrato sin fecha de fin') : 'Sin contrato cargado en su ficha'}
+                        {' · '}{group.items.length} {group.items.length === 1 ? 'propuesta' : 'propuestas'}{group.pending ? ` · ${group.pending} por formalizar` : ''}
+                    </p>
+                </div>
+                {group.otrosis.length > 0 && (
+                    <ul className="space-y-0.5 text-xs text-zinc-600 dark:text-zinc-300" data-formalization-client-otrosis>
+                        {group.otrosis.map((document) => (
+                            <li key={document.id}>
+                                Otrosí «{document.name}», subido el {day(document.uploadedAt)}{document.quotationCode ? ` en ${document.quotationCode}` : ''}
+                                {document.extendsContractUntil ? `: extendió el contrato hasta el ${civilDay(document.extendsContractUntil)}` : ''}.
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+            {children}
+        </section>
+    );
+}
+
 export default function FormalizationsTab({ enabled, onOpenReceivables }) {
     const queryClient = useQueryClient();
     const [exceptionFor, setExceptionFor] = useState(null);
@@ -269,6 +299,9 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
     const items = data?.items || [];
     const pending = items.filter((item) => item.status !== 'HABILITADO');
     const done = items.filter((item) => item.status === 'HABILITADO');
+    const [query, setQuery] = useState('');
+    const groups = useMemo(() => groupFormalizations(data?.items || []), [data]);
+    const visible = groups.filter((group) => matchesFormalizationSearch(group, query));
     const saved = async (message) => {
         await queryClient.invalidateQueries({ queryKey: FORMALIZATIONS_KEY });
         invalidateFinancialQueries(queryClient);
@@ -281,7 +314,7 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
     return (
         <div className="space-y-6" data-formalizations>
             <FinancialSectionHeader title="Formalización de proyectos"
-                description="Cada cotización aprobada pide el contrato firmado y el anticipo. Con las dos cosas el proyecto queda habilitado y su project manager recibe el aviso." />
+                description="Cada cotización aprobada pide el contrato firmado y el anticipo. Con las dos cosas el proyecto queda habilitado y su project manager recibe el aviso. Un otrosí subido en cualquier propuesta del cliente extiende su contrato." />
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <FinancialSummaryCard label="Por formalizar" value={isLoading ? '—' : pending.length} />
                 <FinancialSummaryCard label="Habilitados" value={isLoading ? '—' : done.length} />
@@ -293,13 +326,21 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
                     Todavía no hay cotizaciones aprobadas por formalizar. Aparecen aquí en cuanto el cliente aprueba o Comercial registra la aprobación.
                 </Card>
             )}
-            {[{ key: 'pending', title: 'Por formalizar', list: pending }, { key: 'done', title: 'Habilitados', list: done }].filter((section) => section.list.length).map((section) => (
-                <section key={section.key} className="space-y-3" data-formalization-section={section.key}>
-                    <h3 className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">{section.title}</h3>
-                    {section.list.map((item) => (
+            {groups.length > 0 && (
+                <label className="relative block max-w-md">
+                    <span className="sr-only">Buscar cliente o propuesta</span>
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar cliente o propuesta" data-formalization-search
+                        className={cn(field, 'pl-10')} />
+                </label>
+            )}
+            {groups.length > 0 && !visible.length && <p className="text-sm text-zinc-500">Ningún cliente coincide con «{query}».</p>}
+            {visible.map((group) => (
+                <ClientGroup key={group.key} group={group}>
+                    {orderedFormalizations(group.items).map((item) => (
                         <FormalizationCard key={item.id} item={item} onSaved={saved} onError={failed} onOpenReceivables={onOpenReceivables} onException={setExceptionFor} onRequirements={setRequirementsFor} />
                     ))}
-                </section>
+                </ClientGroup>
             ))}
             {exceptionFor && <ExceptionDialog item={exceptionFor} onClose={() => setExceptionFor(null)} onSaved={saved} />}
             {requirementsFor && <RequirementsDialog item={requirementsFor} onClose={() => setRequirementsFor(null)} onSaved={saved} />}

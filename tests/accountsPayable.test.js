@@ -178,7 +178,7 @@ test('corregir no baja el valor de lo pagado; anular exige motivo y una cuenta s
 test('la pestaña agrupa por tercero: lo abierto de cualquier fecha más lo cerrado del periodo, con totales por pagar, vencido y pagado', async () => {
     const rows = [
         openPayable(),
-        openPayable({ id: 'p2', concept: 'Diseño de stand', thirdPartyId: 't2', thirdParty: { id: 't2', name: 'Diseños Caribe' }, amount: 800000, year: 2026, month: 9, dueDate: new Date('2026-12-01T12:00:00Z') }),
+        openPayable({ id: 'p2', concept: 'Diseño de stand', thirdPartyId: 't2', thirdParty: { id: 't2', name: 'Diseños Caribe' }, amount: 800000, year: 2026, month: 9, dueDate: new Date('2099-12-01T12:00:00Z') }), // por vencer, sin depender del día en que corre la prueba
         openPayable({ id: 'p3', concept: 'Arriendo de septiembre', status: 'PAGADA', year: 2026, month: 9, dueDate: new Date('2026-09-05T12:00:00Z'), payments: [{ id: 'x', amount: 1500000, paidAt: new Date('2026-10-02T12:00:00Z'), reversedAt: null, account: { name: 'Bancolombia' }, financialRecord: { documents: [] } }] })
     ];
     let where;
