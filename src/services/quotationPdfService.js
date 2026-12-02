@@ -4,7 +4,7 @@ import { agencyAccentForeground, readAgencyBranding } from '../lib/agencyBrandin
 import { jsPDF } from 'jspdf';
 import { parseContractTermsText } from './quotationContractTerms.js';
 import { calculateQuotationTotals, groupQuotationScenarios } from './quotationDomainService.js';
-import { proposalRichTextBlocks, plainTextToProposalHtml, formatExecution, formatHoursLimit, paymentPlanForScenario, calculateProposalPayments, formatInstallmentDue } from './quotationProposalDetails.js';
+import { proposalRichTextBlocks, plainTextToProposalHtml, formatExecution, formatHoursLimit, paymentPlanForScenario, calculateProposalPayments, paymentPlanBase, formatInstallmentDue } from './quotationProposalDetails.js';
 
 const PAGE = { width: 210, height: 297, left: 18, right: 18, top: 18, bottom: 20 };
 const CONTENT_WIDTH = PAGE.width - PAGE.left - PAGE.right;
@@ -665,7 +665,8 @@ const drawPayments = (doc, plan, totals, y, money) => {
   if (!plan) return y;
   const rows = calculateProposalPayments(plan, totals);
   y = drawSectionHeading(doc, ensureSpace(doc, y, 42), 'Inversión por partes', 'Plan de pagos');
-  y = drawRichText(doc, plainTextToProposalHtml(`Total ${money.format(totals.totalAmount)} · ${rows.length} pagos${totals.taxAmount ? ' · impuestos incluidos' : ''}`), y);
+  const base = paymentPlanBase(plan, totals);
+  y = drawRichText(doc, plainTextToProposalHtml(`${base.split ? 'Pagos únicos' : 'Total'} ${money.format(base.amount / 100)} · ${rows.length} pagos${totals.taxAmount ? ' · impuestos incluidos' : ''}`), y);
   for (const row of rows) {
     y = ensureSpace(doc, y, 27);
     y = drawRichText(doc, plainTextToProposalHtml(`${row.label}${plan.mode === 'PERCENTAGE' ? ` · ${row.value}%` : ''}: ${money.format(row.amount)}`), y, { size: 10 });
@@ -673,5 +674,6 @@ const drawPayments = (doc, plan, totals, y, money) => {
     if (row.taxAmount) y = drawRichText(doc, plainTextToProposalHtml(`Base ${money.format(row.baseAmount)} + IVA ${money.format(row.taxAmount)}`), y, { size: 8 });
     y += 4;
   }
+  if (base.split) y = drawRichText(doc, plainTextToProposalHtml(`La mensualidad de ${money.format(base.monthly)} se cobra ${base.months > 1 ? `cada mes durante ${base.months} meses, ` : ''}aparte de este plan.`), ensureSpace(doc, y, 12), { size: 9 });
   return y + 4;
 };

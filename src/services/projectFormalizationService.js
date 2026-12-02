@@ -16,6 +16,7 @@ import { createClientWith } from './clientService.js';
 import { activeAreaUserIds, userHasArea } from './teamAreaService.js';
 import { inspectFinancialDocument } from './financialRecordDocumentService.js';
 import { calculateProposalPayments, formatInstallmentDue, paymentPlanForScenario } from './quotationProposalDetails.js';
+import { calculateQuotationTotals } from './quotationDomainService.js';
 import { normalizeClientProfile } from '../lib/clientProfile.js';
 import { pesosFromRate } from '../lib/receivableCurrency.js';
 import { isWorkingTime } from '../lib/briaNudges.js';
@@ -74,7 +75,12 @@ export const quotationInstallments = (quotation) => {
     const scenarioId = Array.isArray(quotation?.items) ? quotation.items.find((item) => item?.selectedScenario)?.scenarioId ?? null : null;
     const plan = paymentPlanForScenario(details, scenarioId);
     if (!plan) return [];
-    const rows = calculateProposalPayments(plan, { totalAmount: Number(quotation.total_amount) || 0, taxAmount: Number(quotation.tax_amount) || 0 });
+    // Las cifras son las guardadas; de los servicios solo sale la proporción de pagos únicos, por si el plan reparte
+    // solo esos (`base: 'ONE_TIME'`).
+    const items = (Array.isArray(quotation.items) ? quotation.items : []).filter((item) => !scenarioId || item?.scenarioId === scenarioId);
+    const mix = calculateQuotationTotals(items, true, { durationMonths: quotation.duration_months || 1 });
+    const rows = calculateProposalPayments(plan, { totalAmount: Number(quotation.total_amount) || 0, taxAmount: Number(quotation.tax_amount) || 0,
+        oneTimeSubtotal: mix.oneTimeSubtotal, monthlySubtotal: mix.monthlySubtotal, grossSubtotal: mix.grossSubtotal, durationMonths: mix.durationMonths });
     return rows.map((row, index) => ({
         id: row.id,
         label: row.label || `Cuota ${index + 1}`,

@@ -5,7 +5,7 @@ import React, { useId, useRef, useState } from 'react';
 import RichTextEditor from '@/components/ui/RichTextEditor';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { equalInstallmentValues, normalizeProposalDetails, plainTextToProposalHtml, safeProposalLink } from '@/services/quotationProposalDetails';
+import { equalInstallmentValues, normalizeProposalDetails, paymentPlanBase, plainTextToProposalHtml, safeProposalLink } from '@/services/quotationProposalDetails';
 import { ProposalPayments } from './ProposalContent';
 
 export const proposalInput = 'w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-primary/30 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100';
@@ -73,8 +73,9 @@ export default function ProposalDetailsEditor({ value, onChange, totalsByScenari
   let validation = '';
   try { normalizeProposalDetails(details, { issue: true, totalsByScenario }); } catch (error) { validation = error.message; }
   const sampleTotals = totalsByScenario.find(s => s.id === scopeId)?.totals || totalsByScenario[0]?.totals;
-  const planTotal = Number(sampleTotals?.totalAmount) || 0;
-  const planTarget = activePlan?.mode === 'FIXED' ? toCents(planTotal) : 10000;
+  const planBase = paymentPlanBase(activePlan, sampleTotals || {});
+  const planTotal = planBase.amount / 100;
+  const planTarget = activePlan?.mode === 'FIXED' ? planBase.amount : 10000;
   const planGap = activePlan ? planTarget - activePlan.installments.reduce((sum, row) => sum + toCents(row.value), 0) : 0;
   const money = cents => new Intl.NumberFormat('es-CO', { style: 'currency', currency: currency || 'COP', minimumFractionDigits: currency === 'USD' ? 2 : 0, maximumFractionDigits: currency === 'USD' ? 2 : 0 }).format(cents / 100);
   const gapLabel = activePlan?.mode === 'FIXED' ? money(Math.abs(planGap)) : `${(Math.abs(planGap) / 100).toLocaleString('es-CO')}%`;
@@ -109,7 +110,8 @@ export default function ProposalDetailsEditor({ value, onChange, totalsByScenari
     <details className={panelClass}><summary className="cursor-pointer text-sm font-semibold">Plan de pagos</summary><div className="mt-5 space-y-5">
       <p className="text-sm leading-6 text-zinc-500 dark:text-zinc-400">Divide la inversión total, impuestos incluidos, por fechas o entregables. Esto no crea facturas ni registra cobros.</p>
       {(totalsByScenario.length > 1 || retiredScopes.length > 0) && <label className="block text-sm">Aplicar a<Select className={proposalInput} value={scope} onChange={e => setScope(e.target.value)}><option value="">Todos los escenarios</option>{totalsByScenario.filter(s => s.id).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}{retiredScopes.map(plan => <option key={plan.scenarioId} value={plan.scenarioId}>Opción retirada · quitar este plan</option>)}</Select></label>}
-      {!activePlan ? <button className={action} type="button" onClick={() => updatePlan({ scenarioId: scopeId, mode: 'PERCENTAGE', installments: [{ id: crypto.randomUUID(), label: 'Anticipo', value: 50, dueType: 'MILESTONE', milestone: 'Al iniciar' }, { id: crypto.randomUUID(), label: 'Saldo', value: 50, dueType: 'MILESTONE', milestone: 'Al finalizar' }] })}>Añadir plan de pagos</button> : <>
+      {!activePlan ? <button className={action} type="button" onClick={() => updatePlan({ scenarioId: scopeId, mode: 'PERCENTAGE', base: 'ONE_TIME', installments: [{ id: crypto.randomUUID(), label: 'Anticipo', value: 50, dueType: 'MILESTONE', milestone: 'Al iniciar' }, { id: crypto.randomUUID(), label: 'Saldo', value: 50, dueType: 'MILESTONE', milestone: 'Al finalizar' }] })}>Añadir plan de pagos</button> : <>
+        {planBase.mixed && <label className="block space-y-2 text-sm" data-payment-base>Qué se reparte<Select className={proposalInput} value={activePlan.base === 'ONE_TIME' ? 'ONE_TIME' : 'TOTAL'} onChange={e => updatePlan({ ...activePlan, base: e.target.value === 'ONE_TIME' ? 'ONE_TIME' : undefined })}><option value="ONE_TIME">Solo los pagos únicos (la mensualidad se cobra aparte)</option><option value="TOTAL">Toda la inversión, con las mensualidades</option></Select></label>}
         <label className="block space-y-2 text-sm">Distribución<Select className={proposalInput} value={activePlan.mode} onChange={e => updatePlan({ ...activePlan, mode: e.target.value, installments: convertInstallments(activePlan.installments, e.target.value, planTotal) })}><option value="PERCENTAGE">Porcentajes del total</option><option value="FIXED">Importes exactos</option></Select></label>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-equal-installments><span className="text-zinc-500 dark:text-zinc-400">Dividir en partes iguales:</span>{[2, 3, 4, 6].map(count => <button key={count} type="button" className={action} onClick={() => updatePlan({ ...activePlan, installments: equalInstallments(count, { mode: activePlan.mode, total: planTotal }) })}>{count} cuotas</button>)}</div>
         {activePlan.installments.map((row, i) => <div key={row.id} className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">

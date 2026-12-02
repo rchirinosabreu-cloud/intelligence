@@ -1,5 +1,5 @@
 import React from 'react';
-import { calculateProposalPayments, formatExecution, formatInstallmentDue, proposalRichTextBlocks } from '@/services/quotationProposalDetails';
+import { calculateProposalPayments, paymentPlanBase, formatExecution, formatInstallmentDue, proposalRichTextBlocks } from '@/services/quotationProposalDetails';
 
 export function ProposalRichText({ html }) {
   if (!html) return null;
@@ -26,12 +26,14 @@ export function ProposalPayments({ plan, totals, currency = 'COP' }) {
   try { rows = calculateProposalPayments(plan, totals); }
   catch (error) { return <p role="alert" className="text-sm text-destructive">{error.message}</p>; }
   const money = value => new Intl.NumberFormat('es-CO', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);
+  const base = paymentPlanBase(plan, totals);
   return <div className="space-y-3" data-testid="payment-preview">
-    <p className="text-sm text-zinc-500 dark:text-zinc-400">Total {money(totals.totalAmount)} · {rows.length} pagos{totals.taxAmount > 0 ? ' · impuestos incluidos' : ''}</p>
+    <p className="text-sm text-zinc-500 dark:text-zinc-400">{base.split ? 'Pagos únicos' : 'Total'} {money(base.amount / 100)} · {rows.length} pagos{totals.taxAmount > 0 ? ' · impuestos incluidos' : ''}</p>
     {rows.map((row, i) => <div key={row.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-200 py-3 dark:border-zinc-800">
       <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{i + 1}. {row.label || 'Cuota'}{plan.mode === 'PERCENTAGE' ? ` · ${row.value}%` : ''}</p><p className="mt-1 break-words text-xs leading-5 text-zinc-500 dark:text-zinc-400">{formatInstallmentDue(row)}</p></div>
       <div className="text-right"><p className="font-semibold">{money(row.amount)}</p>{row.taxAmount > 0 && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Base {money(row.baseAmount)} + IVA {money(row.taxAmount)}</p>}</div>
     </div>)}
+    {base.split && <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-300" data-payment-monthly>La mensualidad de {money(base.monthly)} se cobra {base.months > 1 ? `cada mes durante ${base.months} meses, ` : ''}aparte de este plan.</p>}
   </div>;
 }
 export function ProposalTimeline({ details }) {
