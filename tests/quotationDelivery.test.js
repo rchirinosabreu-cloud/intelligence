@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { proposalEmail, proposalWhatsAppText, quotationPublicUrl, whatsAppLink, whatsAppNumber } from '../src/lib/quotationDelivery.js';
-import { emailQuotation, sendQuotationByChannel } from '../src/services/quotationDeliveryService.js';
+import { proposalEmail, proposalEmailDefaults, proposalWhatsAppText, quotationPublicUrl, whatsAppLink, whatsAppNumber } from '../src/lib/quotationDelivery.js';
+import { emailQuotation, quotationEmailDraft, sendQuotationByChannel } from '../src/services/quotationDeliveryService.js';
 
 // Enviar la propuesta al cliente al emitirla (reunión del 4 de noviembre de 2026): correo con el enlace para aceptar y el
 // PDF adjunto, WhatsApp con el mensaje listo, y las dos registradas en el CRM como «Propuesta enviada».
@@ -165,4 +165,49 @@ test('los adjuntos de la propuesta van en el correo y los que no caben van como 
     assert.match(sent[0].html, /junto con estos archivos: Portafolio\.pdf, Ficha técnica\.docx/);
     assert.deepEqual(result.linked, ['Video del caso.mp4']);
     assert.match(result.message, /«Video del caso\.mp4» fue como enlace de descarga/);
+});
+
+// Francisco, 2 de diciembre de 2026: «emitir una propuesta no es lo mismo que enviarla … quiero tener control del
+// correo que se envía al cliente». El correo sale solo cuando la persona lo revisa y lo envía.
+test('el correo arranca con un asunto y un mensaje que la persona puede cambiar; el botón, el enlace y el PDF no cambian', () => {
+    const defaults = proposalEmailDefaults({ consecutive: 42, clientName: 'Darling Pérez', clientCompany: 'Café Altura', issuerName: 'Brain Studio' });
+    assert.equal(defaults.subject, 'Propuesta COT-0042 de Brain Studio para Café Altura');
+    assert.match(defaults.message, /^Hola Darling,\n\nTe compartimos nuestra propuesta\./);
+
+    const link = 'https://labs.test/cotizaciones/ver/abc-123';
+    const custom = proposalEmail({ consecutive: 42, clientName: 'Darling Pérez', clientCompany: 'Café Altura', link, subject: '  Actualización de  la plataforma ', message: 'Hola Darling:\n\nComo hablamos ayer, va la propuesta <final>.\nQuedo atento.' });
+    assert.equal(custom.subject, 'Actualización de la plataforma');
+    assert.match(custom.text, /^Hola Darling:\n\nComo hablamos ayer/);
+    assert.ok(custom.text.includes(link));
+    assert.doesNotMatch(custom.html, /Te compartimos nuestra propuesta/);
+    assert.match(custom.html, /Como hablamos ayer, va la propuesta &lt;final&gt;\.<br>Quedo atento\./);
+    assert.match(custom.html, /Ver y aceptar la propuesta/);
+
+    const same = proposalEmail({ consecutive: 42, clientName: 'Darling Pérez', clientCompany: 'Café Altura', link });
+    assert.equal(same.subject, defaults.subject);
+    assert.match(same.html, /Te compartimos nuestra propuesta/);
+});
+
+test('enviar con destinatario, asunto y mensaje revisados: sale a ese correo y así queda en el CRM; un correo mal escrito no sale', async () => {
+    const db = makeDb();
+    const sentMail = [];
+    const send = async (mail) => { sentMail.push(mail); return { sent: true }; };
+    const deps = { send, pdf: async () => Buffer.from('pdf'), files: async () => [], readFiles: async () => [], now: NOW };
+
+    const draft = await quotationEmailDraft(db, 'q1', issuers);
+    assert.equal(draft.to, 'darling@cafealtura.test');
+    assert.match(draft.subject, /^Propuesta COT-0042 de /);
+    assert.match(draft.message, /^Hola Darling,/);
+    await assert.rejects(() => quotationEmailDraft(db, 'nope', issuers), { statusCode: 404 });
+
+    const result = await sendQuotationByChannel(db, 'q1', 'CORREO', issuers, { userId: 'u-francys' }, { ...deps, to: 'gerencia@cafealtura.test', subject: 'Propuesta ajustada', message: 'Hola equipo,\n\nVa la versión ajustada.' });
+    assert.equal(result.sent, true);
+    assert.equal(sentMail[0].to, 'gerencia@cafealtura.test');
+    assert.equal(sentMail[0].subject, 'Propuesta ajustada');
+    assert.match(sentMail[0].text, /^Hola equipo,/);
+    assert.match(db.activities.at(-1).note, /gerencia@cafealtura\.test/);
+
+    const bad = await sendQuotationByChannel(makeDb(), 'q1', 'CORREO', issuers, {}, { ...deps, to: 'no es un correo' });
+    assert.equal(bad.sent, false);
+    assert.equal(sentMail.length, 1);
 });
