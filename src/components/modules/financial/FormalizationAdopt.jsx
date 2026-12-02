@@ -1,86 +1,53 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2 } from '@/components/ui/icons';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { agencyTimeZone } from '@/lib/agencyTime';
 
-// Traer una propuesta aprobada que nunca tuvo tarjeta (Elisa, 2 de diciembre de 2026, FoobeSpain: el contrato del
-// servicio de la COT-0022 no tenía dónde vivir porque se aprobó antes de que existiera Formalización). La tarjeta nace
-// habilitada, sin cuentas por cobrar ni avisos: solo es el lugar de su contrato y sus otrosíes.
+// Una propuesta aprobada que nunca tuvo tarjeta (Elisa, 2 de diciembre de 2026, FoobeSpain: el contrato del servicio de
+// la COT-0022 no tenía dónde vivir porque se aprobó antes de que existiera Formalización). El aviso sale solo en el
+// cliente que la tiene, nombrándola (Rodny, ese mismo día: no debe aparecerle a cada cliente). Al traerla, la tarjeta
+// nace habilitada, sin cuentas por cobrar ni avisos: es el lugar de su contrato y sus otrosíes.
+export const ADOPTABLE_KEY = ['financial-formalizations-adoptable'];
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
 const money = (value, currency = 'COP') => new Intl.NumberFormat('es-CO', { style: 'currency', currency, maximumFractionDigits: currency === 'USD' ? 2 : 0 }).format(Number(value) || 0);
 const day = (value) => (value ? new Date(value).toLocaleDateString('es-CO', { timeZone: agencyTimeZone(), day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha');
 
-export function AdoptQuotationButton({ group, onOpen }) {
-    if (!group.clientId) return null;
-    return (
-        <button type="button" onClick={() => onOpen(group)} data-formalization-adopt={group.name}
-            className="min-h-11 rounded-lg px-1 text-left text-sm font-medium text-primary underline-offset-2 hover:underline">
-            ¿Falta una propuesta de este cliente? Traer una aprobada anterior
-        </button>
-    );
-}
+/** Las aprobadas sin tarjeta, una sola consulta para toda la pestaña. */
+export const useAdoptableQuotations = (enabled) => useQuery({
+    queryKey: ADOPTABLE_KEY, enabled,
+    queryFn: async () => (await axios.get(`${getApiBaseUrl()}/api/financials/formalizations/adoptable`, auth())).data
+}).data?.items || [];
 
-export function AdoptQuotationDialog({ group, onClose, onSaved }) {
-    const [selected, setSelected] = useState('');
-    const [saving, setSaving] = useState(false);
-    const [problem, setProblem] = useState('');
-    const { data, isLoading, error } = useQuery({
-        queryKey: ['financial-formalizations-adoptable', group.clientId],
-        queryFn: async () => (await axios.get(`${getApiBaseUrl()}/api/financials/formalizations/adoptable`, { ...auth(), params: { clientId: group.clientId } })).data,
-        staleTime: 0
-    });
-    const items = data?.items || [];
-    const confirm = async () => {
-        setSaving(true);
-        setProblem('');
+export function AdoptableQuotations({ group, items, onSaved, onError }) {
+    const [savingId, setSavingId] = useState(null);
+    const mine = items.filter((item) => group.clientId && item.clientId === group.clientId);
+    if (!mine.length) return null;
+    const adopt = async (item) => {
+        setSavingId(item.id);
         try {
-            const result = (await axios.post(`${getApiBaseUrl()}/api/financials/formalizations/adopt`, { quotationId: selected, clientId: group.clientId }, auth())).data;
-            await onSaved(`${result.code} ya tiene su tarjeta en ${group.name}. Sube ahí su contrato y su otrosí.`);
-            onClose();
+            await axios.post(`${getApiBaseUrl()}/api/financials/formalizations/adopt`, { quotationId: item.id, clientId: group.clientId }, auth());
+            await onSaved(`${item.code} ya tiene su tarjeta en ${group.name}. Sube ahí su contrato y su otrosí.`);
         } catch (failure) {
-            setProblem(failure.response?.data?.error || 'No pudimos traer la propuesta a Formalización.');
+            onError(failure.response?.data?.error || 'No pudimos traer la propuesta a Formalización.');
         } finally {
-            setSaving(false);
+            setSavingId(null);
         }
     };
     return (
-        <Dialog open onOpenChange={(next) => !next && !saving && onClose()}>
-            <DialogContent data-formalization-adopt-dialog className="max-h-[90dvh] overflow-y-auto sm:max-w-lg dark:bg-zinc-900">
-                <DialogHeader>
-                    <DialogTitle>Traer una propuesta aprobada a {group.name}</DialogTitle>
-                    <DialogDescription>
-                        Para propuestas aprobadas antes de que existiera Formalización. Su tarjeta nace habilitada, no crea cuentas por cobrar ni avisa a nadie: es el lugar para su contrato y sus otrosíes.
-                    </DialogDescription>
-                </DialogHeader>
-                {isLoading && <p className="flex items-center gap-2 text-sm text-zinc-500"><Loader2 className="h-4 w-4 animate-spin" />Buscando propuestas aprobadas…</p>}
-                {error && <p role="alert" className="brain-destructive-text text-destructive text-sm">{error.response?.data?.error || 'No pudimos cargar las propuestas aprobadas.'}</p>}
-                {!isLoading && !error && !items.length && <p className="text-sm text-zinc-600 dark:text-zinc-300">Todas las propuestas aprobadas ya tienen su tarjeta.</p>}
-                {items.length > 0 && (
-                    <ul className="space-y-2" role="radiogroup" aria-label="Propuestas aprobadas sin tarjeta">
-                        {items.map((item) => (
-                            <li key={item.id}>
-                                <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${selected === item.id ? 'border-primary bg-primary/5' : 'border-zinc-200 dark:border-white/10'}`}>
-                                    <input type="radio" name="adopt-quotation" className="mt-1 h-4 w-4 shrink-0 accent-primary" checked={selected === item.id} onChange={() => setSelected(item.id)} data-formalization-adopt-option={item.code} />
-                                    <span className="min-w-0">
-                                        <span className="block font-semibold text-zinc-900 dark:text-white">{item.code} · {item.company || item.clientName}</span>
-                                        <span className="block text-zinc-600 dark:text-zinc-300">Aprobada el {day(item.acceptedAt)} · {money(item.total, item.currency)}{item.sameClient ? '' : ' · a nombre de otro cliente'}</span>
-                                    </span>
-                                </label>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                {problem && <p role="alert" className="brain-destructive-text text-destructive text-sm">{problem}</p>}
-                <DialogFooter>
-                    <button type="button" className="min-h-11 rounded-lg px-4 text-sm" onClick={onClose} disabled={saving}>Cancelar</button>
-                    <button type="button" onClick={confirm} disabled={saving || !selected} data-formalization-adopt-confirm className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-                        {saving ? 'Trayendo…' : 'Traer a Formalización'}
+        <ul className="space-y-2" data-formalization-adoptable={group.name}>
+            {mine.map((item) => (
+                <li key={item.id} className="flex flex-col gap-2 rounded-2xl border border-dashed border-zinc-300 bg-white/60 p-3 text-sm sm:flex-row sm:items-center sm:justify-between dark:border-white/15 dark:bg-white/[0.02]">
+                    <p className="min-w-0 text-zinc-700 dark:text-zinc-200">
+                        <span className="font-semibold text-zinc-900 dark:text-white">{item.code}</span> · aprobada el {day(item.acceptedAt)} · {money(item.total, item.currency)}.
+                        {' '}Se aprobó antes de que existiera Formalización y no tiene tarjeta para su contrato.
+                    </p>
+                    <button type="button" onClick={() => adopt(item)} disabled={Boolean(savingId)} data-formalization-adopt={item.code}
+                        className="min-h-11 shrink-0 rounded-lg border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50">
+                        {savingId === item.id ? 'Trayendo…' : 'Traerla aquí'}
                     </button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </li>
+            ))}
+        </ul>
     );
 }
