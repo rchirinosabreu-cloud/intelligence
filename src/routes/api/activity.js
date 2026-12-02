@@ -86,7 +86,9 @@ router.get('/status', async (req, res) => {
 
 // Operational Calendar Events
 router.get('/events', async (req, res) => {
-  const { start, end } = req.query;
+  // El catálogo de Bria decía `from`/`to` hasta el 2 de diciembre de 2026 y el calendario rechazaba el rango: se aceptan ambos.
+  const start = req.query.start ?? req.query.from;
+  const end = req.query.end ?? req.query.to;
   try {
     const events = await getOperationalEvents(start, end);
     res.json(events);
