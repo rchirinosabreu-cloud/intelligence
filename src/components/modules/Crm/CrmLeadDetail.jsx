@@ -44,7 +44,7 @@ const ExternalText = ({ href, children }) => href
   ? <a href={href} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 truncate text-primary hover:underline">{children} <ExternalLink className="h-3 w-3 shrink-0" /></a>
   : <span className="text-zinc-400">—</span>;
 
-const QUOTATION_STATUS_LABELS = { BORRADOR: 'Borrador', ACTIVA: 'Emitida', APROBADA: 'Aprobada', VENCIDA: 'Vencida', RECHAZADA: 'Rechazada', REEMPLAZADA: 'Reemplazada' };
+const QUOTATION_STATUS_LABELS = { BORRADOR: 'Borrador', ACTIVA: 'Emitida', APROBADA: 'Aprobada', VENCIDA: 'Vencida', RECHAZADA: 'Rechazada', REEMPLAZADA: 'Reemplazada', ELIMINADA: 'Eliminada' };
 const quotationStatusLabel = status => QUOTATION_STATUS_LABELS[status] || status;
 
 const StageControl = ({ lead, onChange, pending }) => (

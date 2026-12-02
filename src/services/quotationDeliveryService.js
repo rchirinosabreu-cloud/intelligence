@@ -102,6 +102,7 @@ export const sendQuotationByChannel = async (db = prisma, id, channel, issuers, 
     const quotation = await db.quotation.findUnique({ where: { id } });
     if (!quotation) throw httpError(404, 'Cotización no encontrada.');
     if (quotation.status === 'BORRADOR') throw httpError(409, 'Emite la propuesta antes de enviarla.');
+    if (quotation.status === 'ELIMINADA') throw httpError(409, 'Esta cotización está en la papelera. Restáurala para enviarla.');
     if (channel === 'WHATSAPP') return noteWhatsAppDelivery(db, quotation, actor, deps.now);
     return emailQuotation(db, quotation, issuers?.[quotation.emisor_type] || null, { ...deps, actor });
 };

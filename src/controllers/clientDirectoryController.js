@@ -1,4 +1,6 @@
 import prisma from '../lib/prisma.js';
+import { canTrashQuotations } from '../services/quotationTrashService.js';
+import { removeDuplicateClient } from '../services/clientDuplicateService.js';
 import {
     createDirectoryClient,
     listClientDirectory,
@@ -43,5 +45,21 @@ export const updateDirectoryClientHandler = async (req, res, dependencies = {}) 
         return res.json({ message: 'Ficha del cliente actualizada.', client });
     } catch (error) {
         return respond(res, error, 'CLIENT_UPDATE_FAILED', 'No fue posible guardar la ficha del cliente.');
+    }
+};
+
+/**
+ * Elimina una ficha duplicada después de pasar su cartera, sus movimientos y su formalización a la que se conserva
+ * (2 de diciembre de 2026). Dirección y Administración.
+ */
+export const removeDuplicateClientHandler = async (req, res, dependencies = {}) => {
+    const db = dependencies.prismaClient || prisma;
+    try {
+        if (!(await canTrashQuotations(db, req.user))) return res.status(403).json({ message: 'Eliminar fichas duplicadas lo hacen Dirección y Administración.' });
+        return res.json(await removeDuplicateClient(db, req.params.id, req.body?.targetClientId, req.user));
+    } catch (error) {
+        if (error?.statusCode) return res.status(error.statusCode).json({ message: error.message });
+        console.error('[Terceros] Ficha duplicada no eliminada:', error?.message || error);
+        return res.status(500).json({ message: 'No pudimos eliminar la ficha duplicada.' });
     }
 };

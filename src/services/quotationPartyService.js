@@ -48,12 +48,12 @@ const serializePartyQuotation = (quotation) => ({
  */
 export const listPartyCommercial = async (db) => {
     const leads = await db.crmLead.findMany({
-        where: { archivedAt: null, quotations: { some: {} } },
+        where: { archivedAt: null, quotations: { some: { status: { not: 'ELIMINADA' } } } },
         orderBy: { updatedAt: 'desc' },
         select: {
             id: true, consecutive: true, company: true, contactName: true, email: true, phone: true, stage: true, clientId: true,
             owner: { select: { id: true, name: true } },
-            quotations: { orderBy: { created_at: 'desc' }, select: { id: true, consecutive: true, status: true, total_amount: true, currency: true, created_at: true, accepted_at: true } }
+            quotations: { where: { status: { not: 'ELIMINADA' } }, orderBy: { created_at: 'desc' }, select: { id: true, consecutive: true, status: true, total_amount: true, currency: true, created_at: true, accepted_at: true } }
         }
     });
     const prospects = [];

@@ -76,6 +76,7 @@ import {
 
 import {
     createDirectoryClientHandler,
+    removeDuplicateClientHandler,
     listClientDirectoryHandler,
     updateDirectoryClientHandler
 } from '../../controllers/clientDirectoryController.js';
@@ -138,6 +139,7 @@ router.get('/clients', requireFinancialAccess, listClientDirectoryHandler);
 router.post('/clients', requireFinancialWrite, createDirectoryClientHandler);
 router.patch('/clients/:id', requireFinancialWrite, updateDirectoryClientHandler);
 router.patch('/client-links/:sourceClientId', requireFinancialWrite, linkFinancialClient);
+router.delete('/clients/:id', requireFinancialWrite, removeDuplicateClientHandler);
 router.get('/receivables-ledger', requireFinancialAccess, getFinancialReceivablesLedger);
 router.patch('/receivables/:id', requireFinancialWrite, updateFinancialReceivable);
 // Archivar del cobro (11 de noviembre de 2026): sigue en Cartera, sin avisos ni suspensión.

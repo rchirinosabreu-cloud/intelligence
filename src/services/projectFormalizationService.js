@@ -86,6 +86,10 @@ export const quotationInstallments = (quotation) => {
 };
 
 // Un correo o un teléfono mal escrito en la cotización no puede impedir que el cliente tenga ficha: se deja fuera.
+/** El nombre sin mayúsculas, tildes, signos ni la forma societaria: «AMEDLINE S.A.S.» y «Amedline» son la misma. */
+export const clientNameKey = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[.,]/g, '').replace(/\b(sas|sa|ltda|llc|inc|sl|srl|corp|eu)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+
 const clientProfileFromQuotation = (quotation) => {
     const input = {
         name: String(quotation.client_company || quotation.client_name || '').trim().slice(0, 120),
@@ -112,6 +116,15 @@ const ensureQuotationClient = async (tx, quotation, actor, now) => {
     }
     const profile = clientProfileFromQuotation(quotation);
     if (!profile) return null;
+    // Antes de crear otra ficha se busca la que ya existe con ese nombre (Amedline, 2 de diciembre de 2026: la
+    // aprobación creó «AMEDLINE S.A.S.» teniendo ya «AMEDLINE» con su cuenta de cobro). Solo si hay una sola.
+    const wanted = clientNameKey(profile.name);
+    const same = wanted ? (await tx.client.findMany({ where: { isArchived: false }, select: { id: true, name: true, legalName: true } }))
+        .filter((item) => clientNameKey(item.name) === wanted || clientNameKey(item.legalName) === wanted) : [];
+    if (same.length === 1) {
+        if (lead) await tx.crmLead.update({ where: { id: lead.id }, data: { clientId: same[0].id, updatedAt: now, lastActivityAt: now } });
+        return { id: same[0].id, name: same[0].name };
+    }
     const client = await createClientWith(tx, profile);
     await tx.financialAuditEvent.create({
         data: { entityType: 'Client', entityId: client.id, action: 'CREATE', after: snapshot({ id: client.id, slug: client.slug, ...profile, origin: 'FORMALIZACION' }), actorId: actorIdOf(actor) }
@@ -252,6 +265,9 @@ export const refreshFormalization = async (db = prisma, formalizationId, { now =
         if (!formalization) return { formalization: null, enabled: false };
         await ensureProjectOperation(tx, formalization, { now });
         if (formalization.status === 'HABILITADO') return { formalization, enabled: false };
+        // Una cotización en la papelera no habilita su proyecto aunque llegue el pago.
+        const source = await tx.quotation.findUnique({ where: { id: formalization.quotationId }, select: { status: true } });
+        if (source?.status === 'ELIMINADA') return { formalization, enabled: false };
         // Una reversión o un pago toma el bloqueo de la obligación; leer el anticipo con el mismo bloqueo
         // evita habilitar con un pago que está siendo corregido en otra transacción.
         if (formalization.advanceReceivableId) await tx.$queryRaw(Prisma.sql`SELECT id FROM "AccountsReceivable" WHERE id = ${formalization.advanceReceivableId} FOR UPDATE`);
@@ -379,7 +395,7 @@ export const listFormalizations = async (db = prisma) => {
     const quotationIds = rows.map((row) => row.quotationId);
     const clientIds = [...new Set(rows.map((row) => row.clientId).filter(Boolean))];
     const [quotations, clients, contracts] = await Promise.all([
-        quotationIds.length ? db.quotation.findMany({ where: { id: { in: quotationIds } }, select: { id: true, consecutive: true, uuid_slug: true, client_name: true, client_company: true, total_amount: true, currency: true, accepted_at: true, emisor_type: true } }) : [],
+        quotationIds.length ? db.quotation.findMany({ where: { id: { in: quotationIds } }, select: { id: true, consecutive: true, uuid_slug: true, client_name: true, client_company: true, total_amount: true, currency: true, accepted_at: true, emisor_type: true, status: true } }) : [],
         clientIds.length ? db.client.findMany({ where: { id: { in: clientIds } }, select: { id: true, name: true, slug: true, projectManager: { select: { name: true } } } }) : [],
         clientIds.length ? db.clientContract.findMany({ where: { clientId: { in: clientIds } }, orderBy: CONTRACT_ORDER, select: CONTRACT_FIELDS }) : []
     ]);
@@ -391,6 +407,8 @@ export const listFormalizations = async (db = prisma) => {
     // Una cuenta que ya es el anticipo de otra propuesta no se ofrece de nuevo.
     const usedAdvances = new Set(rows.map((row) => row.advanceReceivableId).filter(Boolean));
     for (const row of rows) {
+        // La formalización de una cotización eliminada sale de la lista; vuelve si la cotización se restaura.
+        if (quotationById.get(row.quotationId)?.status === 'ELIMINADA') continue;
         const { documents, advance } = await formalizationInclude(db, row);
         // También las ya pagadas (Amedline, 2 de diciembre de 2026): el anticipo suele pagarse antes de ligarlo, y
         // al ligar una pagada el proyecto se habilita en el acto si el contrato ya está.

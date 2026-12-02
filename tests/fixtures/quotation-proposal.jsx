@@ -49,6 +49,18 @@ window.fetch = async (input, config = {}) => {
     else if (path.endsWith('/catalog')) data = [];
     // `?view=list` (29 de octubre de 2026): el historial con «Registrar aprobación».
     else if (path.endsWith('/api/quotations') && !config.method) data = listRows;
+    // Papelera (2 de diciembre de 2026): eliminar y restaurar, como el servidor.
+    else if (path.endsWith('/api/quotations/trash-access')) data = { allowed: !new URLSearchParams(location.search).has('noTrash') };
+    else if (/\/api\/quotations\/q-\d+$/.test(path) && config.method === 'DELETE') {
+      const row = listRows.find((item) => path.endsWith(`/${item.id}`));
+      Object.assign(row, { deleted_status: row.status, status: 'ELIMINADA', deleted_by_name: 'Elisa Mestra' });
+      data = { id: row.id, status: row.status };
+    }
+    else if (/\/api\/quotations\/q-\d+\/restore$/.test(path)) {
+      const row = listRows.find((item) => path.includes(`/${item.id}/`));
+      Object.assign(row, { status: row.deleted_status, deleted_status: null });
+      data = { id: row.id, status: row.status };
+    }
     else if (/\/api\/quotations\/q-\d+\/accept$/.test(path)) {
       const row = listRows.find((item) => path.includes(`/${item.id}/`));
       const body = JSON.parse(config.body || '{}');

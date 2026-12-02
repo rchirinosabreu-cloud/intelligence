@@ -184,7 +184,7 @@ test('Terceros receives the potential clients and the quotations of each client'
     const db = {
         crmLead: {
             findMany: async ({ where }) => {
-                assert.deepEqual(where, { archivedAt: null, quotations: { some: {} } });
+                assert.deepEqual(where, { archivedAt: null, quotations: { some: { status: { not: 'ELIMINADA' } } } });
                 return [
                     { id: 'l1', consecutive: 3, company: 'Café Altura', contactName: 'Laura', email: 'l@c.co', phone: null, stage: 'PROPUESTA_ENVIADA', clientId: null, owner: { id: 't1', name: 'Francisco' }, quotations: [quotation('q1', 42, 'ACTIVA', '2026-10-15')] },
                     { id: 'l2', consecutive: 4, company: 'Titanes', clientId: 'c1', owner: null, quotations: [quotation('q2', 30, 'APROBADA', '2026-08-01')] },
