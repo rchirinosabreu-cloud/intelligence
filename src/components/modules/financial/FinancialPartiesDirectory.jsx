@@ -1,6 +1,7 @@
 import FinancialPersonSummary from './FinancialPersonSummary';
 import FinancialPersonDialog from './FinancialPersonDialog';
 import PartyMergeDialog from './PartyMergeDialog';
+import DuplicateClientRemoval from './DuplicateClientRemoval';
 import React, { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useOriginState } from '@/components/layout/BackToOrigin';
@@ -515,6 +516,14 @@ export default function FinancialPartiesDirectory({
                                                             </button>
                                                         )}
                                                     </div>
+                                                    {canWriteFinancials && row.clientId && (
+                                                        <DuplicateClientRemoval row={row} target={clientTargetChoices.find((target) => target.id === targetId && target.id !== row.clientId) || null}
+                                                            onRemoved={async (data) => {
+                                                                const total = Object.values(data?.moved || {}).reduce((sum, count) => sum + (Number(count) || 0), 0);
+                                                                setLinkResult((current) => ({ ...current, [data.kept.id]: { text: `Listo: la ficha duplicada ${data.removed.name} se eliminó y ${total === 1 ? 'pasó 1 registro' : `pasaron ${total} registros`} a ${data.kept.name}.` } }));
+                                                                await afterSave(data.kept.id, `Ficha duplicada ${data.removed.name} eliminada.`);
+                                                            }} />
+                                                    )}
                                                     {(linkResult[row.sourceId] || linkResult[row.clientId]) && (() => { const shown = linkResult[row.sourceId] || linkResult[row.clientId]; return (
                                                         <p role={shown.error ? 'alert' : 'status'} data-client-link-result
                                                             className={cn('text-sm', shown.error ? 'text-destructive' : 'text-status-positive-fg')}>{shown.text}</p>

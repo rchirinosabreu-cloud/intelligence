@@ -31,6 +31,7 @@ import { useNavigate } from 'react-router-dom';
 import { useNavigateFrom } from '@/components/layout/BackToOrigin';
 import { useNavigationSelection } from '@/hooks/useNavigationSelection';
 import { toast } from 'react-hot-toast';
+import { DeleteQuotationButton, DeleteQuotationDialog, RestoreQuotationButton, useQuotationTrashAccess } from './QuotationTrash';
 
 // Comercial registra la aprobación (punto 3 de la solicitud de Elisa, 29 de octubre de 2026): el cliente aprobó por
 // WhatsApp, por correo o en una reunión. Es la misma aprobación que la del enlace y abre la formalización del proyecto.
@@ -110,11 +111,13 @@ const QuotationList = () => {
     const navigateFrom = useNavigateFrom();
     const [navigation, updateNavigation] = useNavigationSelection();
     const searchTerm = navigation.get('q') || '';
-    const statusFilter = ['ALL', 'ACTIVA', 'EXPIRADA', 'APROBADA', 'BORRADOR', 'REEMPLAZADA'].includes(navigation.get('status')) ? navigation.get('status') : 'ALL';
+    const statusFilter = ['ALL', 'ACTIVA', 'EXPIRADA', 'APROBADA', 'BORRADOR', 'REEMPLAZADA', 'ELIMINADA'].includes(navigation.get('status')) ? navigation.get('status') : 'ALL';
     const setSearchTerm = q => updateNavigation({ q });
     const setStatusFilter = status => updateNavigation({ status });
     const [downloadingId, setDownloadingId] = useState(null);
     const [approving, setApproving] = useState(null);
+    const [deleting, setDeleting] = useState(null);
+    const canTrash = useQuotationTrashAccess();
 
     const { data: quotations = [], isLoading } = useQuery({
         queryKey: ['quotations-list'],
@@ -136,12 +139,13 @@ const QuotationList = () => {
         // Un borrador reemplazado al emitir otra de la misma oportunidad (13 de noviembre de 2026) se conserva,
         // pero no estorba: solo sale con su propio filtro.
         const matchesStatus = statusFilter === 'ALL'
-            ? q.status !== 'REEMPLAZADA'
+            ? q.status !== 'REEMPLAZADA' && q.status !== 'ELIMINADA'
             : (statusFilter === 'ACTIVA' && q.status === 'ACTIVA' && !q.isExpired)
             || (statusFilter === 'EXPIRADA' && q.isExpired)
             || (statusFilter === 'APROBADA' && q.status === 'APROBADA')
             || (statusFilter === 'BORRADOR' && q.status === 'BORRADOR')
-            || (statusFilter === 'REEMPLAZADA' && q.status === 'REEMPLAZADA');
+            || (statusFilter === 'REEMPLAZADA' && q.status === 'REEMPLAZADA')
+            || (statusFilter === 'ELIMINADA' && q.status === 'ELIMINADA');
         return matchesSearch && matchesStatus;
     });
 
@@ -270,6 +274,7 @@ const QuotationList = () => {
                         <option value="APROBADA">Aprobadas</option>
                         <option value="BORRADOR">Borradores</option>
                         <option value="REEMPLAZADA">Reemplazadas</option>
+                        {canTrash && <option value="ELIMINADA">Papelera</option>}
                     </Select>
                 </div>
             </Card>
@@ -348,6 +353,11 @@ const QuotationList = () => {
                                                 <span data-quotation-replaced className="flex items-center gap-1 text-zinc-400 text-xs font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-full w-fit">
                                                     <FileText className="w-3 h-3" /> Reemplazada
                                                 </span>
+                                            ) : q.status === 'ELIMINADA' ? (
+                                                <span data-quotation-deleted className="flex items-center gap-1 text-zinc-400 text-xs font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-full w-fit"
+                                                    title={q.deleted_by_name ? `La eliminó ${q.deleted_by_name}` : undefined}>
+                                                    <FileText className="w-3 h-3" /> Eliminada
+                                                </span>
                                             ) : q.isExpired ? (
                                                 <span className="flex items-center gap-1 text-red-500 text-xs font-bold bg-red-50 dark:bg-red-950/20 px-2 py-1 rounded-full w-fit border border-red-100 dark:border-red-900/30">
                                                     <Clock className="w-3 h-3" /> Expirada
@@ -359,6 +369,9 @@ const QuotationList = () => {
                                             )}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right">
+                                            {q.status === 'ELIMINADA' ? (
+                                                <div className="flex items-center justify-end">{canTrash && <RestoreQuotationButton quotation={q} />}</div>
+                                            ) : (
                                             <div className="flex items-center justify-end gap-2">
                                                 {q.status === 'ACTIVA' && !q.isExpired && (
                                                     <button
@@ -425,7 +438,9 @@ const QuotationList = () => {
                                                 >
                                                     <ExternalLink className="w-4 h-4" />
                                                 </button>
+                                                {canTrash && <DeleteQuotationButton quotation={q} onOpen={setDeleting} />}
                                             </div>
+                                            )}
                                         </td>
                                     </tr>
                                 ))
@@ -435,6 +450,7 @@ const QuotationList = () => {
                 </div>
             </Card>
             {approving && <RegisterApprovalDialog quotation={approving} onClose={() => setApproving(null)} />}
+            {deleting && <DeleteQuotationDialog quotation={deleting} onClose={() => setDeleting(null)} />}
         </div>
     );
 };

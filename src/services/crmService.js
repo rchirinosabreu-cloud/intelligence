@@ -199,7 +199,7 @@ const leadInclude = {
   activities: { orderBy: { occurredAt: 'desc' }, include: { author: { select: { id: true, name: true, avatarUrl: true } } } },
   owner: { select: { id: true, name: true, avatarUrl: true } },
   request: true,
-  quotations: { orderBy: { created_at: 'desc' }, select: { id: true, consecutive: true, status: true, total_amount: true, currency: true, created_at: true, accepted_at: true, uuid_slug: true } }
+  quotations: { where: { status: { not: 'ELIMINADA' } }, orderBy: { created_at: 'desc' }, select: { id: true, consecutive: true, status: true, total_amount: true, currency: true, created_at: true, accepted_at: true, uuid_slug: true } }
 };
 
 const serializeRequest = request => (request ? {

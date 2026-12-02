@@ -265,6 +265,14 @@ axios.defaults.adapter = async config => {
     // Vincular otra ficha (2 de diciembre de 2026): como en el servidor, la fila de origen deja de aparecer.
     linkedSources.add(decodeURIComponent(path.split('/').at(-1)));
     data = { message: 'Cliente financiero conciliado correctamente.', moved: { financialRecords: 2, receivables: 1 } };
+  } else if (path.startsWith('/api/financials/clients/') && config.method === 'delete') {
+    // Eliminar ficha duplicada (2 de diciembre de 2026): la muestra la quita del directorio y dice qué pasó.
+    const id = path.split('/').at(-1);
+    const removed = directoryClients.find((item) => item.id === id);
+    const target = body?.targetClientId;
+    if (id === 'demo-client') throw Object.assign(new Error('Con trabajo'), { response: { data: { message: 'Cliente de muestra tiene trabajo propio (2 tareas, 1 parrilla), así que no es un duplicado vacío. Archívala en lugar de eliminarla.' } } });
+    directoryClients = directoryClients.filter((item) => item.id !== id);
+    data = { removed: { id, name: removed?.name }, kept: { id: target, name: directoryClients.find((item) => item.id === target)?.name || 'Cliente de muestra' }, moved: { receivables: 1, financialRecords: 2, formalizations: 1 } };
   } else if (path.startsWith('/api/financials/clients/') && config.method === 'patch') {
     const id = path.split('/').at(-1);
     const clean = Object.fromEntries(Object.entries(body).map(([key, value]) => [key, value === '' ? null : value]));
