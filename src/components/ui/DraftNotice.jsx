@@ -10,7 +10,7 @@ export default function DraftNotice({ draft, disabled = false }) {
     <p role="alert" className="font-semibold">Esta pantalla está en pausa: no deja editar ni guardar hasta que elijas con cuál versión seguir.</p>
     <p className="mt-1">Lo guardado cambió después de que empezaste a escribir aquí (otra persona lo modificó o lo cambiaste en otra pestaña) y este navegador conserva lo que tú habías escrito. Descartar abre la versión guardada; recuperar vuelve a poner lo tuyo en el formulario.</p>
     <div className="mt-1 flex flex-wrap gap-x-5">
-      <button type="button" disabled={disabled} onClick={draft.discard} className={`${link} font-semibold`}>Descartar borrador</button>
+      <button type="button" disabled={disabled} onClick={draft.discard} className={`${link} font-semibold text-destructive brain-destructive-text`}>Descartar borrador</button>
       <button type="button" disabled={disabled} onClick={draft.recover} className={link}>Recuperar borrador</button>
     </div>
   </div>;
