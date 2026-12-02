@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **611 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **613 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -327,6 +327,8 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/financials/formalizations/:id/exception` | Sesión | financiero | finanzas read |
 | PUT | `/financials/formalizations/:id/requirements` | Sesión | financiero | finanzas read |
 | GET | `/financials/formalizations/access` | Sesión | financiero | finanzas read |
+| POST | `/financials/formalizations/adopt` | Sesión | financiero | finanzas read |
+| GET | `/financials/formalizations/adoptable` | Sesión | financiero | finanzas read |
 | POST | `/financials/loans` | Sesión | financiero | finanzas write |
 | POST | `/financials/loans/:receivableId/correction` | Sesión | financiero | finanzas write |
 | GET | `/financials/offsets/:paymentId` | Sesión | financiero | finanzas read |

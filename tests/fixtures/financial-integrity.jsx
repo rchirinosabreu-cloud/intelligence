@@ -155,6 +155,10 @@ formalizations.splice(2, 0, { id: 'f-foobe', status: 'PENDIENTE', requestedAt: '
   contract: { endDate: '2026-11-30', status: 'ACTIVO', renewalDecision: 'PENDIENTE' },
   documents: [{ id: 'fd-foobe-otrosi', kind: 'OTROSI', note: 'Se extiende hasta el 31 de dic', name: 'OTROS SI ACEPTACIÓN PROPUESTA FOOBESPAIN.pdf', mimeType: 'application/pdf', size: 1, uploadedAt: '2026-11-27T15:00:00Z', voidedAt: null }],
   advance: { id: 'r-foobe-1', amount: 900000, status: 'DEBE', number: null, currency: 'COP', payments: [] }, exception: null, clientReceivables: [] });
+const adoptable = [
+  { id: 'q-22', code: 'COT-0022', clientName: 'Foobespain American LLC', company: null, total: 3600, currency: 'USD', acceptedAt: '2026-09-04T15:00:00Z', sameClient: true },
+  { id: 'q-18', code: 'COT-0018', clientName: 'Mario Vélez', company: 'Clínica Sur', total: 2400000, currency: 'COP', acceptedAt: '2026-08-12T15:00:00Z', sameClient: false }
+];
 for (const item of formalizations) item.requirements ||= { requiresContract: true, requiresAdvance: true, note: null, changedAt: null, changedByName: null };
 const serializeFormalization = (item) => ({ ...item, state: formalizationState({ documents: item.documents, advance: item.advance, exceptionAt: item.exception?.at || null, ...item.requirements }) });
 const enableIfReady = (item) => {
@@ -214,6 +218,16 @@ axios.defaults.adapter = async config => {
   }
   // Formalización de proyectos (29 de octubre de 2026), con la misma regla del servidor. `?viewer=reader` no la ve.
   else if (path === '/api/financials/formalizations/access') data = { canManage: !viewer };
+  // Traer una aprobada anterior (FoobeSpain COT-0022, 2 de diciembre de 2026): nace habilitada, sin cuentas ni avisos.
+  else if (path === '/api/financials/formalizations/adoptable') data = { items: adoptable.filter((item) => !formalizations.some((row) => row.quotation.id === item.id)) };
+  else if (path === '/api/financials/formalizations/adopt') {
+    const body = JSON.parse(config.data || '{}'), quotation = adoptable.find((item) => item.id === body.quotationId), host = formalizations.find((row) => row.client?.id === body.clientId);
+    formalizations.push({ id: `f-adopt-${quotation.id}`, adopted: true, status: 'HABILITADO', requestedAt: '2026-12-02T20:00:00Z', enabledAt: quotation.acceptedAt, projectManagerNotified: true,
+      quotation: { id: quotation.id, code: quotation.code, clientName: quotation.clientName, company: quotation.company, total: quotation.total, currency: quotation.currency, acceptedAt: quotation.acceptedAt },
+      client: host.client, contract: host.contract, documents: [], advance: null, exception: null, clientReceivables: [],
+      requirements: { requiresContract: true, requiresAdvance: false, note: 'Aprobada antes de que existiera Formalización: se trajo para guardar su contrato y sus otrosíes. No creó cuentas por cobrar.', changedAt: '2026-12-02T20:00:00Z', changedByName: 'Elisa Mestra' } });
+    data = { id: `f-adopt-${quotation.id}`, code: quotation.code, clientName: host.client.name };
+  }
   else if (path === '/api/financials/formalizations' && config.method === 'get') data = { items: formalizations.map(serializeFormalization) };
   else if (path.startsWith('/api/financials/formalizations/') && path.endsWith('/documents')) {
     const item = formalizations.find((row) => path.includes(row.id));
