@@ -53,7 +53,7 @@ const QuotationForm = () => {
     const setDiscountType = value => setDraftForm(current => ({ ...current, discountType: typeof value === 'function' ? value(current.discountType) : value }));
     const setDiscountValue = value => setDraftForm(current => ({ ...current, discountValue: typeof value === 'function' ? value(current.discountValue) : value }));
     const setDiscountLabel = value => setDraftForm(current => ({ ...current, discountLabel: typeof value === 'function' ? value(current.discountLabel) : value }));
-    const setSelectedItems = value => setDraftForm(current => ({ ...current, selectedItems: typeof value === 'function' ? value(current.selectedItems) : value }));
+    const setSelectedItems = (value, options) => setDraftForm(current => ({ ...current, selectedItems: typeof value === 'function' ? value(current.selectedItems) : value }), options);
     const setProposalDetails = value => setDraftForm(current => ({ ...current, proposalDetails: typeof value === 'function' ? value(current.proposalDetails) : value }));
     const setExchangeRate = value => setDraftForm(current => ({ ...current, exchangeRate: typeof value === 'function' ? value(current.exchangeRate) : value }));
     const setExchangeRateSource = value => setDraftForm(current => ({ ...current, exchangeRateSource: typeof value === 'function' ? value(current.exchangeRateSource) : value }));
@@ -121,7 +121,7 @@ const QuotationForm = () => {
                 return { ...item, estimatedCost, catalogFinalPrice, category };
             });
             return changed ? enrichedItems : currentItems;
-        });
+        }, { automatic: true });
     }, [catalog, isLoadingData]);
 
     const filteredCatalog = catalog.filter((item) => matchesServiceSearch(item, searchTerm));
