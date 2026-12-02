@@ -50,8 +50,8 @@ test('la nevada es suave, no estorba y respeta a quien pide menos movimiento', a
   const snow = await read('src/components/festive/FestiveSnow.jsx');
   assert.match(snow, /if \(!festive\) return null/, 'nothing is painted with the mode off');
   assert.match(snow, /pointer-events-none fixed inset-0 z-\[45\]/, 'never takes clicks; below the header (z-50), the sidebar and dialogs');
-  assert.match(snow, /prefers-reduced-motion: reduce/);
-  assert.match(snow, /document\.hidden/, 'stops with the tab hidden');
+  assert.match(snow, /motion-reduce:hidden/);
+  assert.doesNotMatch(snow, /requestAnimationFrame|<canvas/, 'moved by the compositor with transform, not frame by frame (that looked choppy)');
   assert.match(snow, /MAX_FLAKES = 46/, 'few flakes');
   assert.match(await read('src/components/layout/AppLayout.jsx'), /<FestiveSnow \/>/);
 });
