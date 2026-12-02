@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { useFormDraft } from '@/hooks/useFormDraft';
+import { quotationFingerprint } from '@/lib/quotationSaveTarget';
 
 const emptyQuotationForm = () => ({
     emisorType: 'BRAIN_STUDIO',
@@ -96,7 +97,7 @@ export function useQuotationFormDraft(id, navigate) {
                 quotationMode: loadedScenarios.length ? 'SCENARIOS' : 'STANDARD', scenarios: loadedScenarios,
                 activeScenarioId: loadedScenarios[0]?.id || null,
                 attachments: Array.isArray(data.attachments) ? data.attachments : []
-            }, { fingerprint: JSON.stringify([data.updated_at, data.status, data.accepted_at, data.items, data.proposal_details, data.terms_and_conditions]) });
+            }, { fingerprint: quotationFingerprint(data) });
         } catch (error) {
             if (signal.aborted) return;
             toast.error("No se pudo cargar la cotización");

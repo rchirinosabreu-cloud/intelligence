@@ -404,8 +404,9 @@ export const updateQuotation = async (req, res) => {
         if (issued) await supersedeDrafts(linked, req.user);
         // Emitir no envía (Francisco, 2 de diciembre de 2026): el correo sale después, cuando la persona lo revisa y lo manda.
 
+        // Misma forma que la lectura: la pantalla compara ambas para saber si su borrador local sigue vigente.
         res.json({
-            ...quotation,
+            ...normalizeQuotationTaxForCurrency(quotation),
             ...(party ? { lead_id: party.leadId } : {}),
             party,
             attachments,

@@ -2,7 +2,7 @@ import Select from '@/components/ui/Select';
 import { createScenario, useQuotationFormDraft } from './useQuotationFormDraft';
 import DraftNotice from '@/components/ui/DraftNotice';
 import React, { useState, useEffect, useRef } from 'react';
-import { quotationSaveTarget } from '@/lib/quotationSaveTarget';
+import { quotationFingerprint, quotationSaveTarget } from '@/lib/quotationSaveTarget';
 import { useQuery } from '@tanstack/react-query';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { Search, Plus, Trash2, Copy, Check, DollarSign, Eye, FileText, Globe, Building2, User as UserIcon, ArrowLeft, Loader2, RefreshCw } from '@/components/ui/icons';
@@ -438,7 +438,7 @@ const QuotationForm = () => {
                 exchangeRate: data.exchange_rate ? Number(data.exchange_rate) : '',
                 exchangeRateSource: data.exchange_rate_source || null, exchangeRateDate: data.exchange_rate_date || null,
                 attachments: Array.isArray(data.attachments) ? data.attachments : (draftForm.attachments || [])
-            }, { fingerprint: isEditing ? JSON.stringify([data.updated_at, data.status, data.accepted_at, data.items, data.proposal_details, data.terms_and_conditions]) : null });
+            }, { fingerprint: isEditing ? quotationFingerprint(data) : null });
             toast.success(
                 wasReactivated
                     ? "Cotización reactivada por 15 días"
@@ -528,7 +528,7 @@ const QuotationForm = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8" inert={localDraft.conflict ? '' : undefined}>
+            <div className={`grid grid-cols-1 lg:grid-cols-3 gap-8 ${localDraft.conflict ? 'opacity-50' : ''}`} inert={localDraft.conflict ? '' : undefined}>
                 {/* Form Column */}
                 <div className="lg:col-span-2 space-y-6">
                     <Card className="p-6">
