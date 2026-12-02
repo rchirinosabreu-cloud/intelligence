@@ -38,8 +38,10 @@ test('every person avatar wears the hat, every module title gets an accent, and 
   assert.match(avatar, /<FestiveHat/);
   const header = await read('src/components/ui/PageHeader.jsx');
   assert.match(header, /<FestiveTitleAccent seed=\{title\}/, 'one small ornament beside each module title');
-  const files = ['src/components/modules/Dashboard.jsx', 'src/components/modules/DashboardAnnouncements.jsx', 'src/components/modules/dashboard/DashboardReminders.jsx', 'src/components/modules/NativeTasks.jsx', 'src/components/modules/Activity/ActivityMap.jsx', 'src/components/layout/ChaosMeter.jsx'];
+  const files = ['src/components/modules/Dashboard.jsx', 'src/components/modules/DashboardAnnouncements.jsx', 'src/components/modules/dashboard/DashboardReminders.jsx', 'src/components/modules/NativeTasks.jsx', 'src/components/modules/Activity/ActivityMap.jsx', 'src/components/modules/Activity/OperationalCalendar.jsx', 'src/components/layout/ChaosMeter.jsx'];
   let total = 0;
   for (const file of files) total += ((await read(file)).match(/<FestiveDecor /g) || []).length;
-  assert.equal(total, 7, 'seven fixed panel ornaments across the platform');
+  assert.equal(total, 14, 'fourteen fixed panel ornaments across the platform');
+  const dashboard = await read('src/components/modules/Dashboard.jsx');
+  assert.equal((dashboard.match(/className="relative flex min-w-0">\s*<FestiveDecor kind="rama"/g) || []).length, 3, 'on panels that clip their content the sprig hangs from the wrapper, outside the clip');
 });

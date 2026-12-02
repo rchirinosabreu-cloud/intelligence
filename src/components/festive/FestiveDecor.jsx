@@ -24,8 +24,11 @@ const PLACEMENTS = {
   // Cuelgan del borde de arriba, por dentro: sirven también en paneles que recortan su contenido.
   'esferas-derecha': 'right-5 top-0 w-8 sm:right-6',
   'esferas-izquierda': 'left-5 top-0 w-8 sm:left-6',
-  // Abraza la esquina de arriba a la izquierda, saliéndose un poco del panel.
+  // Abraza una esquina saliéndose un poco del panel (la favorita de Rodny): la misma foto, volteada para cada esquina.
   'rama-esquina': '-left-3 -top-3 w-12 sm:-left-4 sm:-top-4 sm:w-16',
+  'rama-arriba-derecha': '-right-3 -top-3 w-12 -scale-x-100 sm:-right-4 sm:-top-4 sm:w-16',
+  'rama-abajo-izquierda': '-bottom-3 -left-3 w-12 -scale-y-100 sm:-bottom-4 sm:-left-4 sm:w-16',
+  'rama-abajo-derecha': '-bottom-3 -right-3 w-12 rotate-180 sm:-bottom-4 sm:-right-4 sm:w-16',
   'lazo-derecha': 'right-2 top-1.5 w-8 rotate-6 sm:w-9',
   'lazo-izquierda': 'left-2 top-1.5 w-8 -rotate-6 sm:w-9',
   // Parado encima del panel.

@@ -1,6 +1,6 @@
 import { COORDINATOR_EMAIL, SHARED_MAILBOXES } from '../../../../config/installation.js';
 import Select from '@/components/ui/Select';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react'; import FestiveDecor from '@/components/festive/FestiveDecor';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Calendar as CalendarIcon,
@@ -842,7 +842,7 @@ const OperationalCalendar = ({ createRequest = null, onClose } = {}) => {
   return (
     <div className="space-y-6">
       {!createRequest && (<>
-      <div className="flex flex-col gap-6 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900 xl:flex-row xl:items-center xl:justify-between">
+      <div className="relative flex flex-col gap-6 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900 xl:flex-row xl:items-center xl:justify-between"><FestiveDecor kind="rama" position="esquina" />
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-14 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 text-center dark:border-white/10 dark:bg-white/5">
             <span className="bg-zinc-100 py-1 text-xs font-medium text-zinc-500 dark:bg-white/10 dark:text-zinc-400">

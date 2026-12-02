@@ -242,7 +242,7 @@ const ActivityMap = () => {
 
   return (
     <div className="relative w-full p-12 md:p-16 min-h-[1000px] bg-[#fdfdfd] dark:bg-zinc-950 rounded-[40px] border border-zinc-200/50 dark:border-zinc-800/50 shadow-2xl overflow-visible">
-      <FestiveDecor kind="guirnalda" position="arriba" />
+      <FestiveDecor kind="guirnalda" position="arriba" /><FestiveDecor kind="rama" position="abajo-izquierda" className="bottom-0.5 left-0.5 sm:bottom-0.5 sm:left-0.5" /><FestiveDecor kind="rama" position="arriba-derecha" className="right-0.5 top-0.5 sm:right-0.5 sm:top-0.5" />
       <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.08] pointer-events-none rounded-[40px] overflow-hidden"
            style={{ backgroundImage: 'radial-gradient(circle, currentColor 1.5px, transparent 1.5px)', backgroundSize: '40px 40px' }}
       />

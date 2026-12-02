@@ -340,7 +340,8 @@ const Dashboard = () => {
             </motion.div>
 
             {/* Beside the announcements, always at the same height: everything that asks for this person's attention today. */}
-            <motion.div variants={item} className="flex min-w-0">
+            <motion.div variants={item} className="relative flex min-w-0">
+              <FestiveDecor kind="rama" position="abajo-izquierda" />
               {/* Quien mira: el panel decide si es su propio dashboard o el de otra persona (9 de octubre de 2026). */}
               <DashboardReminders dashboard={dashboard} user={currentUser} className={cn(topDashboardPanelClass, 'flex-1')} />
             </motion.div>
@@ -348,11 +349,13 @@ const Dashboard = () => {
             {/* Row 2: recent achievements | upcoming work | cited meetings, all stretched to the same height. */}
             <AchievementsPanel variants={item} feed={completedFeed} onOpenHistory={() => setShowHistoryModal(true)} className={dashboardPanelClass} />
 
-            <motion.div variants={item} className="flex min-w-0">
+            <motion.div variants={item} className="relative flex min-w-0">
+              <FestiveDecor kind="rama" position="esquina" />
               <DashboardUpcomingTasks tasks={dashboard.upcomingTasks || []} className="flex-1" />
             </motion.div>
 
-            <motion.div variants={item} className="flex min-w-0">
+            <motion.div variants={item} className="relative flex min-w-0">
+              <FestiveDecor kind="rama" position="arriba-derecha" />
               <DashboardMeetings meetings={dashboard.meetings || []} className="flex-1" />
             </motion.div>
 
