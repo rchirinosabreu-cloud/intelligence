@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import DraftNotice from '@/components/ui/DraftNotice';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 const BEAT_MS = 30_000;
 const call = (id, method, body) => fetch(`${getApiBaseUrl()}/api/quotations/${id}/lock`, {
@@ -40,10 +41,16 @@ export function useQuotationEditLock(id) {
 
 /** Los avisos de arriba del formulario: quién la está editando o, si nadie, el del borrador de este navegador. */
 export function QuotationFormNotices({ lock, draft, disabled }) {
+    const confirm = useConfirmDialog();
     if (!lock.lockedBy) return <DraftNotice draft={draft} disabled={disabled} />;
+    const first = String(lock.lockedBy).trim().split(/\s+/)[0];
+    // Tomar el control abre lo último guardado: lo que la otra persona tenga sin guardar no se ve (queda en su navegador).
+    const takeOver = async () => {
+        if (await confirm({ title: 'Tomar el control', description: `Vas a abrir lo último que ${first} guardó. Lo que tenga escrito sin guardar no lo verás, y su pantalla quedará bloqueada con tu nombre.`, confirmLabel: 'Tomar el control', tone: 'neutral' })) lock.takeOver();
+    };
     return <div data-quotation-edit-lock role="status" className="sticky top-2 z-30 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-950 dark:text-amber-50">
         <p className="font-semibold">No puedes editar esta cotización porque {lock.lockedBy} está trabajando en ella.</p>
-        <p className="mt-1">Si quieres continuar editándola, ponte en contacto con {String(lock.lockedBy).trim().split(/\s+/)[0]}.</p>
-        <button type="button" onClick={lock.takeOver} className="mt-1 min-h-11 underline underline-offset-2">Tomar el control</button>
+        <p className="mt-1">Si quieres continuar editándola, ponte en contacto con {first}.</p>
+        <button type="button" onClick={takeOver} className="mt-1 min-h-11 underline underline-offset-2">Tomar el control</button>
     </div>;
 }

@@ -55,7 +55,8 @@ test('si la tabla no responde nadie queda bloqueado, y guardar respeta el turno'
     assert.match(controller, /quotationLockHeldByOther\(prisma, id, req\.user\)[\s\S]{0,200}está editando esta cotización/);
     const notice = fs.readFileSync(new URL('../src/components/modules/Quotations/QuotationEditLock.jsx', import.meta.url), 'utf8');
     assert.match(notice, /No puedes editar esta cotización porque \{lock\.lockedBy\} está trabajando en ella\./);
-    assert.match(notice, /ponte en contacto con \{String\(lock\.lockedBy\)\.trim\(\)\.split\(\/\\s\+\/\)\[0\]\}\./, 'la segunda vez, solo el primer nombre');
+    assert.match(notice, /ponte en contacto con \{first\}\./, 'la segunda vez, solo el primer nombre');
+    assert.match(notice, /Lo que tenga escrito sin guardar no lo verás/, 'tomar el control avisa antes');
     const sql = fs.readFileSync(new URL('../prisma/releases/0008-quotation-edit-lock.sql', import.meta.url), 'utf8');
     assert.match(sql, /CREATE TABLE IF NOT EXISTS public\."QuotationEditLock"/);
 });
