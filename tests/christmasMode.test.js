@@ -8,7 +8,13 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('the Christmas mode is a per-person toggle next to light and dark, never on the client link', async () => {
   const theme = await read('src/context/ThemeContext.jsx');
-  assert.match(theme, /localStorage\.getItem\('festive'\) === 'navidad'/, 'remembered in this browser');
+  assert.match(theme, /localStorage\.getItem\('festive'\)/, 'remembered in this browser');
+  assert.match(theme, /saved === 'no'\) return false/, 'whoever turns it off stays off');
+  assert.match(theme, /return Date\.now\(\) < FESTIVE_SEASON_ENDS/, 'on for everyone during the season, back to normal after it');
+  const notice = await read('src/components/festive/FestiveNotice.jsx');
+  assert.match(notice, /if \(!festive \|\| seen\) return null/, 'the notice shows once and only with the mode on');
+  assert.match(notice, /toca el gorrito que está en el menú/, 'it says where to turn it off');
+  assert.match(notice, /Quitar adornos/);
   assert.match(theme, /classList\.toggle\('navidad', on\)/);
   assert.match(theme, /startsWith\('\/compartir\/'\)/, 'the shared client link never shows it');
   assert.match(theme, /export const useFestive/);
