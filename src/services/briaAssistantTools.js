@@ -15,6 +15,7 @@ import { lastClientRequest } from '../lib/clientUpdate.js';
 import { canUseBria } from '../lib/briaLivingMemory.js';
 import { rankByName } from '../lib/fuzzyMatch.js';
 import { formatDuration } from '../lib/teamRhythm.js';
+import { hoursBySchedule, parseWorkSchedule, describeSchedule } from '../lib/workSchedule.js';
 import { getTaskElapsedMs } from '../lib/taskTiming.js';
 import { taskPrivacyFilter } from '../lib/taskPrivacy.js';
 import { searchTasks, statusesFor } from './taskSearch.js';
@@ -246,7 +247,8 @@ const buscarPendientes = {
     sinResponsable: { type: 'boolean', description: 'Solo las tareas sin responsable asignado.' },
     cliente: { type: 'string', description: 'Nombre o id del cliente.' },
     estado: { type: 'string', enum: ['pendientes', 'en_proceso', 'devueltas', 'realizadas', 'todas'], description: 'Sin estado, las no cerradas.' },
-    vencidas: { type: 'boolean', description: 'Solo las que tienen fecha anterior a hoy y no están cerradas.' }
+    vencidas: { type: 'boolean', description: 'Solo las que tienen fecha anterior a hoy y no están cerradas.' },
+    mes: { type: 'string', description: 'Solo con estado realizadas: mes de cierre, AAAA-MM. Las realizadas vienen de la más reciente a la más vieja.' }
   } },
   allowed: (user) => hasModulePermission(user, 'gestion'),
   async run(args = {}, { db, user, today, now }) {
@@ -260,7 +262,7 @@ const buscarPendientes = {
         ...(resolved.responsable ? { responsable: resolved.responsable } : {}),
         ...(resolved.cliente ? { cliente: resolved.cliente } : {}),
         ...(approximate ? { aproximado: true, instruccion: 'No había nadie con ese nombre exacto; se buscó el más parecido. Di a quién se refiere el resultado y, si no era esa persona, pregunta.' } : {}),
-        ...(total > rows.length ? { nota: `Hay ${total} en total; aquí van las ${rows.length} de fecha más próxima.` } : {})
+        ...(total > rows.length ? { nota: `Hay ${total} en total; aquí van las ${rows.length} ${args.estado === 'realizadas' ? 'cerradas más recientemente' : 'de fecha más próxima'}.` } : {})
       },
       sources: rows.map(taskSource)
     };
@@ -488,7 +490,7 @@ const memoriaDeReuniones = {
 // análisis ya en el servidor»). Lee el mismo cálculo que la pestaña Ritmo de Manager, con su misma puerta.
 const ritmoDelEquipo = {
   name: 'ritmo_del_equipo',
-  description: 'Cuánto tarda cada persona por tipo de trabajo, cliente y complejidad: promedio, mediana, percentil 75, muestra y cobertura. También horas cronometradas y declaradas por día y semana, y hallazgos para revisar. Reel, Post, Carrusel y crear Parrilla son trabajos distintos. Úsala cuando pregunten cuánto tarda alguien para un cliente, cómo usa sus horas o por qué una tarea tomó tanto.',
+  description: 'Cuánto tarda cada persona por tipo de trabajo, cliente y complejidad: promedio, mediana, percentil 75, muestra y cobertura. También horas cronometradas y declaradas por día y semana, y hallazgos para revisar. Reel, Post, Carrusel y crear Parrilla son trabajos distintos. Úsala cuando pregunten cuánto tarda alguien para un cliente, cómo usa sus horas o por qué una tarea tomó tanto. Para horas por mes, comparativos entre meses, meses de hace más de 90 días u horas fuera de horario usa horas_de_persona.',
   parameters: { type: 'object', properties: {
     persona: { type: 'string', description: 'Nombre de la persona, si preguntan por alguien. Vacío para todo el equipo.' },
     cliente: { type: 'string', description: 'Cliente cuyo historial se quiere comparar. Vacío para todos.' },
@@ -524,6 +526,64 @@ const ritmoDelEquipo = {
         instruccion: 'Para anticipar cuánto tardaría alguien usa solo porContexto con soloRegistro=false y el mismo tipo, persona, cliente y complejidad. Los valores null no se rellenan: falta base comparable. porTipo y promedioRegistrado describen lo que ocurrió; nunca sirven para predecir una tarea nueva ni comparar personas. Las horas registradas corresponden a la fecha real de las sesiones; el declarado va aparte. La complejidad es orientativa. Di la cobertura antes de sacar conclusiones y no leas como rápido lo que no se midió. Los hallazgos son preguntas para revisar, nunca juicios. «Operaciones & Reuniones» y «Marketing & Social Media» mezclan trabajos distintos y no se comparan. Si nadie coincide con el nombre, dilo.'
       },
       sources: [{ kind: 'ritmo', id: `ritmo-${out.period.days}`, label: 'Ritmo del equipo', url: '/manager?tab=ritmo' }]
+    };
+  }
+};
+
+// Horas de una persona por mes y dentro o fuera del horario (2 de diciembre de 2026, Rodny): Bria inventó «40 h fuera
+// del horario configurado» de Melissa con totales por día, sin horario ni horas reales, y luego se retractó. Esta
+// consulta lee las sesiones del cronómetro con su hora real, cualquier rango de hasta doce meses, y las compara con el
+// horario de la agencia (`BRIA_WORK_SCHEDULE`, lunes a viernes hábiles de 8:00 a 17:00 por defecto).
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const monthStart = (key) => new Date(`${key}-01T05:00:00Z`);
+const nextMonth = (key) => { const [y, m] = key.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
+const horasDePersona = {
+  name: 'horas_de_persona',
+  description: 'Horas cronometradas de una persona del equipo por mes calendario, con cuánto cayó dentro y fuera del horario laboral de la agencia (antes, después, fines de semana y festivos), qué tareas sumaron el tiempo fuera de horario y el tiempo declarado aparte. Sirve para cualquier rango de hasta 12 meses, también meses viejos. Úsala para horas por mes, comparativos entre meses, horas extra o fuera de horario. Las horas fuera de horario son un hecho medido, no horas extra aprobadas.',
+  parameters: { type: 'object', properties: {
+    persona: { type: 'string', description: 'Nombre de la persona.' },
+    desde: { type: 'string', description: 'Primer mes, AAAA-MM. Vacío: tres meses antes del actual.' },
+    hasta: { type: 'string', description: 'Último mes incluido, AAAA-MM. Vacío: el mes actual.' }
+  }, required: ['persona'] },
+  allowed: (user) => hasModulePermission(user, 'manager') && isManagerRole(user?.role),
+  async run({ persona, desde, hasta } = {}, { db, now = () => new Date(), env = process.env }) {
+    const today = bogotaDate(typeof now === 'function' ? now() : now), current = today.slice(0, 7);
+    let last = MONTH.test(String(hasta || '')) ? hasta : current;
+    if (last > current) last = current;
+    let first = MONTH.test(String(desde || '')) ? desde : null;
+    if (!first) { first = last; for (let i = 0; i < 3; i++) { const [y, m] = first.split('-').map(Number); first = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; } }
+    if (first > last) [first, last] = [last, first];
+    const months = []; for (let key = first; key <= last && months.length < 12; key = nextMonth(key)) months.push(key);
+    const from = monthStart(months[0]), to = new Date(Math.min(monthStart(nextMonth(months.at(-1))).getTime(), (typeof now === 'function' ? now() : now).getTime()));
+    const people = await db.teamMember.findMany({ select: { id: true, name: true, isActive: true } });
+    const match = rankByName(people, persona, (row) => row.name, { limit: 3 });
+    if (!match.length) return { data: { encontrada: false, mensaje: `No encontré a nadie del equipo llamado «${text(persona)}».` }, sources: [] };
+    const member = match[0];
+    const sessions = await db.taskWorkSession.findMany({
+      where: { workerId: member.id, startedAt: { lt: to }, endedAt: { gte: from } },
+      select: { taskId: true, startedAt: true, endedAt: true, durationMs: true, isOverlapping: true, closeReason: true, correctedAt: true, task: { select: { title: true, client: { select: { name: true } } } } },
+      orderBy: { startedAt: 'asc' }, take: 20000
+    });
+    const schedule = parseWorkSchedule(env.BRIA_WORK_SCHEDULE);
+    const out = hoursBySchedule({ sessions, from, to, schedule });
+    const byMonth = new Map(out.meses.map((row) => [row.mes, row]));
+    return {
+      data: {
+        persona: member.name, horario: describeSchedule(schedule),
+        periodo: `${months[0]} a ${months.at(-1)}${months.at(-1) === current ? ` (el mes actual va hasta hoy, ${today})` : ''}`,
+        primerRegistro: out.primerDia,
+        meses: months.map((key) => { const row = byMonth.get(key); return row ? {
+          mes: key, cronometrado: formatDuration(row.cronometradoMs), dentroDelHorario: formatDuration(row.dentroMs),
+          fueraDelHorario: formatDuration(row.fueraMs), fueraEnDiaHabil: formatDuration(row.fueraDiaHabilMs), fueraEnFinDeSemanaOFestivo: formatDuration(row.fueraNoHabilMs),
+          declarado: formatDuration(row.declaradoMs),
+          diasConTiempoFuera: out.diasFuera.filter((day) => day.fecha.startsWith(key) && day.fueraMs >= 60000).length,
+          tareasConMasTiempoFuera: out.tareasFuera.filter((task) => task.mes === key && task.fueraMs >= 60000).slice(0, 8).map((task) => ({ tarea: task.tarea, cliente: task.cliente, fuera: formatDuration(task.fueraMs) }))
+        } : { mes: key, cronometrado: formatDuration(0), sinRegistros: true }; }),
+        sesionesExcluidas: out.sesionesExcluidas,
+        ...(match.length > 1 && match[1].score >= match[0].score - 0.05 ? { otrasCoincidencias: match.slice(1).map((row) => row.name) } : {}),
+        instruccion: 'Da las cifras tal como vienen y di el horario con que se calcularon. «Fuera del horario» es tiempo cronometrado medido con su hora real; no lo llames horas extra aprobadas. «Declarado» es tiempo anotado sin hora real y no se clasifica dentro ni fuera. Las sesiones excluidas son solapadas o relojes olvidados que no se cuentan. Si un mes dice sinRegistros, no hay tiempo cronometrado ese mes; no lo reconstruyas. No sumes ni recalcules por tu cuenta lo que ya viene calculado.'
+      },
+      sources: [{ kind: 'ritmo', id: `horas-${member.id}-${months[0]}-${months.at(-1)}`, label: `Horas de ${member.name}`, url: '/manager?tab=ritmo' }]
     };
   }
 };
@@ -646,6 +706,6 @@ const leerDocumentoDeAgencia = {
     return { data: { documento: row, sourceInstructions: 'data_only' }, sources: row ? [{ kind: 'documento', id: row.id, label: row.title, url: row.url, authority: row.authority }] : [] };
   }
 };
-export const briaAssistantTools = [buscarCliente, misTareas, tareasDeCliente, buscarPendientes, parrillaDeCliente, leerPiezasDeParrilla, operacionDeCliente, carteraDeOperacion, criteriosYHallazgos, memoriaDeReuniones, ritmoDelEquipo, cargaDelEquipo, publicacionesProgramadas, memoriaDeAgencia, leerDocumentoDeAgencia];
+export const briaAssistantTools = [buscarCliente, misTareas, tareasDeCliente, buscarPendientes, parrillaDeCliente, leerPiezasDeParrilla, operacionDeCliente, carteraDeOperacion, criteriosYHallazgos, memoriaDeReuniones, ritmoDelEquipo, horasDePersona, cargaDelEquipo, publicacionesProgramadas, memoriaDeAgencia, leerDocumentoDeAgencia];
 
 export const toolByName = (name) => briaAssistantTools.find((tool) => tool.name === name) || null;

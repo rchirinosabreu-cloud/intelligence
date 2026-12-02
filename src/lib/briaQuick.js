@@ -48,9 +48,12 @@ const AFFIRMATIONS = /^(?:si|claro|dale|ok|okay|okey|listo|de una|hazlo|perfecto
 /** Los turnos guardados (con su metadata): ¿alguna de las tres últimas respuestas de Bria preparó o hizo algo? */
 export const quickRecentAction = (turns = []) => (Array.isArray(turns) ? turns : []).filter(turn => turn?.role === 'assistant').slice(-3)
   .some(turn => turn.pendingAction || turn.taskDraft || (turn.toolsUsed || []).some(name => /^accion:|^operar_en_plataforma$|^preparar_/.test(String(name))));
+// Horas trabajadas y reclamos sobre lo que Bria dijo (2 de diciembre de 2026, Rodny): la vía rápida contestaba
+// «pero me dijiste…» leyendo solo la conversación y cada vez corregía algo distinto sobre las horas de Melissa.
+const HOURS_OR_CHALLENGE = /\bhoras?\b|\bhorario|\bextras?\b|tiempo trabajado|me (?:habias |has |hab[ií]as )?dicho|me dijiste|dijiste que|te equivocaste|no es cierto|eso no es|por que me dijiste|estas segura|no cuadra/;
 export const quickNeedsFull = ({ question, history = [], recentAction = false }) => {
   const text = fold(question).trim();
-  if (recentAction || ACTION_WORDS.test(text)) return true;
+  if (recentAction || ACTION_WORDS.test(text) || HOURS_OR_CHALLENGE.test(text)) return true;
   const lastAssistant = [...history].reverse().find(turn => turn.role === 'assistant');
   return Boolean(lastAssistant && /[?¿]/.test(String(lastAssistant.text || '')) && text.split(/\s+/).length <= 8 && AFFIRMATIONS.test(text.replace(/^[^\p{L}]+/u, '')));
 };

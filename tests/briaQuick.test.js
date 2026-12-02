@@ -290,3 +290,11 @@ test('un pedido de hacer algo, un «sí» a una pregunta de Bria o una acción r
   assert.equal(result.answer, 'Listo, la reunión quedó preparada.');
   assert.match(lines.find(line => /Tiempos/.test(line)), /rapida=pedido:0ms ronda1=/);
 });
+
+// 2 de diciembre de 2026, Rodny: la vía rápida contestaba «pero me dijiste…» sobre las horas de Melissa leyendo solo
+// la conversación, y cada vez corregía algo distinto.
+test('las preguntas de horas y los reclamos sobre lo que Bria dijo van al camino completo', () => {
+  for (const question of ['cuantas horas extras hizo melissa', 'pero me dijiste que fueron más', 'aja y cual es el horario', 'pero me habias dicho', '¿por qué me dijiste que eran 40?'])
+    assert.equal(quickNeedsFull({ question }), true, question);
+  assert.equal(quickNeedsFull({ question: '¿Qué tengo hoy?' }), false);
+});
