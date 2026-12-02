@@ -1130,7 +1130,7 @@ await invalidateFinancialQueries(queryClient);
         try {
             const baseUrl = getApiBaseUrl();
             const token = localStorage.getItem('authToken');
-            await axios.patch(`${baseUrl}/api/financials/client-links/${encodeURIComponent(sourceClientId)}`, {
+            const response = await axios.patch(`${baseUrl}/api/financials/client-links/${encodeURIComponent(sourceClientId)}`, {
                 targetClientId
             }, {
                 headers: { Authorization: `Bearer ${token}` }
@@ -1141,10 +1141,10 @@ await invalidateFinancialQueries(queryClient);
                 delete next[sourceClientId];
                 return next;
             });
-            setNoticeSuccess('Cliente financiero conciliado.');
+            setNoticeSuccess('Cliente financiero conciliado.'); return response.data?.moved || {};
         } catch (error) {
             console.error('Error linking financial client:', error.response?.data || error);
-            setNoticeError(error.response?.data?.message || 'No fue posible conciliar el cliente financiero.');
+            const message = error.response?.data?.message || 'No fue posible conciliar el cliente financiero.'; setNoticeError(message); return { error: message };
         } finally {
             setSavingClientLinkId('');
         }

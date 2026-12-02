@@ -118,7 +118,7 @@ function AdvanceLink({ item, onSaved }) {
             <Select className={cn(field, 'w-auto min-w-64')} value={receivableId} onChange={(event) => setReceivableId(event.target.value)} aria-label="Cuenta por cobrar del anticipo">
                 <option value="">Elige la cuenta del anticipo</option>
                 {item.clientReceivables.map((receivable) => (
-                    <option key={receivable.id} value={receivable.id}>{[receivable.number ? `No. ${String(receivable.number).padStart(4, '0')}` : 'Sin emitir', receivable.label, money(receivable.amount)].filter(Boolean).join(' · ')}</option>
+                    <option key={receivable.id} value={receivable.id}>{[receivable.number ? `No. ${String(receivable.number).padStart(4, '0')}` : 'Sin emitir', receivable.label, money(receivable.amount), receivable.paid ? 'Pagada' : null].filter(Boolean).join(' · ')}</option>
                 ))}
             </Select>
             <button type="button" disabled={!receivableId || saving} onClick={link} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50">

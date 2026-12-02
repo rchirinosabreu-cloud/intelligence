@@ -370,7 +370,10 @@ const serializeFormalization = (formalization, { quotation, client, contract = n
     };
 };
 
-/** Las formalizaciones, primero las pendientes. Para ligar el anticipo se ofrecen las cuentas abiertas del cliente. */
+// El concepto de una cuenta de cobro viene con formato (HTML): en la lista va como texto corto.
+const plainLabel = (value) => String(value || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+
+/** Las formalizaciones, primero las pendientes. Para ligar el anticipo se ofrecen las cuentas del cliente, pagadas o no. */
 export const listFormalizations = async (db = prisma) => {
     const rows = await db.projectFormalization.findMany({ orderBy: [{ status: 'desc' }, { requestedAt: 'desc' }], take: 200 });
     const quotationIds = rows.map((row) => row.quotationId);
@@ -385,14 +388,19 @@ export const listFormalizations = async (db = prisma) => {
     const quotationById = new Map(quotations.map((item) => [item.id, item]));
     const clientById = new Map(clients.map((item) => [item.id, item]));
     const items = [];
+    // Una cuenta que ya es el anticipo de otra propuesta no se ofrece de nuevo.
+    const usedAdvances = new Set(rows.map((row) => row.advanceReceivableId).filter(Boolean));
     for (const row of rows) {
         const { documents, advance } = await formalizationInclude(db, row);
+        // También las ya pagadas (Amedline, 2 de diciembre de 2026): el anticipo suele pagarse antes de ligarlo, y
+        // al ligar una pagada el proyecto se habilita en el acto si el contrato ya está.
         const clientReceivables = !row.advanceReceivableId && row.clientId && row.status === 'PENDIENTE'
             ? (await db.accountsReceivable.findMany({
-                where: { clientId: row.clientId, kind: 'CLIENTE', status: { notIn: ['PAGADO', 'SALDADO'] } },
+                where: { clientId: row.clientId, kind: 'CLIENTE', status: { notIn: ['SALDADO'] } },
                 orderBy: { createdAt: 'desc' }, take: 20,
-                select: { id: true, amount: true, number: true, notes: true, concept: true, period: true }
-            })).map((item) => ({ id: item.id, amount: Number(item.amount) || 0, number: item.number, label: item.concept || item.notes || null, period: item.period }))
+                select: { id: true, amount: true, number: true, notes: true, concept: true, period: true, status: true }
+            })).filter((item) => !usedAdvances.has(item.id))
+                .map((item) => ({ id: item.id, amount: Number(item.amount) || 0, number: item.number, label: plainLabel(item.concept || item.notes), period: item.period, paid: item.status === 'PAGADO' }))
             : [];
         items.push(serializeFormalization(row, { quotation: quotationById.get(row.quotationId), client: clientById.get(row.clientId), contract: contractByClient.get(row.clientId) || null, documents, advance, clientReceivables }));
     }

@@ -58,7 +58,7 @@ const fakeDb = ({ quotation = quotationFixture(), lead = { id: 'lead-1', clientI
         accountsReceivable: {
             create: async ({ data }) => { const row = { id: `r-${db.rows.receivables.length + 1}`, kind: 'CLIENTE', payments: [], ...data }; db.rows.receivables.push(row); return row; },
             findUnique: async ({ where }) => db.rows.receivables.find((item) => item.id === where.id) || null,
-            findMany: async ({ where }) => db.rows.receivables.filter((item) => item.clientId === where.clientId && !['PAGADO', 'SALDADO'].includes(item.status))
+            findMany: async ({ where }) => db.rows.receivables.filter((item) => item.clientId === where.clientId && !(where.status?.notIn || []).includes(item.status))
         },
         projectFormalization: {
             findUnique: async ({ where }) => db.rows.formalizations.find((item) => (where.id ? item.id === where.id : item.quotationId === where.quotationId)) || null,
@@ -287,8 +287,12 @@ test('sin plan de pagos, Administración liga la cuenta del anticipo; solo una d
 
     const own = await db.accountsReceivable.create({ data: { clientId: db.rows.clients[0].id, amount: 1500000, status: 'DEBE' } });
     const other = await db.accountsReceivable.create({ data: { clientId: 'c-otro', amount: 1500000, status: 'DEBE' } });
+    // Amedline (2 de diciembre de 2026): el anticipo ya pagado también se puede ligar; uno saldado no.
+    const paid = await db.accountsReceivable.create({ data: { clientId: db.rows.clients[0].id, amount: 490000, status: 'PAGADO' } });
+    await db.accountsReceivable.create({ data: { clientId: db.rows.clients[0].id, amount: 10, status: 'SALDADO' } });
     const { items } = await listFormalizations(db);
-    assert.deepEqual(items[0].clientReceivables.map((item) => item.id), [own.id], 'se ofrecen las cuentas abiertas del cliente');
+    assert.deepEqual(items[0].clientReceivables.map((item) => item.id).sort(), [own.id, paid.id].sort(), 'se ofrecen las cuentas del cliente, también las pagadas');
+    assert.equal(items[0].clientReceivables.find((item) => item.id === paid.id).paid, true);
     assert.deepEqual(items[0].state.missing, ['CONTRATO', 'ANTICIPO']);
 
     await assert.rejects(linkFormalizationAdvance(db, formalization.id, other.id, {}, collect()), { statusCode: 400 });
