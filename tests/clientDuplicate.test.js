@@ -20,7 +20,7 @@ const fakeDb = (seed = {}) => {
         financialAuditEvent: { create: async ({ data }) => db.audits.push(data) },
         $transaction: async (run) => run(db)
     };
-    for (const model of ['task', 'contentPlan', 'financialRecord', 'accountsReceivable', 'projectFormalization', 'crmLead', 'thirdParty']) db[model] = table(seed[model] || []);
+    for (const model of ['task', 'contentPlan', 'flowMessage', 'board', 'financialRecord', 'accountsReceivable', 'projectFormalization', 'crmLead', 'thirdParty']) db[model] = table(seed[model] || []);
     return db;
 };
 
@@ -57,4 +57,10 @@ test('si la ficha que se conserva ya tiene ficha de pago, la del duplicado queda
     const db = fakeDb({ thirdParty: [{ id: 'tp-dup', clientId: 'c-dup' }, { id: 'tp-keep', clientId: 'c-keep' }] });
     await removeDuplicateClient(db, 'c-dup', 'c-keep');
     assert.equal(db.thirdParty.rows[0].clientId, null);
+});
+
+test('mensajes del chat o tableros también cuentan como trabajo propio', async () => {
+    const db = fakeDb({ flowMessage: [{ id: 'm', clientId: 'c-dup' }], board: [{ id: 'b', clientId: 'c-dup' }] });
+    await assert.rejects(removeDuplicateClient(db, 'c-dup', 'c-keep'), /1 mensaje del chat, 1 tablero/);
+    assert.equal(db.clients.length, 2);
 });

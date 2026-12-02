@@ -14,7 +14,11 @@ const WORK = [
     ['clientMonthlyClose', 'cierre de mes', 'cierres de mes'], ['clientMonthlyReport', 'informe', 'informes'],
     ['productionDay', 'día de producción', 'días de producción'], ['clientSocialAccount', 'cuenta de redes', 'cuentas de redes'],
     ['clientAdAccount', 'cuenta publicitaria', 'cuentas publicitarias'], ['metricReport', 'reporte de cifras', 'reportes de cifras'],
-    ['clientObservation', 'observación', 'observaciones'], ['clientTask', 'pendiente', 'pendientes'], ['clientLink', 'enlace', 'enlaces']
+    ['clientObservation', 'observación', 'observaciones'], ['clientTask', 'pendiente', 'pendientes'], ['clientLink', 'enlace', 'enlaces'],
+    ['flowMessage', 'mensaje del chat', 'mensajes del chat'], ['board', 'tablero', 'tableros'],
+    ['clientEditorialCriterion', 'criterio editorial', 'criterios editoriales'], ['clientAnnouncement', 'anuncio', 'anuncios'],
+    ['clientWorkAuthorization', 'autorización de trabajo', 'autorizaciones de trabajo'], ['clientSuspension', 'suspensión', 'suspensiones'],
+    ['integration', 'integración', 'integraciones'], ['metaPageAuthorization', 'autorización de Meta', 'autorizaciones de Meta']
 ];
 // Lo que pasa a la ficha que se conserva.
 const MOVED = [

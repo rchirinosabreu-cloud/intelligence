@@ -61,3 +61,12 @@ test('eliminan los administradores; el resto del equipo no, salvo Dirección y A
     assert.equal(await canTrashQuotations(fakeDb(), { role: 'USER', userId: 'u-francys' }), false);
     assert.equal(await canTrashQuotations(fakeDb(), {}), false);
 });
+
+test('si el proyecto se habilita mientras se elimina, la cotización se conserva', async () => {
+    const db = fakeDb({ quotations: [quotation({ status: 'APROBADA' })], formalizations: [{ id: 'pf-1', quotationId: 'q-1', status: 'PENDIENTE' }] });
+    db.$transaction = async (run) => run(db);
+    // La cerradura espera a la habilitación en curso; al soltarse, la formalización ya está habilitada.
+    db.$queryRaw = async () => { db.rows.formalizations[0].status = 'HABILITADO'; return []; };
+    await assert.rejects(deleteQuotation(db, 'q-1', {}, { now: NOW }), /ya está habilitado/);
+    assert.equal(db.rows.quotations[0].status, 'APROBADA');
+});
