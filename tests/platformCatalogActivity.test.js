@@ -26,3 +26,12 @@ test('el mapa dice todo lo que exige crear un evento: tipo, todo el día y la cu
   const edit = PLATFORM_OPERATIONS['PATCH /activity/events/:id'];
   assert.ok(edit.campos.includes('type') && edit.campos.includes('isAllDay'));
 });
+
+// 2 de diciembre de 2026, Rodny: «No pude obtener las reuniones de mañana: el calendario rechazó el rango». El mapa
+// decía `from`/`to` y la ruta lee `start`/`end`.
+test('leer el calendario: el mapa nombra start y end, y la ruta acepta también from y to', async () => {
+  assert.match(PLATFORM_OPERATIONS['GET /activity/events'].campos, /start y end/);
+  const source = await import('node:fs/promises').then(fs => fs.readFile(new URL('../src/routes/api/activity.js', import.meta.url), 'utf8'));
+  assert.match(source, /req\.query\.start \?\? req\.query\.from/);
+  assert.match(source, /req\.query\.end \?\? req\.query\.to/);
+});
