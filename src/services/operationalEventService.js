@@ -9,7 +9,7 @@ import {
   getPendingGoogleCalendarWhere,
   CENTRAL_GOOGLE_CALENDAR_EMAIL,
   isGoogleOAuthReauthError,
-  markGoogleCalendarReauthRequired
+  markGoogleCalendarReauthRequired, resolveMeetForNewEvent
 } from './googleCalendarOAuthService.js';
 import crypto from 'crypto';
 import rrule from 'rrule';
@@ -1032,7 +1032,7 @@ export function getOperationalEventRequestIdentity(data, createdById) {
 
 export async function createOperationalEvent(data, createdById = null, {
   db = prisma, authorize = getAuthorizedGoogleOAuthClient, syncToGoogle = syncOperationalEventToGoogle, lock = withCalendarSyncLock, now = () => new Date(),
-  resolveCreationTarget = resolveGoogleCalendarCreationTarget
+  resolveCreationTarget = resolveGoogleCalendarCreationTarget, createMeetSpace
 } = {}) {
   return lock(async () => {
   const validated = validateOperationalEventInput(data);
@@ -1056,6 +1056,7 @@ export async function createOperationalEvent(data, createdById = null, {
   }
   const target = await resolveCreationTarget(auth);
   const range = { startAt: validated.startAt, endAt: validated.endAt };
+  const meet = await resolveMeetForNewEvent({ ...data, type: validated.type }, auth.oauth2Client, createMeetSpace);
   // Toda reunión lleva a Fireflies y la pantalla ya no lo pregunta: lo decide el servidor,
   // así que una pestaña sin recargar tampoco puede crear una reunión sin Fred.
   const fireflies = withFirefliesInvite(validated.type, data.attendeeEmails, {
@@ -1087,15 +1088,13 @@ export async function createOperationalEvent(data, createdById = null, {
         recurrence: validated.recurrence,
         recurrenceEnd: data.recurrenceEnd ? new Date(data.recurrenceEnd) : null,
         googleRecurrence: validated.recurrence === 'GOOGLE' ? (data.googleRecurrence || []) : [],
-        meetingLink: data.meetingLink || null,
-        googleMeetSpaceName: data.googleMeetSpaceName || null,
+        ...meet,
         source: 'BRAIN',
         createdById,
         googleConnectionId: auth.connection.id,
         googleCalendarId: target.calendarId,
         googleSyncStatus: 'PENDING',
-        googleNextRetryAt: new Date(),
-        googleMeetAccessType: data.googleMeetAccessType || (data.type === 'MEETING' ? 'OPEN' : null)
+        googleNextRetryAt: new Date()
       }
     }),
     syncToGoogle,
