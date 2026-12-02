@@ -108,7 +108,7 @@ function fixture() {
     },
     $transaction: async (run) => run(db),
   };
-  return { db, writes, service: createClientOperationsService({ db, now: () => NOW }) };
+  return { db, writes, clients, service: createClientOperationsService({ db, now: () => NOW }) };
 }
 
 test('el tablero calcula avance, atrasos y tareas con lo que hay en la plataforma', async () => {
@@ -319,6 +319,19 @@ test('el cierre del mes se confirma desde tres días antes y guarda lo que qued�
   assert.equal(september.close.by, 'Kamila');
   assert.deepEqual(september.close.snapshot, { quota: 4, published: 4, missing: 0, overdue: 0, report: 'ENVIADO' });
   await assert.rejects(() => service.confirmMonthlyClose({ clientId: 'c-nattal', year: 2026, month: 9, actorUserId: 'u-kamila' }), { status: 409 });
+});
+
+// Rodny, 1 de diciembre de 2026, con Mio Agencia: «confirmar cierre no hace nada y ¿cómo se confirma el cierre?».
+test('un cliente de servicios también confirma el cierre de su mes', async () => {
+  const { service, clients } = fixture();
+  Object.assign(clients.find((c) => c.id === 'c-promo'), { contracts: [{ id: 'k-servicios', serviceType: 'SERVICIOS', status: 'ACTIVO', startDate: '2026-09-10', endDate: null, cutDay: 1, deliverables: [], storiesPerWeek: 0, productionDays: 0, monthlyReport: false, notes: null }], monthlyCloses: [] });
+  const promo = await service.getOperation('promo');
+  assert.equal(promo.cycles.current, undefined, 'sin parrilla no hay barra del mes');
+  assert.deepEqual(promo.serviceCloses.map((m) => [m.label, m.start, m.end, m.close]), [['Septiembre', '2026-09-01', '2026-09-30', null], ['Octubre', '2026-10-01', '2026-10-31', null]]);
+  await assert.rejects(() => service.confirmMonthlyClose({ clientId: 'c-promo', year: 2026, month: 10, actorUserId: 'u-kamila' }), { status: 409 }, 'octubre aún no se puede cerrar');
+  const closed = await service.confirmMonthlyClose({ clientId: 'c-promo', year: 2026, month: 9, note: 'Revisado', actorUserId: 'u-kamila' });
+  assert.equal(closed.serviceCloses[0].close.closedAt, '2026-10-02');
+  assert.deepEqual(closed.serviceCloses[0].close.snapshot, { quota: 0, published: 0, missing: 0, overdue: 0, report: null });
 });
 
 test('la página del cliente trae sus observaciones, las del Excel con su hoja', async () => {

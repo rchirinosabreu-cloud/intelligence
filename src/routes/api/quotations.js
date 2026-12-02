@@ -35,6 +35,7 @@ router.use(authenticateToken, requireModulePermission('cotizaciones'));
 router.get('/issuer', quotationController.getCorporateQuotationIssuer);
 router.get('/catalog', quotationController.getCatalog);
 router.get('/exchange-rate', quotationController.getExchangeRate);
+router.get('/trash-access', quotationController.getQuotationTrashAccess);
 
 /**
  * POST /api/quotations/files
@@ -64,6 +65,13 @@ router.post('/', quotationController.createQuotation);
  * Updates an existing quotation
  */
 router.put('/:id', quotationController.updateQuotation);
+
+/**
+ * Papelera (2 de diciembre de 2026): Dirección y Administración eliminan una cotización que no sirve y la
+ * pueden restaurar. No se borra la fila ni se reutiliza el consecutivo.
+ */
+router.delete('/:id', quotationController.deleteQuotationHandler);
+router.post('/:id/restore', quotationController.restoreQuotationHandler);
 
 /**
  * POST /api/quotations/:id/accept

@@ -68,6 +68,7 @@ import {
     acceptQuotationBySlug
 } from '../services/quotationAcceptanceService.js';
 import { startFormalization } from '../services/projectFormalizationService.js';
+import { DELETED_QUOTATION_STATUS, canTrashQuotations, deleteQuotation, restoreQuotation } from '../services/quotationTrashService.js';
 
 // Una cotización aprobada abre su formalización (punto 3 de la solicitud de Elisa, 29 de octubre de 2026): ficha del
 // cliente, cuotas en Cuentas por cobrar y aviso a Administración. Un fallo aquí nunca deshace la aprobación; el reloj de
@@ -307,6 +308,9 @@ export const updateQuotation = async (req, res) => {
         if (existing.status === 'APROBADA') {
             return res.status(409).json({ error: "Una cotización aprobada no puede modificarse" });
         }
+        if (existing.status === DELETED_QUOTATION_STATUS) {
+            return res.status(409).json({ error: "Esta cotización está en la papelera. Restáurala para editarla." });
+        }
 
         const targetStatus = status || existing.status;
         const targetEmisor = emisor_type || existing.emisor_type;
@@ -427,7 +431,7 @@ export const getPublicQuotation = async (req, res) => {
             where: { uuid_slug }
         });
 
-        if (!quotation) {
+        if (!quotation || quotation.status === DELETED_QUOTATION_STATUS) {
             return res.status(404).json({ error: "Cotización no encontrada" });
         }
 
@@ -645,3 +649,28 @@ export const getCatalog = async (req, res) => {
         res.status(500).json({ error: "Error al obtener el catálogo de servicios" });
     }
 };
+
+/** ¿Puede esta persona eliminar y restaurar cotizaciones? La lista lo pregunta para mostrar los botones. */
+export const getQuotationTrashAccess = async (req, res) => {
+    try {
+        res.json({ allowed: await canTrashQuotations(prisma, req.user) });
+    } catch (error) {
+        console.error('[QuotationController] Trash access failed:', error?.message || error);
+        res.json({ allowed: false });
+    }
+};
+
+const trashHandler = (action, fallback) => async (req, res) => {
+    try {
+        if (!(await canTrashQuotations(prisma, req.user))) {
+            return res.status(403).json({ error: 'Eliminar y restaurar cotizaciones lo hacen Dirección y Administración.' });
+        }
+        res.json(await action(prisma, req.params.id, req.user));
+    } catch (error) {
+        if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
+        console.error('[QuotationController] Trash failed:', error?.message || error);
+        res.status(500).json({ error: fallback });
+    }
+};
+export const deleteQuotationHandler = trashHandler(deleteQuotation, 'No pudimos eliminar la cotización.');
+export const restoreQuotationHandler = trashHandler(restoreQuotation, 'No pudimos restaurar la cotización.');

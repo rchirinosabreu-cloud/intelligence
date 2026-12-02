@@ -2,6 +2,14 @@
 import { MEETING_WINNERS_PER_WEEK } from '../lib/platformLeague.js';
 
 export const LEAGUE_RUN_ID = 'fresh-start-2026-11';
+// Una edición (`leaguePeriodOf`) o, como antes, un mes «2026-11»: siempre un tramo de días con ambos extremos incluidos.
+const rangeOf = (period) => {
+  if (period && typeof period === 'object') return { from: period.from, to: period.to };
+  const [year, month] = String(period).split('-').map(Number);
+  return { from: `${period}-01`, to: `${period}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}` };
+};
+const dayStartUtc = (dayKey) => new Date(`${dayKey}T05:00:00.000Z`);
+const nextDayStartUtc = (dayKey) => new Date(dayStartUtc(dayKey).getTime() + 86_400_000);
 export const createPlatformLeagueRepository = ({ pool }) => ({
   async startedAt() {
     const { rows } = await pool.query('SELECT started_at FROM bria_memory.league_runs WHERE id = $1', [LEAGUE_RUN_ID]);
@@ -44,14 +52,16 @@ export const createPlatformLeagueRepository = ({ pool }) => ({
   },
 
   /** Los días de un mes que ya tienen cálculo. */
-  async computedDays(monthKey) {
-    const { rows } = await pool.query('SELECT DISTINCT day_key FROM bria_memory.league_run_days WHERE day_key LIKE $1 AND run_id = $2 ORDER BY day_key', [`${monthKey}-%`, LEAGUE_RUN_ID]);
+  async computedDays(period) {
+    const { from, to } = rangeOf(period);
+    const { rows } = await pool.query('SELECT DISTINCT day_key FROM bria_memory.league_run_days WHERE day_key >= $1 AND day_key <= $2 AND run_id = $3 ORDER BY day_key', [from, to, LEAGUE_RUN_ID]);
     return rows.map((row) => row.day_key);
   },
 
   /** Todas las filas del mes anteriores a un día: [{ day_key, member_id, habits, extras }]. */
-  async daysOfMonth(monthKey, { before }) {
-    const { rows } = await pool.query('SELECT day_key, member_id, habits, extras, evidence FROM bria_memory.league_run_days WHERE day_key LIKE $1 AND day_key < $2 AND run_id = $3 ORDER BY day_key', [`${monthKey}-%`, before, LEAGUE_RUN_ID]);
+  async daysOfMonth(period, { before }) {
+    const { from, to } = rangeOf(period);
+    const { rows } = await pool.query('SELECT day_key, member_id, habits, extras, evidence FROM bria_memory.league_run_days WHERE day_key >= $1 AND day_key <= $2 AND day_key < $3 AND run_id = $4 ORDER BY day_key', [from, to, before, LEAGUE_RUN_ID]);
     return rows;
   },
 
@@ -75,11 +85,11 @@ export const createPlatformLeagueRepository = ({ pool }) => ({
   },
 
   /** Los regalos recibidos en el mes de Bogotá, dentro de esta edición. */
-  async kudosOfMonth(monthKey) {
-    const [year, month] = monthKey.split('-').map(Number);
+  async kudosOfMonth(period) {
+    const { from, to } = rangeOf(period);
     const { rows } = await pool.query(`SELECT id, week_key, giver_member_id, receiver_member_id, note, points, created_at
       FROM bria_memory.league_run_kudos WHERE run_id = $1 AND created_at >= $2 AND created_at < $3 ORDER BY created_at`,
-    [LEAGUE_RUN_ID, new Date(`${monthKey}-01T05:00:00.000Z`), new Date(Date.UTC(year, month, 1, 5))]);
+    [LEAGUE_RUN_ID, dayStartUtc(from), nextDayStartUtc(to)]);
     return rows;
   },
 
@@ -88,9 +98,10 @@ export const createPlatformLeagueRepository = ({ pool }) => ({
       WHERE run_id=$1 AND giver_member_id=$2 AND week_key=$3 ORDER BY created_at LIMIT 1`, [LEAGUE_RUN_ID, memberId, weekKey]);
     return rows[0] || null;
   },
-  async meetingsOfMonth(monthKey) {
+  async meetingsOfMonth(period) {
+    const { from, to } = rangeOf(period);
     const { rows } = await pool.query(`SELECT id, week_key, day_key, member_id, awarded_by FROM bria_memory.league_meeting_awards
-      WHERE run_id=$1 AND day_key LIKE $2 ORDER BY day_key`, [LEAGUE_RUN_ID, `${monthKey}-%`]);
+      WHERE run_id=$1 AND day_key >= $2 AND day_key <= $3 ORDER BY day_key`, [LEAGUE_RUN_ID, from, to]);
     return rows;
   },
   /**
@@ -108,9 +119,10 @@ export const createPlatformLeagueRepository = ({ pool }) => ({
       WHERE run_id=$1 AND week_key=$2 ORDER BY day_key, created_at`, [LEAGUE_RUN_ID, weekKey]);
     return rows;
   },
-  async camerasOfMonth(monthKey) {
+  async camerasOfMonth(period) {
+    const { from, to } = rangeOf(period);
     const { rows } = await pool.query(`SELECT id, week_key, day_key, member_id, awarded_by FROM bria_memory.league_camera_awards
-      WHERE run_id=$1 AND day_key LIKE $2 ORDER BY day_key, created_at`, [LEAGUE_RUN_ID, `${monthKey}-%`]);
+      WHERE run_id=$1 AND day_key >= $2 AND day_key <= $3 ORDER BY day_key, created_at`, [LEAGUE_RUN_ID, from, to]);
     return rows;
   },
   /** Cámara encendida: una fila por persona y semana. Quien ya la tenía esa semana se queda como estaba; devuelve las nuevas. */

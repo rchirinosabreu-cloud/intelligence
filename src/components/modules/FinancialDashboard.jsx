@@ -30,6 +30,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Navigate } from 'react-router-dom';
 import { useFinancialNavigation } from '@/hooks/useFinancialNavigation';
 import { usePageLabel } from '@/components/layout/BackToOrigin';
+import { NoticeClientsBanner, useNoticeClients } from '@/components/notifications/NoticeClients';
 import FinancialLedger from './financial/FinancialLedger';
 import FinancialFilters, { FINANCIAL_MONTHS } from './financial/FinancialFilters';
 import ReceivablePaymentDialog from './financial/ReceivablePaymentDialog';
@@ -1129,7 +1130,7 @@ await invalidateFinancialQueries(queryClient);
         try {
             const baseUrl = getApiBaseUrl();
             const token = localStorage.getItem('authToken');
-            await axios.patch(`${baseUrl}/api/financials/client-links/${encodeURIComponent(sourceClientId)}`, {
+            const response = await axios.patch(`${baseUrl}/api/financials/client-links/${encodeURIComponent(sourceClientId)}`, {
                 targetClientId
             }, {
                 headers: { Authorization: `Bearer ${token}` }
@@ -1140,10 +1141,10 @@ await invalidateFinancialQueries(queryClient);
                 delete next[sourceClientId];
                 return next;
             });
-            setNoticeSuccess('Cliente financiero conciliado.');
+            setNoticeSuccess('Cliente financiero conciliado.'); return response.data?.moved || {};
         } catch (error) {
             console.error('Error linking financial client:', error.response?.data || error);
-            setNoticeError(error.response?.data?.message || 'No fue posible conciliar el cliente financiero.');
+            const message = error.response?.data?.message || 'No fue posible conciliar el cliente financiero.'; setNoticeError(message); return { error: message };
         } finally {
             setSavingClientLinkId('');
         }
@@ -1181,8 +1182,9 @@ await invalidateFinancialQueries(queryClient);
 
     // Rodny, 11 de noviembre de 2026: lo archivado y lo que ya no tiene deuda no van mezclados con lo que se cobra;
     // cada uno en su panel plegado. Una cuenta archivada va a «Cobros archivados» aunque el cliente tenga otras al día.
+    const noticeClients = useNoticeClients(); // El aviso de facturación abre Cartera con sus cuentas (1 de diciembre de 2026).
     const receivableSections = useMemo(() => {
-        const visible = (receivablesLedger?.items || []).filter((item) => (
+        const visible = (receivablesLedger?.items || []).filter((item) => noticeClients.matches(item.clientId) && (
             (!receivableKind || receivableKind === (item.kind || 'CLIENTE'))
             && (!receivableBucket || agingBucketOf(item) === receivableBucket)
         ));
@@ -1193,7 +1195,7 @@ await invalidateFinancialQueries(queryClient);
             { key: 'SIN_DEUDA', title: 'Sin deuda pendiente', collapsible: true, groups: groups.filter((group) => !pending(group)) },
             { key: 'ARCHIVADAS', title: 'Cobros archivados', collapsible: true, groups: groupFinancialReceivables(visible.filter((item) => item.collectionArchive)) }
         ].filter((section) => !section.collapsible || section.groups.length);
-    }, [receivablesLedger?.items, receivableKind, receivableBucket]);
+    }, [receivablesLedger?.items, receivableKind, receivableBucket, noticeClients.ids]); // eslint-disable-line react-hooks/exhaustive-deps
     const [openReceivableSections, setOpenReceivableSections] = useState({});
     const financialTabs = useMemo(() => visibleFinancialTabs({ isAdmin: isAdminUser, canFormalize }), [isAdminUser, canFormalize]);
     const activeFinancialTab = financialTabOfView(activeTab);
@@ -1382,17 +1384,14 @@ await invalidateFinancialQueries(queryClient);
                                 bucket={receivableBucket} onBucketChange={setReceivableBucket} />
                         </>}
 
-                        {/* Ajustes de cartera del periodo (Rodny, 20 de octubre de 2026): lo saldado sin dinero
-                            y la diferencia en cambio, que no son movimientos y solo se veían cliente por cliente. */}
+                        {/* Ajustes de cartera del periodo (Rodny, 20 de octubre de 2026): lo saldado sin dinero y la diferencia en cambio. */}
                         <ReceivableAdjustmentsSummary onOpenBarter={setBarterPaymentId} filterQuery={filterQuery} enabled={!!(currentUser && canAccessFinancials)} />
 
+                        <NoticeClientsBanner notice={noticeClients} noun={['la cuenta del aviso', 'cuentas del aviso']} allLabel="Ver toda la cartera" missing={receivablesLedger ? [...noticeClients.ids].filter((id) => !(receivablesLedger.items || []).some((item) => item.clientId === id)).length : 0} />
                         <p className="text-xs text-zinc-500 dark:text-zinc-400">Obligaciones del periodo seleccionado de {selectedYear}{filters.q ? ` · Búsqueda: ${filters.q}` : ''}{receivableBucket ? ` · ${agingBucketLabel(receivableBucket)}` : ''} · saldo actual después de abonos. Una promesa de pago no reduce la deuda.</p>
                         {!!receivablesLedger?.totals?.reviewCount && <p role="alert" className="text-sm text-destructive">Hay registros históricos marcados como pagados sin abonos suficientes vinculados. Su saldo está por verificar y no se suma como deuda confirmada.</p>}
                         {receivablesError ? <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">No fue posible cargar la cartera.<button type="button" onClick={() => refetchReceivables()} className="ml-3 min-h-11 underline">Reintentar</button></div> : isReceivablesLedgerLoading ? (
-                            <div className="p-10 bg-white dark:bg-zinc-900 border border-zinc-200/50 dark:border-white/5 rounded-2xl text-center">
-                                <Loader2 className="w-5 h-5 animate-spin text-primary mx-auto mb-3" />
-                                <p className="text-sm font-semibold text-zinc-900 dark:text-white">Cargando cuentas por cobrar…</p>
-                            </div>
+                            <div className="p-10 bg-white dark:bg-zinc-900 border border-zinc-200/50 dark:border-white/5 rounded-2xl text-center"><Loader2 className="w-5 h-5 animate-spin text-primary mx-auto mb-3" /><p className="text-sm font-semibold text-zinc-900 dark:text-white">Cargando cuentas por cobrar…</p></div>
                         ) : receivableSections.some((section) => section.groups.length) ? (
                             <div className="space-y-6">
                                 {receivableSections.map((section) => (

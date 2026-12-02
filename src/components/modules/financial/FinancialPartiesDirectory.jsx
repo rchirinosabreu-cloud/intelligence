@@ -1,6 +1,7 @@
 import FinancialPersonSummary from './FinancialPersonSummary';
 import FinancialPersonDialog from './FinancialPersonDialog';
 import PartyMergeDialog from './PartyMergeDialog';
+import DuplicateClientRemoval from './DuplicateClientRemoval';
 import React, { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useOriginState } from '@/components/layout/BackToOrigin';
@@ -121,6 +122,20 @@ export default function FinancialPartiesDirectory({
     const setStatus = value => setViewParam('partyStatus', value);
     // { kind: 'client', client, initialName, initialProfile, linkThirdPartyId, prospect } | { kind: 'third-party', thirdParty }
     const [dialog, setDialog] = useState(null);
+    // Lo que pasó al vincular, junto al botón (Elisa, 2 de diciembre de 2026: «no pasa nada, no me dice si está error»).
+    const [linkResult, setLinkResult] = useState({});
+    // Al vincular, la fila de origen puede desaparecer (su cartera ya es de la otra ficha): el resultado
+    // también queda en la ficha de destino, que se abre para mostrarlo.
+    const linkClient = async (row, targetId) => {
+        const targetName = clientTargetChoices.find((target) => target.id === targetId)?.label || 'la otra ficha';
+        setLinkResult((current) => ({ ...current, [row.sourceId]: null }));
+        const result = await onLinkClient(row.sourceId);
+        if (!result) return;
+        const entry = result.error ? { error: true, text: result.error }
+            : { text: `Listo: ${result.receivables || 0} ${result.receivables === 1 ? 'cuenta por cobrar' : 'cuentas por cobrar'} y ${result.financialRecords || 0} ${result.financialRecords === 1 ? 'movimiento' : 'movimientos'} pasaron a ${targetName}.` };
+        setLinkResult((current) => ({ ...current, [row.sourceId]: entry, ...(result.error ? {} : { [targetId]: entry }) }));
+        if (!result.error) setExpanded(targetId);
+    };
     const [saving, setSaving] = useState(false);
     const [dialogError, setDialogError] = useState('');
 
@@ -495,12 +510,24 @@ export default function FinancialPartiesDirectory({
                                                             ))}
                                                         </Select>
                                                         {canWriteFinancials && (
-                                                            <button type="button" disabled={!targetId || isSaving} onClick={() => onLinkClient(row.sourceId)}
+                                                            <button type="button" disabled={!targetId || isSaving} onClick={() => linkClient(row, targetId)}
                                                                 className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
                                                                 {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}Vincular
                                                             </button>
                                                         )}
                                                     </div>
+                                                    {canWriteFinancials && row.clientId && (
+                                                        <DuplicateClientRemoval row={row} target={clientTargetChoices.find((target) => target.id === targetId && target.id !== row.clientId) || null}
+                                                            onRemoved={async (data) => {
+                                                                const total = Object.values(data?.moved || {}).reduce((sum, count) => sum + (Number(count) || 0), 0);
+                                                                setLinkResult((current) => ({ ...current, [data.kept.id]: { text: `Listo: la ficha duplicada ${data.removed.name} se eliminó y ${total === 1 ? 'pasó 1 registro' : `pasaron ${total} registros`} a ${data.kept.name}.` } }));
+                                                                await afterSave(data.kept.id, `Ficha duplicada ${data.removed.name} eliminada.`);
+                                                            }} />
+                                                    )}
+                                                    {(linkResult[row.sourceId] || linkResult[row.clientId]) && (() => { const shown = linkResult[row.sourceId] || linkResult[row.clientId]; return (
+                                                        <p role={shown.error ? 'alert' : 'status'} data-client-link-result
+                                                            className={cn('text-sm', shown.error ? 'text-destructive' : 'text-status-positive-fg')}>{shown.text}</p>
+                                                    ); })()}
                                                 </section>
                                             )}
                                         </div>

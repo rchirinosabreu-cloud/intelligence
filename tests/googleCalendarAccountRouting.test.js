@@ -256,3 +256,48 @@ test('editing content with the original account preserves the destination sent t
   });
   assert.equal(result.title, 'Changed title');
 });
+
+// Rodny, 1 de diciembre de 2026: «¿por qué las reuniones creadas con Social Brain no son abiertas para todo el mundo?».
+// Una reunión guardada sin pulsar «Generar» recibía el Meet de Calendar, que nace con el acceso por defecto de la cuenta.
+const meetingDeps = (overrides = {}) => {
+  const state = {};
+  return { state, deps: {
+    ...creationDeps(),
+    authorize: async () => ({ connection, oauth2Client: { marker: 'client' } }),
+    resolveCreationTarget: async () => ({ calendarId: 'primary', resolvedCalendarId: connection.email }),
+    db: { operationalEvent: { findUnique: async () => null, create: async ({ data }) => { state.persisted = data; return { id: 'local', ...data }; } } },
+    syncToGoogle: async event => event,
+    ...overrides
+  } };
+};
+
+test('a meeting saved without a link gets an open Meet space from the chosen account', async () => {
+  const clients = [];
+  const { state, deps } = meetingDeps({ createMeetSpace: async client => { clients.push(client); return { meetingUri: 'https://meet.google.com/abc-defg-hij', name: 'spaces/abc' }; } });
+  await events.createOperationalEvent({ ...payload, type: 'MEETING' }, 'actor', deps);
+  assert.deepEqual(clients, [{ marker: 'client' }]);
+  assert.equal(state.persisted.meetingLink, 'https://meet.google.com/abc-defg-hij');
+  assert.equal(state.persisted.googleMeetSpaceName, 'spaces/abc');
+  assert.equal(state.persisted.googleMeetAccessType, 'OPEN');
+  assert.equal(events.buildGoogleEventPayload({ id: 'local', ...state.persisted }).conferenceData, undefined);
+});
+
+test('a link generated or pasted beforehand is kept and no second space is created', async () => {
+  const { state, deps } = meetingDeps({ createMeetSpace: fail('must not create another space') });
+  await events.createOperationalEvent({ ...payload, type: 'MEETING', meetingLink: 'https://meet.google.com/zzz-zzzz-zzz' }, 'actor', deps);
+  assert.equal(state.persisted.meetingLink, 'https://meet.google.com/zzz-zzzz-zzz');
+});
+
+test('events that are not meetings never create a Meet space', async () => {
+  const { state, deps } = meetingDeps({ createMeetSpace: fail('only meetings get a space') });
+  await events.createOperationalEvent({ ...payload, type: 'PRODUCTION' }, 'actor', deps);
+  assert.equal(state.persisted.meetingLink, null);
+  assert.equal(state.persisted.googleMeetAccessType, null);
+});
+
+test('if Google refuses the open space the meeting is still saved and is not labelled open', async () => {
+  const { state, deps } = meetingDeps({ createMeetSpace: async () => { throw new Error('Request had insufficient authentication scopes.'); } });
+  await events.createOperationalEvent({ ...payload, type: 'MEETING' }, 'actor', deps);
+  assert.equal(state.persisted.meetingLink, null);
+  assert.equal(state.persisted.googleMeetAccessType, null);
+});

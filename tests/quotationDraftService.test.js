@@ -196,3 +196,15 @@ test('issuing moves the lead to Propuesta enviada and acceptance to Aprobada, ne
   assert.equal(await syncLeadStageFromQuotation(db, quotation, 'ACCEPTED', { now: NOW, generate: null }), null);
   assert.equal(await syncLeadStageFromQuotation(db, { id: 'q2', consecutive: 8, lead_id: null }, 'ISSUED'), null);
 });
+
+// 1 de diciembre de 2026: un proyecto formalizado (contrato y anticipo, o excepción) deja la oportunidad en Ganado.
+test('an enabled project marks the lead as won, but never reopens a lost one', async () => {
+  const db = createCrmMemoryDb({ leads: [{ ...lead, stage: 'APROBADA' }] });
+  const quotation = { id: 'q1', consecutive: 7, lead_id: lead.id };
+  const won = await syncLeadStageFromQuotation(db, quotation, 'ENABLED', { now: NOW });
+  assert.equal(won.stage, 'GANADO');
+  assert.match(db.state.activities.at(-1).note, /COT-0007 formalizado/);
+  assert.equal(await syncLeadStageFromQuotation(db, quotation, 'ENABLED', { now: NOW }), null, 'already won');
+  db.state.leads[0].stage = 'PERDIDO';
+  assert.equal(await syncLeadStageFromQuotation(db, quotation, 'ENABLED', { now: NOW }), null, 'a lost lead stays closed');
+});

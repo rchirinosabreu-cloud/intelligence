@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **604 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **608 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -310,6 +310,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/financials/clients` | Sesión | financiero | finanzas write |
 | GET | `/financials/clients/:clientId/statement` | Sesión | financiero | finanzas read |
 | GET | `/financials/clients/:clientId/statement/document` | Sesión | financiero | finanzas read |
+| DELETE | `/financials/clients/:id` | Sesión | financiero | finanzas write |
 | PATCH | `/financials/clients/:id` | Sesión | financiero | finanzas write |
 | GET | `/financials/collection-activities` | Sesión | financiero | finanzas read |
 | POST | `/financials/collection-activities` | Sesión | financiero | finanzas write |
@@ -483,11 +484,13 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | PATCH | `/push/subscriptions/preferences` | Sesión | completo | — |
 | GET | `/quotations` | Sesión | cotizaciones | módulo cotizaciones |
 | POST | `/quotations` | Sesión | cotizaciones | módulo cotizaciones |
+| DELETE | `/quotations/:id` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/:id` | Sesión | cotizaciones | módulo cotizaciones |
 | PUT | `/quotations/:id` | Sesión | cotizaciones | módulo cotizaciones |
 | POST | `/quotations/:id/accept` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/:id/files/:fileId` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/:id/pdf` | Sesión | cotizaciones | módulo cotizaciones |
+| POST | `/quotations/:id/restore` | Sesión | cotizaciones | módulo cotizaciones |
 | POST | `/quotations/:id/send` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/catalog` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/exchange-rate` | Sesión | cotizaciones | módulo cotizaciones |
@@ -496,6 +499,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | GET | `/quotations/public/:uuid_slug` | Enlace de la cotización compartida | cotizaciones | — |
 | POST | `/quotations/public/:uuid_slug/accept` | Enlace de la cotización compartida | cotizaciones | — |
 | GET | `/quotations/public/:uuid_slug/files/:fileId` | Enlace de la cotización compartida | cotizaciones | — |
+| GET | `/quotations/trash-access` | Sesión | cotizaciones | módulo cotizaciones |
 | POST | `/recognitions/:id/acknowledge` | Sesión | completo | — |
 | POST | `/recognitions/claim` | Sesión | completo | — |
 | POST | `/report-pdf/render` | Sesión | — | módulo minutas |

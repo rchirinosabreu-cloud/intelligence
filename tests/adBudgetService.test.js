@@ -381,6 +381,7 @@ test('más de tres pautas salen en un solo aviso, y lo atendido se cierra en el 
     assert.equal(digest.create.length, 1);
     assert.equal(digest.create[0].kind, 'PAUTA_RESUMEN');
     assert.equal(digest.create[0].url, '/pautas?filtro=revisar');
+    assert.equal(digest.create[0].message, '4 pautas necesitan que actualices el gasto o revises sus campañas: 1, 2, 3 y 4', 'dice cuáles son');
     const twoOfOne = adNoticePlan({ wanted: wanted.map((item, index) => ({ ...item, budgetId: index < 2 ? 'a' : `b${index}` })), open: [], today: '2026-11-06' });
     assert.match(twoOfOne.create[0].message, /^3 pautas/, 'cuenta pautas, no avisos: lo mismo que el tablero');
     const closed = adNoticePlan({ wanted: [], open: [{ id: 'n', subjectId: 'pauta:1:2026-11' }], today: '2026-11-06' });

@@ -6,7 +6,7 @@ import {
 import { receivableDueDate } from '../src/lib/receivableCollections.js';
 import {
     attachFormalizationDocument, canManageFormalizations, extendContractFromDocument, voidFormalizationDocument, linkFormalizationAdvance, listFormalizations, quotationInstallments,
-    refreshFormalization, refreshFormalizationsForReceivable, registerFormalizationException, setFormalizationRequirements, startFormalization, sweepFormalizations
+    refreshFormalization, refreshFormalizationsForReceivable, registerFormalizationException, setFormalizationRequirements, startFormalization, clientNameKey, sweepFormalizations
 } from '../src/services/projectFormalizationService.js';
 
 // Punto 3 de la solicitud de Elisa (Rodny, 29 de octubre de 2026): la solicitud de formalización le llega al área
@@ -51,14 +51,14 @@ const fakeDb = ({ quotation = quotationFixture(), lead = { id: 'lead-1', clientI
         crmActivity: { create: async ({ data }) => { db.rows.crmActivities.push(data); return data; } },
         client: {
             findUnique: async ({ where }) => db.rows.clients.find((item) => (where.id ? item.id === where.id : item.slug === where.slug)) || null,
-            findMany: async ({ where }) => db.rows.clients.filter((item) => where.id.in.includes(item.id)),
+            findMany: async ({ where }) => db.rows.clients.filter((item) => (where.id?.in ? where.id.in.includes(item.id) : !item.isArchived)),
             create: async ({ data }) => { const client = { id: `c-${db.rows.clients.length + 1}`, ...data }; db.rows.clients.push(client); return client; }
         },
         financialAuditEvent: { create: async ({ data }) => { db.rows.audits.push(data); return data; } },
         accountsReceivable: {
             create: async ({ data }) => { const row = { id: `r-${db.rows.receivables.length + 1}`, kind: 'CLIENTE', payments: [], ...data }; db.rows.receivables.push(row); return row; },
             findUnique: async ({ where }) => db.rows.receivables.find((item) => item.id === where.id) || null,
-            findMany: async ({ where }) => db.rows.receivables.filter((item) => item.clientId === where.clientId && !['PAGADO', 'SALDADO'].includes(item.status))
+            findMany: async ({ where }) => db.rows.receivables.filter((item) => item.clientId === where.clientId && !(where.status?.notIn || []).includes(item.status))
         },
         projectFormalization: {
             findUnique: async ({ where }) => db.rows.formalizations.find((item) => (where.id ? item.id === where.id : item.quotationId === where.quotationId)) || null,
@@ -287,8 +287,12 @@ test('sin plan de pagos, Administración liga la cuenta del anticipo; solo una d
 
     const own = await db.accountsReceivable.create({ data: { clientId: db.rows.clients[0].id, amount: 1500000, status: 'DEBE' } });
     const other = await db.accountsReceivable.create({ data: { clientId: 'c-otro', amount: 1500000, status: 'DEBE' } });
+    // Amedline (2 de diciembre de 2026): el anticipo ya pagado también se puede ligar; uno saldado no.
+    const paid = await db.accountsReceivable.create({ data: { clientId: db.rows.clients[0].id, amount: 490000, status: 'PAGADO' } });
+    await db.accountsReceivable.create({ data: { clientId: db.rows.clients[0].id, amount: 10, status: 'SALDADO' } });
     const { items } = await listFormalizations(db);
-    assert.deepEqual(items[0].clientReceivables.map((item) => item.id), [own.id], 'se ofrecen las cuentas abiertas del cliente');
+    assert.deepEqual(items[0].clientReceivables.map((item) => item.id).sort(), [own.id, paid.id].sort(), 'se ofrecen las cuentas del cliente, también las pagadas');
+    assert.equal(items[0].clientReceivables.find((item) => item.id === paid.id).paid, true);
     assert.deepEqual(items[0].state.missing, ['CONTRATO', 'ANTICIPO']);
 
     await assert.rejects(linkFormalizationAdvance(db, formalization.id, other.id, {}, collect()), { statusCode: 400 });
@@ -411,4 +415,40 @@ test('la regla de extender: sin contrato, terminado o con decisión de no renova
     assert.match(contractExtensionProblem({ until: '2026-12-31', contract: { ...contract, renewalDecision: 'NO_RENOVAR' } }), /no renovar/);
     assert.match(contractExtensionProblem({ until: '2026-10-31', contract }), /31 de octubre de 2026/);
     assert.match(contractExtensionProblem({ until: '2026-11-20', contract: { ...contract, endDate: null } }, '2026-11-27'), /pasado/);
+});
+
+// 1 de diciembre de 2026: al habilitarse el proyecto, la oportunidad del CRM pasa a Ganado una sola vez; si eso
+// falla, el proyecto queda habilitado igual.
+test('habilitar el proyecto marca la oportunidad como ganada una vez, y un fallo no deshace la habilitación', async () => {
+    const db = fakeDb({ lead: { id: 'lead-1', clientId: 'c-1' }, clients: [{ id: 'c-1', name: 'Café Altura', slug: 'cafe-altura', projectManager: { userId: 'u-kamila', isActive: true } }] });
+    const { notify, log } = collect();
+    const synced = [];
+    const syncLead = async (_db, quotation, event) => { synced.push([quotation.lead_id, quotation.consecutive, event]); };
+    const formalization = await startFormalization(db, 'q-1', null, { now: NOW, notify, log });
+    Object.assign(formalization, { requiresContract: false, requiresAdvance: false });
+    await refreshFormalization(db, formalization.id, { now: NOW, notify, log, syncLead });
+    await refreshFormalization(db, formalization.id, { now: NOW, notify, log, syncLead });
+    assert.deepEqual(synced, [['lead-1', 42, 'ENABLED']]);
+
+    const other = fakeDb({ lead: { id: 'lead-1', clientId: 'c-1' }, clients: [{ id: 'c-1', name: 'Café Altura', slug: 'cafe-altura' }] });
+    const errors = [];
+    const second = await startFormalization(other, 'q-1', null, { now: NOW, notify, log });
+    Object.assign(second, { requiresContract: false, requiresAdvance: false });
+    const result = await refreshFormalization(other, second.id, { now: NOW, notify, log: (...args) => errors.push(args.join(' ')), syncLead: async () => { throw new Error('sin base'); } });
+    assert.equal(result.status, 'HABILITADO');
+    assert.match(errors.join('\n'), /no pasó a Ganado/);
+});
+
+test('aprobar no duplica la ficha: usa la que ya existe con ese nombre, aunque cambie la forma societaria', async () => {
+    assert.equal(clientNameKey('CAFÉ ALTURA S.A.S.'), clientNameKey('Café Altura'));
+    const db = fakeDb({ clients: [{ id: 'c-old', name: 'CAFÉ ALTURA S.A.S.', slug: 'cafe-altura', isArchived: false }] });
+    const formalization = await startFormalization(db, 'q-1', null, { now: NOW, ...collect() });
+    assert.equal(db.rows.clients.length, 1, 'no se crea otra ficha');
+    assert.equal(formalization.clientId, 'c-old');
+    assert.equal(db.lead.clientId, 'c-old', 'la oportunidad queda ligada a la ficha que ya existía');
+
+    // Con dos fichas del mismo nombre no se adivina cuál: se crea la suya, como antes.
+    const ambiguous = fakeDb({ clients: [{ id: 'c-a', name: 'Café Altura', slug: 'a' }, { id: 'c-b', name: 'Cafe Altura SAS', slug: 'b' }] });
+    await startFormalization(ambiguous, 'q-1', null, { now: NOW, ...collect() });
+    assert.equal(ambiguous.rows.clients.length, 3);
 });

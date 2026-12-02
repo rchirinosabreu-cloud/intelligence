@@ -5,7 +5,8 @@ import {
   agentInstructions, agentMessages, catalogText, parseAgentOutput, mergeBrief, briefNote, turnNote, shouldRemindConsent,
   AGENT_OUTPUT_SCHEMA, CONSENT_REMINDER_TEXT, HANDOFF_FALLBACK_TEXT, PROSPECT_AGENT_USE_CASE
 } from '../src/lib/whatsappProspectAgent.js';
-import { createProspectAgent, createProspectBrain } from '../src/services/whatsappProspectAgentService.js';
+import { createProspectAgent, createProspectBrain, markProspectContacted } from '../src/services/whatsappProspectAgentService.js';
+import { createCrmMemoryDb } from './fixtures/crmMemoryDb.js';
 import { createWhatsAppProspectService } from '../src/services/whatsappProspectService.js';
 import { CONSENT_ACCEPT_ID } from '../src/lib/whatsappProspects.js';
 
@@ -43,6 +44,9 @@ test('las instrucciones fijan lo que Bria no hace y no cambian entre mensajes', 
   assert.match(text, /Los precios y lo que incluyen van en prosa, nunca en viñetas/);
   assert.match(text, /nunca por debajo ni por encima de lo que establece/);
   assert.equal(text, agentInstructions({ agencyName: 'Agencia Uno' }));
+  // 1 de diciembre de 2026: narrativo, pero breve y directo.
+  assert.match(text, /Sé breve y directa/);
+  assert.match(text, /dos a cuatro frases, hasta 450 caracteres/);
   assert.deepEqual(AGENT_OUTPUT_SCHEMA.required, ['reply', 'handoff', 'handoffReason', 'brief']);
 });
 
@@ -161,16 +165,17 @@ const build = ({ answers = [], fail = false, during = null } = {}) => {
   const db = fakeDb();
   const calls = [];
   const notices = [];
+  const marked = [];
   const brain = { model: 'claude-opus-5-5', async reply(input) { calls.push(input); if (fail) throw new Error('caída'); if (during) await during(db); return answers.shift() || { text: JSON.stringify({ reply: 'Claro, ¿para cuándo lo necesitas?', handoff: false, handoffReason: '', brief: { serviceInterest: 'Logo', company: 'Café Sol' } }) }; } };
   const common = { db, now: () => clock, notify: async (notice) => { notices.push(notice); }, recipientsFor: async () => ['u-francys', 'u-admin'], logger: { warn() {}, error() {}, info() {} } };
-  const agent = createProspectAgent({ ...common, brain, publicFacts: async () => [
+  const agent = createProspectAgent({ ...common, brain, markContacted: async (_db, leadId) => { marked.push(leadId); }, publicFacts: async () => [
     { statement: 'Instagram: instagram.com/agencia.uno', certainty: 'CONFIRMADO', sensitivity: 'normal' },
     { statement: 'Idea sin confirmar', certainty: 'PROPUESTA', sensitivity: 'normal' }
   ] });
   const service = createWhatsAppProspectService({ ...common, env: { APP_URL: 'https://labs.example.com' }, resolveOwner: async () => ({ id: 'tm-francys' }), prospectAgent: agent });
   const sent = [];
   const send = async (text, options) => { sent.push({ text, options }); return `wamid.out${sent.length}`; };
-  return { db, calls, notices, service, sent, send, agent };
+  return { db, calls, notices, service, sent, send, agent, marked };
 };
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -191,7 +196,7 @@ test('sin autorización Bria no conversa: la bienvenida pide «Acepto» y luego 
 });
 
 test('al aceptar, Bria agradece y sigue con lo que la persona ya contó; el brief completa la oportunidad', async () => {
-  const { db, calls, service, sent, send } = build();
+  const { db, calls, service, sent, send, marked } = build();
   await service.receive(message(), { send });
   tick(MINUTE);
   const result = await service.receive(message({ type: 'interactive', text: 'Acepto', replyId: CONSENT_ACCEPT_ID }), { send });
@@ -207,6 +212,7 @@ test('al aceptar, Bria agradece y sigue con lo que la persona ya contó; el brie
   assert.equal(lead.company, 'Café Sol');
   assert.deepEqual(db.tables.contacts[0].brief, { serviceInterest: 'Logo', company: 'Café Sol' });
   assert.ok(db.tables.messages.some((row) => row.author === 'BRIA' && row.text === 'Claro, ¿para cuándo lo necesitas?'));
+  assert.deepEqual(marked, [lead.id], 'con la respuesta de Bria la oportunidad deja «Por gestionar»');
 });
 
 test('cuando ya tiene el brief, Bria pasa la conversación al equipo, deja nota, avisa y se calla', async () => {
@@ -342,4 +348,19 @@ test('al devolverle la conversación, Bria responde lo que la persona preguntó 
   await ctx.service.setBria(lead.id, { active: false }, {});
   await ctx.service.setBria(lead.id, { active: true }, {}, { sendMessage: async (_to, text) => ctx.send(text) });
   assert.equal(ctx.calls.length, 2);
+});
+
+// 1 de diciembre de 2026: la conversación con Bria cuenta como primer contacto, solo desde «Por gestionar».
+test('Bria conversing moves a lead from Por gestionar to Contactado, and never moves any other stage', async () => {
+  const db = createCrmMemoryDb({ leads: [
+    { id: 'lead-nuevo', consecutive: 1, company: 'Café Sol', stage: 'POR_GESTIONAR', archivedAt: null, enteredAt: AT },
+    { id: 'lead-propuesta', consecutive: 2, company: 'Otra', stage: 'PROPUESTA_ENVIADA', archivedAt: null, enteredAt: AT }
+  ] });
+  const moved = await markProspectContacted(db, 'lead-nuevo', AT);
+  assert.equal(moved.stage, 'CONTACTADO');
+  assert.ok(moved.firstContactAt, 'cuenta como primer contacto');
+  assert.match(db.state.activities.at(-1).note, /Bria atendió al prospecto/);
+  assert.equal(await markProspectContacted(db, 'lead-nuevo', AT), null);
+  assert.equal(await markProspectContacted(db, 'lead-propuesta', AT), null);
+  assert.equal(db.state.leads[1].stage, 'PROPUESTA_ENVIADA');
 });
