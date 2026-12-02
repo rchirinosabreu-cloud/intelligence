@@ -80,6 +80,7 @@ const samplePdf = (text) => {
 };
 
 // El directorio de clientes (30 de septiembre de 2026): las fichas completas, en memoria.
+const linkedSources = new Set();
 let directoryClients = [
   { ...client, isArchived: false, legalName: 'CLIENTE DE MUESTRA S.A.S.', documentType: 'NIT', documentNumber: '900123456', contactName: 'Ana Gómez', email: 'pagos@muestra.co', phone: '+57 300 000 0000', address: 'Calle 1 # 2-3', city: 'Cartagena', country: 'Colombia', formattedDocument: 'NIT: 900123456' },
   { ...archivedClient, legalName: null, documentType: null, documentNumber: null, contactName: null, email: null, phone: null, address: null, city: null, country: null, formattedDocument: null },
@@ -261,7 +262,8 @@ axios.defaults.adapter = async config => {
     directoryClients = [...directoryClients, created];
     data = { message: `Cliente «${created.name}» creado.`, client: created };
   } else if (path.startsWith('/api/financials/client-links/') && config.method === 'patch') {
-    // Vincular otra ficha (2 de diciembre de 2026): la muestra responde lo que movería, sin mover nada.
+    // Vincular otra ficha (2 de diciembre de 2026): como en el servidor, la fila de origen deja de aparecer.
+    linkedSources.add(decodeURIComponent(path.split('/').at(-1)));
     data = { message: 'Cliente financiero conciliado correctamente.', moved: { financialRecords: 2, receivables: 1 } };
   } else if (path.startsWith('/api/financials/clients/') && config.method === 'patch') {
     const id = path.split('/').at(-1);
@@ -359,7 +361,7 @@ axios.defaults.adapter = async config => {
         { client, clientId: client.id, sourceId: client.id, income: income(), receivable: debt.outstanding, recordCount: records.length, receivableCount: 1 },
         // Una fila que solo existe en el Excel: sin ficha, y es la que pide conexión.
         { client: { id: null, name: 'PAGO ELVIRA U.', slug: null }, clientId: null, sourceId: 'label:PAGO ELVIRA U.', income: 500000, receivable: 0, recordCount: 1, receivableCount: 0 }
-      ],
+      ].filter((row) => !linkedSources.has(row.sourceId)),
       targets: [client, archivedClient]
     };
   }
