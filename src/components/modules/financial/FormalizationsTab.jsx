@@ -13,7 +13,7 @@ import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { FORMALIZATION_CONDITIONS_MAX, FORMALIZATION_NOTE_MAX, FORMALIZATION_REASON_MAX, exceptionProblem, missingText, requirementsText } from '@/lib/projectFormalization';
 import { invalidateFinancialQueries } from '@/utils/financialQueryCache';
 import FormalizationDocuments from './FormalizationDocuments';
-import { AdoptQuotationButton, AdoptQuotationDialog } from './FormalizationAdopt';
+import { ADOPTABLE_KEY, AdoptableQuotations, useAdoptableQuotations } from './FormalizationAdopt';
 import { FinancialSectionHeader, FinancialSummaryCard } from './FinancialSectionParts';
 
 // Formalización de proyectos (punto 3 de la solicitud de Elisa; Rodny, 29 de octubre de 2026). Cada cotización aprobada
@@ -260,7 +260,7 @@ function FormalizationCard({ item, onSaved, onError, onOpenReceivables, onExcept
 }
 
 // Un cliente con todas sus propuestas aprobadas, su contrato y sus otrosíes (2 de diciembre de 2026).
-function ClientGroup({ group, children, onAdopt }) {
+function ClientGroup({ group, children, footer }) {
     const end = group.contract?.endDate;
     return (
         <section className="space-y-3 rounded-3xl border border-zinc-200 bg-zinc-50/70 p-3 sm:p-4 dark:border-white/10 dark:bg-white/[0.02]" data-formalization-client={group.name}>
@@ -284,7 +284,7 @@ function ClientGroup({ group, children, onAdopt }) {
                 )}
             </div>
             {children}
-            {onAdopt && <AdoptQuotationButton group={group} onOpen={onAdopt} />}
+            {footer}
         </section>
     );
 }
@@ -293,13 +293,13 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
     const queryClient = useQueryClient();
     const [exceptionFor, setExceptionFor] = useState(null);
     const [requirementsFor, setRequirementsFor] = useState(null);
-    const [adoptFor, setAdoptFor] = useState(null);
     const { data, isLoading, error } = useQuery({
         queryKey: FORMALIZATIONS_KEY,
         enabled,
         queryFn: async () => (await axios.get(`${getApiBaseUrl()}/api/financials/formalizations`, auth())).data
     });
     const items = data?.items || [];
+    const adoptable = useAdoptableQuotations(enabled);
     const pending = items.filter((item) => item.status !== 'HABILITADO');
     const done = items.filter((item) => item.status === 'HABILITADO');
     const [query, setQuery] = useState('');
@@ -307,6 +307,7 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
     const visible = groups.filter((group) => matchesFormalizationSearch(group, query));
     const saved = async (message) => {
         await queryClient.invalidateQueries({ queryKey: FORMALIZATIONS_KEY });
+        await queryClient.invalidateQueries({ queryKey: ADOPTABLE_KEY });
         invalidateFinancialQueries(queryClient);
         setExceptionFor(null);
         setRequirementsFor(null);
@@ -339,14 +340,13 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
             )}
             {groups.length > 0 && !visible.length && <p className="text-sm text-zinc-500">Ningún cliente coincide con «{query}».</p>}
             {visible.map((group) => (
-                <ClientGroup key={group.key} group={group} onAdopt={setAdoptFor}>
+                <ClientGroup key={group.key} group={group} footer={<AdoptableQuotations group={group} items={adoptable} onSaved={saved} onError={failed} />}>
                     {orderedFormalizations(group.items).map((item) => (
                         <FormalizationCard key={item.id} item={item} onSaved={saved} onError={failed} onOpenReceivables={onOpenReceivables} onException={setExceptionFor} onRequirements={setRequirementsFor} />
                     ))}
                 </ClientGroup>
             ))}
             {exceptionFor && <ExceptionDialog item={exceptionFor} onClose={() => setExceptionFor(null)} onSaved={saved} />}
-            {adoptFor && <AdoptQuotationDialog group={adoptFor} onClose={() => setAdoptFor(null)} onSaved={saved} />}
             {requirementsFor && <RequirementsDialog item={requirementsFor} onClose={() => setRequirementsFor(null)} onSaved={saved} />}
         </div>
     );

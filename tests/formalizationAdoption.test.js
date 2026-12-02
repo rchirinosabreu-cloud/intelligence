@@ -12,10 +12,10 @@ const fakeDb = ({ quotations, formalizations = [], clients }) => {
             findUnique: async ({ where }) => quotations.find((row) => row.id === where.id) || null,
             findMany: async ({ where }) => quotations.filter((row) => row.status === where.status)
         },
-        client: { findUnique: async ({ where }) => clients.find((row) => row.id === where.id) || null },
+        client: { findUnique: async ({ where }) => clients.find((row) => row.id === where.id) || null, findMany: async ({ where }) => clients.filter((row) => where.id.in.includes(row.id)) },
         projectFormalization: {
             findUnique: async ({ where }) => db.rows.formalizations.find((row) => row.quotationId === where.quotationId) || null,
-            findMany: async ({ where }) => db.rows.formalizations.filter((row) => where.quotationId.in.includes(row.quotationId)),
+            findMany: async () => db.rows.formalizations,
             create: async ({ data }) => { const row = { id: `f-${db.rows.formalizations.length + 1}`, ...data }; db.rows.formalizations.push(row); return row; }
         },
         accountsReceivable: { create: async ({ data }) => { db.rows.receivables.push(data); return data; } },
@@ -32,10 +32,18 @@ const quotations = [
 const clients = [{ id: 'c-foobe', name: 'FoobeSpain', legalName: null }];
 const elisa = { userId: 'u-elisa', name: 'Elisa Mestra' };
 
-test('ofrece las aprobadas sin tarjeta, primero las del cliente aunque el nombre traiga «American LLC»', async () => {
+test('ofrece cada aprobada sin tarjeta solo en el cliente que se llama igual, aunque el nombre traiga «American LLC»', async () => {
     const db = fakeDb({ quotations, clients, formalizations: [{ id: 'f-50', quotationId: 'q-50', clientId: 'c-foobe' }] });
-    const { items } = await listAdoptableQuotations(db, 'c-foobe');
-    assert.deepEqual(items.map((item) => [item.code, item.sameClient]), [['COT-0022', true], ['COT-0018', false]]);
+    const { items } = await listAdoptableQuotations(db);
+    // La de Clínica Sur no coincide con ningún cliente de Formalización: no se ofrece en ninguno.
+    assert.deepEqual(items.map((item) => [item.code, item.clientId]), [['COT-0022', 'c-foobe']]);
+});
+
+test('sin tarjetas todavía no hay a quién ofrecerla, y entre dos clientes del mismo nombre no se adivina', async () => {
+    assert.deepEqual((await listAdoptableQuotations(fakeDb({ quotations, clients }))).items, []);
+    const twins = [...clients, { id: 'c-foobe-2', name: 'Foobespain', legalName: null }];
+    const db = fakeDb({ quotations, clients: twins, formalizations: [{ id: 'f-50', quotationId: 'q-50', clientId: 'c-foobe' }, { id: 'f-x', quotationId: 'q-x', clientId: 'c-foobe-2' }] });
+    assert.deepEqual((await listAdoptableQuotations(db)).items, []);
 });
 
 test('traerla crea la tarjeta habilitada bajo ese cliente, sin anticipo, sin cuentas por cobrar y sin aviso pendiente', async () => {

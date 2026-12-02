@@ -17,24 +17,35 @@ const fail = (statusCode, message) => Object.assign(new Error(message), { status
 const actorIdOf = (actor) => actor?.userId || actor?.id || null;
 const code = (quotation) => `COT-${String(quotation.consecutive).padStart(4, '0')}`;
 
-/** Las aprobadas sin tarjeta, primero las que se llaman como este cliente. */
-export const listAdoptableQuotations = async (db = prisma, clientId = null) => {
-    const [approved, client] = await Promise.all([
+const nameKeys = (...names) => names.map(clientNameKey).filter(Boolean);
+const sameName = (left, right) => left.some((key) => right.some((wanted) => key === wanted || key.startsWith(`${wanted} `) || wanted.startsWith(`${key} `)));
+
+/**
+ * Las aprobadas sin tarjeta, cada una con el cliente de Formalización que se llama igual (`clientId`). La pantalla solo
+ * ofrece traerla en ese cliente (Rodny, 2 de diciembre de 2026: el aviso no debe salirle a cada cliente); las que no
+ * coinciden con nadie no se ofrecen.
+ */
+export const listAdoptableQuotations = async (db = prisma) => {
+    const [approved, cards] = await Promise.all([
         db.quotation.findMany({
             where: { status: 'APROBADA' }, orderBy: { accepted_at: 'desc' }, take: 300,
             select: { id: true, consecutive: true, client_name: true, client_company: true, total_amount: true, currency: true, accepted_at: true }
         }),
-        clientId ? db.client.findUnique({ where: { id: String(clientId) }, select: { id: true, name: true, legalName: true } }) : null
+        db.projectFormalization.findMany({ select: { quotationId: true, clientId: true }, take: 2000 })
     ]);
-    const taken = new Set((await db.projectFormalization.findMany({ where: { quotationId: { in: approved.map((item) => item.id) } }, select: { quotationId: true } })).map((item) => item.quotationId));
-    const keys = [client?.name, client?.legalName].map(clientNameKey).filter(Boolean);
-    const sameClient = (quotation) => [quotation.client_company, quotation.client_name].map(clientNameKey).filter(Boolean)
-        .some((key) => keys.some((wanted) => key === wanted || key.startsWith(`${wanted} `) || wanted.startsWith(`${key} `)));
-    const items = approved.filter((item) => !taken.has(item.id)).map((item) => ({
-        id: item.id, code: code(item), clientName: item.client_name, company: item.client_company || null,
-        total: Number(item.total_amount) || 0, currency: item.currency || 'COP', acceptedAt: item.accepted_at, sameClient: sameClient(item)
-    }));
-    return { items: items.sort((a, b) => Number(b.sameClient) - Number(a.sameClient)) };
+    const taken = new Set(cards.map((item) => item.quotationId));
+    const pending = approved.filter((item) => !taken.has(item.id));
+    const clientIds = [...new Set(cards.map((item) => item.clientId).filter(Boolean))];
+    const clients = pending.length && clientIds.length ? await db.client.findMany({ where: { id: { in: clientIds } }, select: { id: true, name: true, legalName: true } }) : [];
+    const items = [];
+    for (const item of pending) {
+        const keys = nameKeys(item.client_company, item.client_name);
+        const matches = clients.filter((client) => sameName(keys, nameKeys(client.name, client.legalName)));
+        // Solo si coincide con un único cliente: entre dos del mismo nombre no se adivina.
+        if (matches.length !== 1) continue;
+        items.push({ id: item.id, code: code(item), clientId: matches[0].id, clientName: item.client_name, company: item.client_company || null, total: Number(item.total_amount) || 0, currency: item.currency || 'COP', acceptedAt: item.accepted_at });
+    }
+    return { items };
 };
 
 export const adoptApprovedQuotation = async (db = prisma, { quotationId, clientId } = {}, actor = {}, { now = new Date() } = {}) => {

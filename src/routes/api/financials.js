@@ -238,9 +238,9 @@ router.get('/formalizations', requireFinancialAccess, formalizationAccess, async
 });
 // Traer una propuesta aprobada que nunca tuvo tarjeta (FoobeSpain COT-0022, 2 de diciembre de 2026): nace habilitada,
 // sin cuentas por cobrar ni avisos, bajo la ficha del cliente desde la que se trae.
-router.get('/formalizations/adoptable', requireFinancialAccess, formalizationAccess, async (req, res) => {
+router.get('/formalizations/adoptable', requireFinancialAccess, formalizationAccess, async (_req, res) => {
     try {
-        res.json(await listAdoptableQuotations(prisma, req.query.clientId));
+        res.json(await listAdoptableQuotations(prisma));
     } catch (error) {
         formalizationError(res, error, 'No pudimos cargar las propuestas aprobadas.');
     }

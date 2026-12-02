@@ -156,8 +156,7 @@ formalizations.splice(2, 0, { id: 'f-foobe', status: 'PENDIENTE', requestedAt: '
   documents: [{ id: 'fd-foobe-otrosi', kind: 'OTROSI', note: 'Se extiende hasta el 31 de dic', name: 'OTROS SI ACEPTACIÓN PROPUESTA FOOBESPAIN.pdf', mimeType: 'application/pdf', size: 1, uploadedAt: '2026-11-27T15:00:00Z', voidedAt: null }],
   advance: { id: 'r-foobe-1', amount: 900000, status: 'DEBE', number: null, currency: 'COP', payments: [] }, exception: null, clientReceivables: [] });
 const adoptable = [
-  { id: 'q-22', code: 'COT-0022', clientName: 'Foobespain American LLC', company: null, total: 3600, currency: 'USD', acceptedAt: '2026-09-04T15:00:00Z', sameClient: true },
-  { id: 'q-18', code: 'COT-0018', clientName: 'Mario Vélez', company: 'Clínica Sur', total: 2400000, currency: 'COP', acceptedAt: '2026-08-12T15:00:00Z', sameClient: false }
+  { id: 'q-22', code: 'COT-0022', clientId: 'c-foobe', clientName: 'Foobespain American LLC', company: null, total: 3600, currency: 'USD', acceptedAt: '2026-09-04T15:00:00Z' }
 ];
 for (const item of formalizations) item.requirements ||= { requiresContract: true, requiresAdvance: true, note: null, changedAt: null, changedByName: null };
 const serializeFormalization = (item) => ({ ...item, state: formalizationState({ documents: item.documents, advance: item.advance, exceptionAt: item.exception?.at || null, ...item.requirements }) });
