@@ -260,6 +260,9 @@ axios.defaults.adapter = async config => {
     const created = { id: `demo-new-${directoryClients.length}`, slug: body.name.toLowerCase().replace(/\s+/g, '-'), isArchived: false, legalName: null, documentType: null, documentNumber: null, contactName: null, email: null, phone: null, address: null, city: null, country: null, ...body };
     directoryClients = [...directoryClients, created];
     data = { message: `Cliente «${created.name}» creado.`, client: created };
+  } else if (path.startsWith('/api/financials/client-links/') && config.method === 'patch') {
+    // Vincular otra ficha (2 de diciembre de 2026): la muestra responde lo que movería, sin mover nada.
+    data = { message: 'Cliente financiero conciliado correctamente.', moved: { financialRecords: 2, receivables: 1 } };
   } else if (path.startsWith('/api/financials/clients/') && config.method === 'patch') {
     const id = path.split('/').at(-1);
     const clean = Object.fromEntries(Object.entries(body).map(([key, value]) => [key, value === '' ? null : value]));
