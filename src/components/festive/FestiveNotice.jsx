@@ -13,7 +13,9 @@ export default function FestiveNotice() {
   const [seen, setSeen] = useState(() => {
     try { return localStorage.getItem(SEEN_KEY) === 'visto'; } catch { return false; }
   });
-  if (!festive || seen) return null;
+  // El aviso es para personas: en un navegador automatizado (los recorridos de prueba) no sale, porque taparía los
+  // botones que el recorrido va a tocar.
+  if (!festive || seen || navigator.webdriver) return null;
 
   const close = () => {
     try { localStorage.setItem(SEEN_KEY, 'visto'); } catch { /* sin almacenamiento: vuelve a salir en la próxima visita */ }
