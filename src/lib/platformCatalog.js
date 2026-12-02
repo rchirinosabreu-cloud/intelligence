@@ -15,6 +15,8 @@
 //   su frase rompe CI, así Bria crece con la plataforma sin que nadie se acuerde de avisarle.
 
 export const PLATFORM_EXCLUDED = [
+  { match: /^DELETE \/(quotations\/:id|financials\/clients\/:id)$/, reason: 'eliminar una cotización o una ficha duplicada lo decide una persona de Dirección o Administración en su pantalla, con su confirmación; Bria no borra por nadie' },
+  { match: /^GET \/quotations\/trash-access$/, reason: 'solo le dice a la pantalla si muestra los botones de eliminar' },
   { match: /^\w+ \/social\/meta\/(status|start|exchange|link)$/, reason: 'autorización de Meta vinculada a la sesión del administrador en pantalla' },
   { match: /^POST \/dashboard\/announcements\/:id\/response$/, reason: 'apertura o cierre personal del anuncio: solo se registra al actuar en su pantalla; Bria no puede declarar que alguien lo abrió ni cerrar su aviso por él' },
   { match: /^\w+ \/drive\/folders\/[^/]+\/(password|unlock|lock)$/, reason: 'las contraseñas y el desbloqueo de carpetas se gestionan solo en Drive; las claves nunca se solicitan ni pasan por Bria' },
@@ -83,6 +85,7 @@ export const PLATFORM_OPERATIONS = {
   'POST /quotations': { que: 'Crea una cotización en borrador.', campos: 'clientName, items[{serviceId, quantity, billingType}], durationMonths, notes' },
   'PUT /quotations/:id': { que: 'Actualiza una cotización (precios, líneas, estado).', campos: 'los mismos de crear; status para emitirla' },
   'POST /quotations/:id/accept': { que: 'Registra que el cliente aprobó la cotización por fuera de su enlace (WhatsApp, correo, reunión) y abre la formalización del proyecto.', campos: 'scenarioId (si tiene escenarios), expectedUpdatedAt' },
+  'POST /quotations/:id/restore': { que: 'Restaura desde la papelera una cotización eliminada, a su estado anterior. Solo Dirección y Administración.' },
   'POST /quotations/:id/send': { que: 'Reenvía una propuesta emitida por correo al cliente con el enlace para aceptar y el PDF, o registra que se mandó por WhatsApp.', campos: 'channel (CORREO o WHATSAPP)' },
   'GET /quotations/:id/pdf': { que: 'El PDF de una cotización (archivo).' },
   'POST /quotations/files': { que: 'Sube un archivo adjunto para la propuesta que se está escribiendo; se liga al guardar con file_ids.', campos: 'file (multipart)' },
