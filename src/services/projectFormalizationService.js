@@ -37,6 +37,7 @@ const CHECK_MS = 30 * 60 * 1000;
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const actorIdOf = (actor) => actor?.userId || actor?.id || null;
 const snapshot = (value) => JSON.parse(JSON.stringify(value));
+export const ADOPTION_NOTE = 'Aprobada antes de que existiera Formalización: se trajo para guardar su contrato y sus otrosíes. No creó cuentas por cobrar.';
 const bogotaDay = (date) => new Date(new Date(date).getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
 const monthStart = (day) => new Date(`${day.slice(0, 7)}-01T00:00:00.000Z`);
 const audit = (db, entityId, action, after, actor) => db.financialAuditEvent.create({
@@ -361,6 +362,8 @@ const serializeFormalization = (formalization, { quotation, client, contract = n
         requestedAt: formalization.requestedAt,
         enabledAt: formalization.enabledAt,
         projectManagerNotified: formalization.projectManagerNotified,
+        // Traída de antes de Formalización (2 de diciembre de 2026): ya estaba en curso y no se avisó a nadie.
+        adopted: formalization.requirementsNote === ADOPTION_NOTE,
         state,
         quotation: quotation ? {
             id: quotation.id, code: quotationCode(quotation), slug: quotation.uuid_slug, clientName: quotation.client_name,

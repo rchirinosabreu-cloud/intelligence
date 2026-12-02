@@ -68,6 +68,7 @@ import {
     acceptQuotationBySlug
 } from '../services/quotationAcceptanceService.js';
 import { startFormalization } from '../services/projectFormalizationService.js';
+import { REJECTED_QUOTATION_STATUS, rejectQuotation, reopenQuotation } from '../services/quotationRejectionService.js';
 import { DELETED_QUOTATION_STATUS, canTrashQuotations, deleteQuotation, restoreQuotation } from '../services/quotationTrashService.js';
 
 // Una cotización aprobada abre su formalización (punto 3 de la solicitud de Elisa, 29 de octubre de 2026): ficha del
@@ -308,6 +309,9 @@ export const updateQuotation = async (req, res) => {
         if (existing.status === DELETED_QUOTATION_STATUS) {
             return res.status(409).json({ error: "Esta cotización está en la papelera. Restáurala para editarla." });
         }
+        if (existing.status === REJECTED_QUOTATION_STATUS) {
+            return res.status(409).json({ error: "Esta cotización está marcada como rechazada. Reábrela para editarla." });
+        }
 
         const targetStatus = status || existing.status;
         const targetEmisor = emisor_type || existing.emisor_type;
@@ -426,7 +430,7 @@ export const getPublicQuotation = async (req, res) => {
             where: { uuid_slug }
         });
 
-        if (!quotation || quotation.status === DELETED_QUOTATION_STATUS) {
+        if (!quotation || [DELETED_QUOTATION_STATUS, REJECTED_QUOTATION_STATUS].includes(quotation.status)) {
             return res.status(404).json({ error: "Cotización no encontrada" });
         }
 
@@ -670,7 +674,7 @@ export const getQuotationTrashAccess = async (req, res) => {
 const trashHandler = (action, fallback) => async (req, res) => {
     try {
         if (!(await canTrashQuotations(prisma, req.user))) {
-            return res.status(403).json({ error: 'Eliminar y restaurar cotizaciones lo hacen Dirección y Administración.' });
+            return res.status(403).json({ error: 'Eliminar y restaurar cotizaciones lo hacen Dirección, Administración y Comercial.' });
         }
         res.json(await action(prisma, req.params.id, req.user));
     } catch (error) {
@@ -681,3 +685,16 @@ const trashHandler = (action, fallback) => async (req, res) => {
 };
 export const deleteQuotationHandler = trashHandler(deleteQuotation, 'No pudimos eliminar la cotización.');
 export const restoreQuotationHandler = trashHandler(restoreQuotation, 'No pudimos restaurar la cotización.');
+
+/** Rechazada: la registra quien tiene Cotizaciones, igual que la aprobación; el motivo es opcional. */
+const rejectionHandler = (action, fallback) => async (req, res) => {
+    try {
+        res.json(await action(req));
+    } catch (error) {
+        if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
+        console.error('[QuotationController] Rejection failed:', error?.message || error);
+        res.status(500).json({ error: fallback });
+    }
+};
+export const rejectQuotationHandler = rejectionHandler(req => rejectQuotation(prisma, req.params.id, { reason: req.body?.reason }, req.user), 'No pudimos marcar la cotización como rechazada.');
+export const reopenQuotationHandler = rejectionHandler(req => reopenQuotation(prisma, req.params.id, req.user), 'No pudimos reabrir la cotización.');

@@ -61,6 +61,17 @@ window.fetch = async (input, config = {}) => {
       Object.assign(row, { status: row.deleted_status, deleted_status: null });
       data = { id: row.id, status: row.status };
     }
+    // Rechazada (2 de diciembre de 2026): el cliente dijo que no; se puede reabrir.
+    else if (/\/api\/quotations\/q-\d+\/reject$/.test(path)) {
+      const row = listRows.find((item) => path.includes(`/${item.id}/`));
+      Object.assign(row, { rejected_status: row.status, status: 'RECHAZADA', rejected_reason: JSON.parse(config.body || '{}').reason || null, rejected_by_name: 'Francys Caballero' });
+      data = { id: row.id, status: row.status };
+    }
+    else if (/\/api\/quotations\/q-\d+\/reopen$/.test(path)) {
+      const row = listRows.find((item) => path.includes(`/${item.id}/`));
+      Object.assign(row, { status: row.rejected_status, rejected_status: null, rejected_reason: null });
+      data = { id: row.id, status: row.status };
+    }
     // Emitir no envía (2 de diciembre de 2026): el correo se revisa y se manda aparte.
     else if (path.endsWith('/email-draft')) data = { to: 'laura@cafealtura.test', subject: 'Propuesta COT-0042 de Brain Studio para Café Altura', message: 'Hola Laura,\n\nTe compartimos nuestra propuesta. Puedes revisarla con calma y, si estás de acuerdo, aceptarla desde el mismo enlace.' };
     else if (path.endsWith('/send')) {

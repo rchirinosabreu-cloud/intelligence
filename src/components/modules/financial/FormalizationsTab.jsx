@@ -13,6 +13,7 @@ import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { FORMALIZATION_CONDITIONS_MAX, FORMALIZATION_NOTE_MAX, FORMALIZATION_REASON_MAX, exceptionProblem, missingText, requirementsText } from '@/lib/projectFormalization';
 import { invalidateFinancialQueries } from '@/utils/financialQueryCache';
 import FormalizationDocuments from './FormalizationDocuments';
+import { AdoptQuotationButton, AdoptQuotationDialog } from './FormalizationAdopt';
 import { FinancialSectionHeader, FinancialSummaryCard } from './FinancialSectionParts';
 
 // Formalización de proyectos (punto 3 de la solicitud de Elisa; Rodny, 29 de octubre de 2026). Cada cotización aprobada
@@ -249,7 +250,7 @@ function FormalizationCard({ item, onSaved, onError, onOpenReceivables, onExcept
                 <Step done={enabled} title="Proyecto">
                     <p className="text-xs text-zinc-600 dark:text-zinc-300">
                         {enabled
-                            ? `Habilitado el ${day(item.enabledAt)}. ${item.projectManagerNotified ? `Se le avisó a ${item.client?.projectManager || 'Project management'}.` : 'Todavía no hay project manager a quién avisar.'}`
+                            ? (item.adopted ? `En curso desde el ${day(item.enabledAt)}, antes de que existiera Formalización.` : `Habilitado el ${day(item.enabledAt)}. ${item.projectManagerNotified ? `Se le avisó a ${item.client?.projectManager || 'Project management'}.` : 'Todavía no hay project manager a quién avisar.'}`)
                             : `${missingText(state.missing)} para habilitarlo.`}
                     </p>
                 </Step>
@@ -259,7 +260,7 @@ function FormalizationCard({ item, onSaved, onError, onOpenReceivables, onExcept
 }
 
 // Un cliente con todas sus propuestas aprobadas, su contrato y sus otrosíes (2 de diciembre de 2026).
-function ClientGroup({ group, children }) {
+function ClientGroup({ group, children, onAdopt }) {
     const end = group.contract?.endDate;
     return (
         <section className="space-y-3 rounded-3xl border border-zinc-200 bg-zinc-50/70 p-3 sm:p-4 dark:border-white/10 dark:bg-white/[0.02]" data-formalization-client={group.name}>
@@ -283,6 +284,7 @@ function ClientGroup({ group, children }) {
                 )}
             </div>
             {children}
+            {onAdopt && <AdoptQuotationButton group={group} onOpen={onAdopt} />}
         </section>
     );
 }
@@ -291,6 +293,7 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
     const queryClient = useQueryClient();
     const [exceptionFor, setExceptionFor] = useState(null);
     const [requirementsFor, setRequirementsFor] = useState(null);
+    const [adoptFor, setAdoptFor] = useState(null);
     const { data, isLoading, error } = useQuery({
         queryKey: FORMALIZATIONS_KEY,
         enabled,
@@ -336,13 +339,14 @@ export default function FormalizationsTab({ enabled, onOpenReceivables }) {
             )}
             {groups.length > 0 && !visible.length && <p className="text-sm text-zinc-500">Ningún cliente coincide con «{query}».</p>}
             {visible.map((group) => (
-                <ClientGroup key={group.key} group={group}>
+                <ClientGroup key={group.key} group={group} onAdopt={setAdoptFor}>
                     {orderedFormalizations(group.items).map((item) => (
                         <FormalizationCard key={item.id} item={item} onSaved={saved} onError={failed} onOpenReceivables={onOpenReceivables} onException={setExceptionFor} onRequirements={setRequirementsFor} />
                     ))}
                 </ClientGroup>
             ))}
             {exceptionFor && <ExceptionDialog item={exceptionFor} onClose={() => setExceptionFor(null)} onSaved={saved} />}
+            {adoptFor && <AdoptQuotationDialog group={adoptFor} onClose={() => setAdoptFor(null)} onSaved={saved} />}
             {requirementsFor && <RequirementsDialog item={requirementsFor} onClose={() => setRequirementsFor(null)} onSaved={saved} />}
         </div>
     );

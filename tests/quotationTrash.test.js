@@ -56,7 +56,7 @@ test('una cotización sin oportunidad se elimina sin dejar nota', async () => {
     assert.equal(db.rows.notes.length, 0);
 });
 
-test('eliminan los administradores; el resto del equipo no, salvo Dirección y Administración', async () => {
+test('eliminan los administradores; el resto del equipo no, salvo Dirección, Administración y Comercial', async () => {
     assert.equal(await canTrashQuotations(fakeDb(), { role: 'ADMIN', userId: 'u-rodny' }), true);
     assert.equal(await canTrashQuotations(fakeDb(), { role: 'USER', userId: 'u-francys' }), false);
     assert.equal(await canTrashQuotations(fakeDb(), {}), false);

@@ -1,6 +1,7 @@
 import { personReviewHandler, personLinkHandler, personReverseHandler, personCreateHandler } from '../../controllers/financialPersonController.js';
 import { barterOptionsHandler, readBarterHandler, assignBarterHandler, reverseBarterHandler } from '../../controllers/financialBarterController.js';
 import express from 'express';
+import { adoptApprovedQuotation, listAdoptableQuotations } from '../../services/formalizationAdoptionService.js';
 import { payrollPeriodHandler } from '../../controllers/payrollPeriodController.js';
 import { reviewPartyMergeHandler, mergePartiesHandler, readPartyMergeHandler, reversePartyMergeHandler, offsetOptionsHandler, readOffsetHandler, reverseOffsetHandler, legacyOffsetOptionsHandler, linkLegacyOffsetHandler } from '../../controllers/financialOffsetController.js';
 import { accountStatementHandler, paymentCorrectionContextHandler, paymentCorrectionHandler } from '../../controllers/financialCorrectionController.js';
@@ -233,6 +234,22 @@ router.get('/formalizations', requireFinancialAccess, formalizationAccess, async
         res.json(await listFormalizations(prisma));
     } catch (error) {
         formalizationError(res, error, 'No pudimos cargar las formalizaciones.');
+    }
+});
+// Traer una propuesta aprobada que nunca tuvo tarjeta (FoobeSpain COT-0022, 2 de diciembre de 2026): nace habilitada,
+// sin cuentas por cobrar ni avisos, bajo la ficha del cliente desde la que se trae.
+router.get('/formalizations/adoptable', requireFinancialAccess, formalizationAccess, async (req, res) => {
+    try {
+        res.json(await listAdoptableQuotations(prisma, req.query.clientId));
+    } catch (error) {
+        formalizationError(res, error, 'No pudimos cargar las propuestas aprobadas.');
+    }
+});
+router.post('/formalizations/adopt', requireFinancialAccess, formalizationAccess, async (req, res) => {
+    try {
+        res.status(201).json(await adoptApprovedQuotation(prisma, { quotationId: req.body?.quotationId, clientId: req.body?.clientId }, req.user));
+    } catch (error) {
+        formalizationError(res, error, 'No pudimos traer la propuesta a Formalización.');
     }
 });
 // El contrato, un otrosí o un anexo: el tipo y la nota viajan como campos del formulario junto al archivo.
