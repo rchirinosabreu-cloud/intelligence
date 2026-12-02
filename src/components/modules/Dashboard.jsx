@@ -341,7 +341,6 @@ const Dashboard = () => {
 
             {/* Beside the announcements, always at the same height: everything that asks for this person's attention today. */}
             <motion.div variants={item} className="relative flex min-w-0">
-              <FestiveDecor kind="rama" position="abajo-izquierda" />
               {/* Quien mira: el panel decide si es su propio dashboard o el de otra persona (9 de octubre de 2026). */}
               <DashboardReminders dashboard={dashboard} user={currentUser} className={cn(topDashboardPanelClass, 'flex-1')} />
             </motion.div>
@@ -392,6 +391,7 @@ const Dashboard = () => {
 
             {canManageDashboard && (
               <motion.section variants={item} className={cn(dashboardPanelClass, 'min-w-0 p-6 xl:col-span-3')} aria-labelledby="dashboard-assign-title">
+                <FestiveDecor kind="rama" position="abajo-derecha" />
                 <div className="flex items-center gap-3 mb-5">
                   <UsersRound className="w-5 h-5 text-brand-cyan-deep dark:text-brand-cyan" />
                   <h3 id="dashboard-assign-title" className="text-lg font-semibold text-zinc-950 dark:text-white">Asignar cliente</h3>

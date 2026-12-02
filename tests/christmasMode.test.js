@@ -43,5 +43,5 @@ test('every person avatar wears the hat, every module title gets an accent, and 
   for (const file of files) total += ((await read(file)).match(/<FestiveDecor /g) || []).length;
   assert.equal(total, 14, 'fourteen fixed panel ornaments across the platform');
   const dashboard = await read('src/components/modules/Dashboard.jsx');
-  assert.equal((dashboard.match(/className="relative flex min-w-0">\s*<FestiveDecor kind="rama"/g) || []).length, 3, 'on panels that clip their content the sprig hangs from the wrapper, outside the clip');
+  assert.equal((dashboard.match(/className="relative flex min-w-0">\s*<FestiveDecor kind="rama"/g) || []).length, 2, 'on panels that clip their content the sprig hangs from the wrapper, outside the clip');
 });
