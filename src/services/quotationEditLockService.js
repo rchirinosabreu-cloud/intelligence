@@ -23,14 +23,29 @@ export const quotationLockHeldByOther = async (db, quotationId, actor, { now = n
     }
 };
 
+// Quién está mirando (2 de diciembre de 2026: «que yo pueda ver … si otra persona está ahí»): cada pantalla que
+// encuentra la cotización ocupada deja su nombre con la hora; quien edita ve a los que pasaron en los últimos segundos.
+export const WATCHER_FRESH_MS = 15_000;
+const freshWatchers = (watchers, now) => Object.fromEntries(Object.entries(watchers && typeof watchers === 'object' ? watchers : {})
+    .filter(([, entry]) => now.getTime() - new Date(entry?.at || 0).getTime() < WATCHER_FRESH_MS));
+
 export const holdQuotationEditLock = async (db, quotationId, actor, { takeover = false, now = new Date() } = {}) => {
     const id = String(quotationId || ''), userId = actorIdOf(actor);
-    if (!id || !userId) return { locked: false };
-    const other = takeover ? null : await quotationLockHeldByOther(db, id, actor, { now });
-    if (other) return { locked: true, by: { name: other.userName }, since: other.heartbeatAt };
-    const data = { userId, userName: String(actor?.name || 'Alguien del equipo').slice(0, 200), heartbeatAt: now };
+    if (!id || !userId) return { locked: false, watchers: [] };
+    const name = String(actor?.name || 'Alguien del equipo').slice(0, 200);
+    const current = await db.quotationEditLock.findUnique({ where: { quotationId: id } }).catch(() => null);
+    const other = !takeover && fresh(current, now) && current.userId !== userId ? current : null;
+    if (other) {
+        const watchers = { ...freshWatchers(other.watchers, now), [userId]: { name, at: now.toISOString() } };
+        await db.quotationEditLock.update({ where: { quotationId: id }, data: { watchers } }).catch(() => {});
+        return { locked: true, by: { name: other.userName }, since: other.heartbeatAt };
+    }
+    const mine = fresh(current, now) && current.userId === userId;
+    const watchers = mine ? freshWatchers(current.watchers, now) : {};
+    delete watchers[userId];
+    const data = { userId, userName: name, heartbeatAt: now, watchers };
     await db.quotationEditLock.upsert({ where: { quotationId: id }, create: { quotationId: id, ...data }, update: data });
-    return { locked: false };
+    return { locked: false, watchers: Object.values(watchers).map((entry) => entry.name) };
 };
 
 /** Suelta el turno solo si es de quien lo pide: salir de la pantalla no le quita el turno a quien lo tomó después. */

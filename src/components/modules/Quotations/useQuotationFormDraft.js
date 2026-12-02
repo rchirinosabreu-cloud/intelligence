@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { useFormDraft } from '@/hooks/useFormDraft';
 import { quotationFingerprint } from '@/lib/quotationSaveTarget';
 import { useQuotationEditLock } from './QuotationEditLock';
+import { fetchWorkingCopy, useQuotationWorkingCopy } from './useQuotationWorkingCopy';
+import { restoreFormFields } from '@/lib/formDraft';
 
 const emptyQuotationForm = () => ({
     emisorType: 'BRAIN_STUDIO',
@@ -44,10 +46,15 @@ export function useQuotationFormDraft(id, navigate) {
     const [draftForm, setDraftForm, localDraft] = useFormDraft({ scope: `quotation:${id || 'new'}`, initial: emptyQuotationForm(), defer: isEditing });
     const [isLoadingData, setIsLoadingData] = useState(false);
     const editLock = useQuotationEditLock(id);
+    const workingCopy = useQuotationWorkingCopy({ id, form: draftForm, draft: localDraft, lock: editLock });
+    const adoptCopy = workingCopy.adopt;
+    const watching = Boolean(editLock.lockedBy), liveKey = watching ? editLock.live : null;
 
-    const fetchQuotation = useCallback(async (signal) => {
-        setIsLoadingData(true);
+    // `live`: otra persona la está editando y esta pantalla solo mira; se vuelve a leer cada vez que ella cambia algo.
+    const fetchQuotation = useCallback(async (signal, { live = false, quiet = false } = {}) => {
+        if (!quiet) setIsLoadingData(true);
         try {
+            const pendingCopy = fetchWorkingCopy(id, signal);
             // Using admin endpoint for authenticated edit
             const res = await fetch(`${getApiBaseUrl()}/api/quotations/${id}`, {
                 signal,
@@ -86,7 +93,7 @@ export function useQuotationFormDraft(id, navigate) {
                 });
             });
             const loadedScenarios = [...scenarioMap.values()].sort((a, b) => a.order - b.order);
-            localDraft.initialize({
+            const base = {
                 ...emptyQuotationForm(), emisorType: data.emisor_type, clientCompany: data.client_company || '',
                 clientName: data.client_name || '', clientEmail: data.client_email || '', clientPhone: data.client_phone || '',
                 clientType: data.client_type || (data.client_company ? 'EMPRESA' : 'PERSONA_NATURAL'), currency: data.currency,
@@ -99,7 +106,19 @@ export function useQuotationFormDraft(id, navigate) {
                 quotationMode: loadedScenarios.length ? 'SCENARIOS' : 'STANDARD', scenarios: loadedScenarios,
                 activeScenarioId: loadedScenarios[0]?.id || null,
                 attachments: Array.isArray(data.attachments) ? data.attachments : []
-            }, { fingerprint: quotationFingerprint(data) });
+            };
+            const copy = await pendingCopy;
+            if (signal.aborted) return;
+            if (live) {
+                // Lo que la otra persona lleva escrito, tal como va. No se mezcla con el borrador de este navegador.
+                localDraft.initialize(copy ? restoreFormFields(base, copy.form) : base, { fingerprint: 'live', restore: false });
+            } else if (copy) {
+                // Alguien dejó cambios sin guardar: se sigue desde ahí, como cambios pendientes sobre lo guardado.
+                localDraft.initialize(base, { fingerprint: quotationFingerprint(data), restore: false });
+                setDraftForm(() => restoreFormFields(base, copy.form));
+                let me = null; try { me = JSON.parse(localStorage.getItem('currentUser') || 'null')?.id || null; } catch { /* sin sesión local */ }
+                adoptCopy(copy, me);
+            } else localDraft.initialize(base, { fingerprint: quotationFingerprint(data) });
         } catch (error) {
             if (signal.aborted) return;
             toast.error("No se pudo cargar la cotización");
@@ -107,15 +126,18 @@ export function useQuotationFormDraft(id, navigate) {
         } finally {
             if (!signal.aborted) setIsLoadingData(false);
         }
-    }, [id, navigate, localDraft.initialize]);
+    }, [id, navigate, localDraft.initialize, setDraftForm, adoptCopy]);
 
     // Fetch existing data if editing
+    // Espera a saber de quién es el turno: quien edita sigue desde la copia de trabajo; quien mira, la ve en vivo.
+    const loadedLive = useRef(false);
     useEffect(() => {
-        if (!isEditing) return;
+        if (!isEditing || !editLock.checked) return;
         const controller = new AbortController();
-        fetchQuotation(controller.signal);
+        fetchQuotation(controller.signal, { live: watching, quiet: watching && loadedLive.current });
+        loadedLive.current = watching;
         return () => controller.abort();
-    }, [fetchQuotation, isEditing]);
+    }, [fetchQuotation, isEditing, editLock.checked, watching, liveKey]);
 
-    return { draftForm, setDraftForm, localDraft, isLoadingData, editLock };
+    return { draftForm, setDraftForm, localDraft, isLoadingData: isLoadingData || (isEditing && !editLock.checked), editLock: { ...editLock, copy: workingCopy } };
 }
