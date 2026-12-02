@@ -283,7 +283,7 @@ test('the tool declares the filter, 50 items, owner and date, and Bria is told w
   assert.ok(bulk.parameters.properties.fecha, 'date in bulk');
   assert.match(bulk.description, /hasta 50/);
   const search = toolByName('buscar_pendientes');
-  assert.deepEqual(Object.keys(search.parameters.properties).sort(), ['cliente', 'estado', 'responsable', 'sinResponsable', 'vencidas']);
+  assert.deepEqual(Object.keys(search.parameters.properties).sort(), ['cliente', 'estado', 'mes', 'responsable', 'sinResponsable', 'vencidas']);
   assert.match(buildInstructions({ person: { name: 'Rodny' }, today: TODAY, tools: [...tools, search] }), /- buscar_pendientes/);
   // La guía vive en la descripción de la herramienta (31 de octubre de 2026).
   assert.match(bulk.description, /cambiar_pendientes con filtro/);

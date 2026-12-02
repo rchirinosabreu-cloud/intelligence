@@ -88,6 +88,7 @@ export const describeSearch = (total, filters = {}, resolved = {}) => {
   if (filters.sinResponsable) parts.push('sin responsable');
   else if (resolved.responsable) parts.push(`de ${resolved.responsable.nombre}`);
   if (resolved.cliente) parts.push(`del cliente ${resolved.cliente.nombre}`);
+  if (resolved.mes) parts.push(`cerrados en ${resolved.mes}`);
   return parts.join(' ');
 };
 
@@ -125,10 +126,19 @@ export const searchTasks = async ({ db, filters = {}, today, select, take = TASK
     where.clientId = found.chosen.id;
     resolved.cliente = { id: found.chosen.id, nombre: found.chosen.name, aproximado: found.approximate };
   }
+  // Las realizadas, de la más reciente a la más vieja y, si piden un mes, solo las cerradas en ese mes (2 de diciembre
+  // de 2026: pedían las de noviembre de Melissa y llegaban las 50 de fecha más vieja, de marzo).
+  const doneOnly = statuses.length === 1 && statuses[0] === 'REALIZADA';
+  const month = String(filters.mes || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+  if (doneOnly && month) {
+    const [y, m] = [Number(month[1]), Number(month[2])];
+    where.completedAt = { gte: new Date(`${month[0]}-01T05:00:00.000Z`), lt: new Date(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01T05:00:00.000Z`) };
+    resolved.mes = month[0];
+  }
   const limit = Math.min(Math.max(Number(take) || TASK_SEARCH_MAX, 1), TASK_SEARCH_MAX);
   const [total, rows] = await Promise.all([
     db.task.count({ where }),
-    db.task.findMany({ where, select, orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }], take: limit })
+    db.task.findMany({ where, select, orderBy: doneOnly ? [{ completedAt: { sort: 'desc', nulls: 'last' } }, { dueDate: 'desc' }] : [{ dueDate: 'asc' }, { createdAt: 'asc' }], take: limit })
   ]);
   const approximate = Boolean(resolved.responsable?.aproximado || resolved.cliente?.aproximado);
   return { total, rows, resolved, approximate, where, descripcion: describeSearch(total, filters, resolved) };
