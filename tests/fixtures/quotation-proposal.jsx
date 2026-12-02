@@ -61,6 +61,13 @@ window.fetch = async (input, config = {}) => {
       Object.assign(row, { status: row.deleted_status, deleted_status: null });
       data = { id: row.id, status: row.status };
     }
+    // Emitir no envía (2 de diciembre de 2026): el correo se revisa y se manda aparte.
+    else if (path.endsWith('/email-draft')) data = { to: 'laura@cafealtura.test', subject: 'Propuesta COT-0042 de Brain Studio para Café Altura', message: 'Hola Laura,\n\nTe compartimos nuestra propuesta. Puedes revisarla con calma y, si estás de acuerdo, aceptarla desde el mismo enlace.' };
+    else if (path.endsWith('/send')) {
+      const body = JSON.parse(config.body || '{}');
+      window.__sendCalls = [...(window.__sendCalls || []), body];
+      data = body.channel === 'CORREO' ? { sent: true, to: body.to, message: `Propuesta enviada por correo a ${body.to}.` } : { recorded: true };
+    }
     else if (/\/api\/quotations\/q-\d+\/accept$/.test(path)) {
       const row = listRows.find((item) => path.includes(`/${item.id}/`));
       const body = JSON.parse(config.body || '{}');

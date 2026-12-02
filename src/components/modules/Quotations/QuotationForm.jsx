@@ -446,11 +446,6 @@ const QuotationForm = () => {
                         ? (isEditing ? "Cotización actualizada" : "Cotización generada con éxito")
                         : "Borrador guardado"
             );
-            // Al emitir sale sola por correo (reunión del 4 de noviembre de 2026); si no salió, se dice y queda «Reenviar».
-            if (data.delivery) {
-                if (data.delivery.sent) toast.success(data.delivery.linked?.length ? data.delivery.message : 'Enviada por correo al cliente con el PDF', { duration: data.delivery.linked?.length ? 8000 : 4000 });
-                else if (data.delivery.reason !== 'sin-correo') toast.error(data.delivery.message || 'El correo al cliente no salió');
-            }
             if (!id && data.id) navigate(`/cotizaciones/editar/${data.id}`, { replace: true, state: location.state });
         } catch (error) {
             console.error("[QuotationForm] Save failed:", error);
@@ -507,7 +502,7 @@ const QuotationForm = () => {
             <SuccessModal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                link={generatedLink}
+                link={generatedLink} quotationId={savedQuotationId || id}
             />
             <ServiceCatalogModal
                 open={isServiceModalOpen}

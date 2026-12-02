@@ -39,6 +39,10 @@ const EMAIL = Object.freeze({
 const LOGO_URL = `${LEGAL_ENTITY.platformUrl}/brainstudio-logo-horizontal.png`;
 const AGENCY_WHATSAPP = `https://wa.me/${String(LEGAL_ENTITY.phone).replace(/\D/g, '')}`;
 
+const DEFAULT_INTRO = 'Te compartimos nuestra propuesta. Puedes revisarla con calma y, si estás de acuerdo, aceptarla desde el mismo enlace.';
+/** El mensaje que escribió la persona, en párrafos: una línea en blanco los separa. */
+const messageParagraphs = (message) => String(message || '').replace(/\r\n?/g, '\n').split(/\n{2,}/).map(block => block.trim()).filter(Boolean);
+
 const summaryRow = (label, value) => `
               <tr>
                 <td style="padding:6px 0;font-family:${EMAIL.font};font-size:14px;color:${EMAIL.muted};width:120px;vertical-align:top;">${label}</td>
@@ -47,7 +51,7 @@ const summaryRow = (label, value) => `
 
 const downloadsHtml = (downloads, paragraph) => downloads.length ? paragraph(`Estos archivos pesan demasiado para ir adjuntos; descárgalos aquí:<br>${downloads.map(file => `<a href="${escapeHtml(file.url)}" target="_blank" style="color:${EMAIL.cyanDeep};">${escapeHtml(file.name)}</a>`).join('<br>')}`) : '';
 
-const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, attachedNames = [], downloads = [], agencyEmail, branding }) => {
+const proposalEmailHtml = ({ code, name, recipient, link, issuerName, until, attachedNames = [], downloads = [], agencyEmail, branding, message = '' }) => {
     const href = escapeHtml(link);
     const accent = agencyEmail && readAgencyBranding(branding)?.accentColor;
     const logo = agencyEmail && branding?.logoUrl === '/api/agency-logo'
@@ -86,8 +90,8 @@ ${agencyEmail ? '' : '<link href="https://fonts.googleapis.com/css2?family=Robot
         </tr>
         <tr>
           <td style="padding:24px 40px 8px;">
-            ${paragraph(`Hola${name ? ` ${escapeHtml(name)}` : ''},`)}
-            ${paragraph('Te compartimos nuestra propuesta. Puedes revisarla con calma y, si estás de acuerdo, aceptarla desde el mismo enlace.')}
+            ${message ? messageParagraphs(message).map(block => paragraph(escapeHtml(block).replace(/\n/g, '<br>'))).join('\n            ') : `${paragraph(`Hola${name ? ` ${escapeHtml(name)}` : ''},`)}
+            ${paragraph(DEFAULT_INTRO)}`}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${EMAIL.cyanSoft};border-radius:12px;margin:8px 0 28px;">
               <tr>
                 <td style="padding:16px 20px;">
@@ -124,18 +128,35 @@ ${agencyEmail ? '' : '<link href="https://fonts.googleapis.com/css2?family=Robot
 </html>`;
 };
 
-/** Lo que recibe el cliente: saludo por su nombre, el enlace para ver y aceptar, y el PDF adjunto. */
-export const proposalEmail = ({ consecutive, clientName, clientCompany, link, issuerName = 'Brain Studio', expiresAt = null, attachedNames = [], downloads = [], agencyEmail = null, branding }) => {
+const defaultSubject = (code, issuerName, who) => `Propuesta ${code} de ${issuerName}${who}`;
+
+/**
+ * El asunto y el mensaje con los que arranca el correo, para que la persona los revise y los cambie antes de enviar
+ * (Francisco, 2 de diciembre de 2026: «quiero tener control del correo que se envía al cliente»).
+ */
+export const proposalEmailDefaults = ({ consecutive, clientName, clientCompany, issuerName = 'Brain Studio' }) => {
+    const name = firstName(clientName);
+    const company = String(clientCompany || '').trim();
+    return { subject: defaultSubject(quotationCode(consecutive), issuerName, company ? ` para ${company}` : ''), message: `Hola${name ? ` ${name}` : ''},\n\n${DEFAULT_INTRO}` };
+};
+
+/**
+ * Lo que recibe el cliente: saludo por su nombre, el enlace para ver y aceptar, y el PDF adjunto. `subject` y `message`
+ * son los que escribió quien envía; sin ellos van los de siempre. El botón, el enlace y la firma no cambian.
+ */
+export const proposalEmail = ({ consecutive, clientName, clientCompany, link, issuerName = 'Brain Studio', expiresAt = null, attachedNames = [], downloads = [], agencyEmail = null, branding, subject: customSubject = '', message: customMessage = '' }) => {
     const code = quotationCode(consecutive);
     const name = firstName(clientName);
     const company = String(clientCompany || '').trim();
     const who = company ? ` para ${company}` : '';
     const until = formatDay(expiresAt);
-    const subject = `Propuesta ${code} de ${issuerName}${who}`;
+    const message = messageParagraphs(customMessage).join('\n\n');
+    const subject = String(customSubject || '').replace(/\s+/g, ' ').trim() || defaultSubject(code, issuerName, who);
+    const opening = message
+        ? [message, '', 'Puedes ver y aceptar la propuesta en este enlace:']
+        : [`Hola${name ? ` ${name}` : ''},`, '', `Te compartimos la propuesta ${code}${who}. Puedes verla y aceptarla en este enlace:`];
     const lines = [
-        `Hola${name ? ` ${name}` : ''},`,
-        '',
-        `Te compartimos la propuesta ${code}${who}. Puedes verla y aceptarla en este enlace:`,
+        ...opening,
         link,
         '',
         attachedNames.length ? `Adjuntamos también el PDF por si prefieres leerla así, junto con: ${attachedNames.join(', ')}.` : 'Adjuntamos también el PDF por si prefieres leerla así.',
@@ -146,7 +167,7 @@ export const proposalEmail = ({ consecutive, clientName, clientCompany, link, is
         '',
         `${issuerName}`
     ].filter((line) => line !== null);
-    const html = proposalEmailHtml({ code, name, recipient: company || String(clientName || '').trim(), link, issuerName, until, attachedNames, downloads, agencyEmail, branding });
+    const html = proposalEmailHtml({ code, name, recipient: company || String(clientName || '').trim(), link, issuerName, until, attachedNames, downloads, agencyEmail, branding, message });
     return { subject, text: lines.join('\n'), html, attachmentName: `Propuesta_${code}.pdf` };
 };
 

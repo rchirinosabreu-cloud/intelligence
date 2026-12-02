@@ -31,6 +31,7 @@ import { useNavigate } from 'react-router-dom';
 import { useNavigateFrom } from '@/components/layout/BackToOrigin';
 import { useNavigationSelection } from '@/hooks/useNavigationSelection';
 import { toast } from 'react-hot-toast';
+import { QuotationEmailDialog } from './QuotationSendEmail';
 import { DeleteQuotationButton, DeleteQuotationDialog, RestoreQuotationButton, useQuotationTrashAccess } from './QuotationTrash';
 
 // Comercial registra la aprobación (punto 3 de la solicitud de Elisa, 29 de octubre de 2026): el cliente aprobó por
@@ -192,7 +193,6 @@ const QuotationList = () => {
 
     // Enviar la propuesta (reunión del 4 de noviembre de 2026): por correo la manda el servidor con el enlace y el PDF;
     // por WhatsApp la manda la persona desde su teléfono con el mensaje ya escrito, y el servidor solo lo registra.
-    const [sendingId, setSendingId] = useState(null);
     const recordSend = async (quotation, channel) => {
         const response = await fetch(`${getApiBaseUrl()}/api/quotations/${quotation.id}/send`, {
             method: 'POST',
@@ -203,19 +203,8 @@ const QuotationList = () => {
         if (!response.ok) throw new Error(data.error || 'No pudimos enviar la propuesta');
         return data;
     };
-    const emailQuotation = async (quotation) => {
-        setSendingId(quotation.id);
-        try {
-            const result = await recordSend(quotation, 'CORREO');
-            if (result.sent) toast.success('Propuesta enviada por correo al cliente');
-            else toast.error(result.message || 'El correo no salió');
-        } catch (error) {
-            console.error('[QuotationList] Email failed:', error);
-            toast.error(error.message);
-        } finally {
-            setSendingId(null);
-        }
-    };
+    // El correo no sale al tocar el botón: se abre para revisar destinatario, asunto y mensaje (2 de diciembre de 2026).
+    const [emailing, setEmailing] = useState(null);
     const whatsAppQuotation = async (quotation) => {
         const link = `${window.location.origin}/cotizaciones/ver/${quotation.uuid_slug}`;
         const url = whatsAppLink(quotation.client_phone, proposalWhatsAppText({ consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company, link, issuerName: !agency.originalBrand ? agency.name : undefined }));
@@ -408,16 +397,15 @@ const QuotationList = () => {
                                                 >
                                                     <Copy className="w-4 h-4" />
                                                 </button>
-                                                {q.status !== 'BORRADOR' && q.client_email && (
+                                                {!['BORRADOR', 'ELIMINADA'].includes(q.status) && (
                                                     <button
-                                                        onClick={() => emailQuotation(q)}
-                                                        disabled={sendingId === q.id}
+                                                        onClick={() => setEmailing(q)}
                                                         data-quotation-send-email={q.id}
-                                                        className="p-2 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg text-zinc-500 transition-colors disabled:opacity-50"
-                                                        title={`Enviar por correo a ${q.client_email}`}
-                                                        aria-label={`Enviar ${q.consecutive_formatted} por correo a ${q.client_email}`}
+                                                        className="p-2 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg text-zinc-500 transition-colors"
+                                                        title="Enviar por correo (revisas el mensaje antes)"
+                                                        aria-label={`Enviar ${q.consecutive_formatted} por correo`}
                                                     >
-                                                        {sendingId === q.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                                                        <Send className="w-4 h-4" />
                                                     </button>
                                                 )}
                                                 {q.status !== 'BORRADOR' && q.client_phone && (
@@ -450,6 +438,7 @@ const QuotationList = () => {
                 </div>
             </Card>
             {approving && <RegisterApprovalDialog quotation={approving} onClose={() => setApproving(null)} />}
+            {emailing && <QuotationEmailDialog quotation={emailing} onClose={() => setEmailing(null)} />}
             {deleting && <DeleteQuotationDialog quotation={deleting} onClose={() => setDeleting(null)} />}
         </div>
     );

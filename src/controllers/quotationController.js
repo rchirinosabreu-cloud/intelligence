@@ -28,7 +28,7 @@ import {
 import { fetchOfficialUsdCopRate } from '../services/exchangeRateService.js';
 import { syncLeadStageFromQuotation, supersedeSiblingDrafts } from '../services/quotationDraftService.js';
 import { linkQuotationParty, readQuotationParty } from '../services/quotationPartyService.js';
-import { emailQuotation, sendQuotationByChannel } from '../services/quotationDeliveryService.js';
+import { quotationEmailDraft, sendQuotationByChannel } from '../services/quotationDeliveryService.js';
 import { AgencyQuotationError, quotationIssuer, quotationDocumentBranding } from '../services/quotationAgencyIssuer.js';
 import { QUOTATION_EMISORES } from '../components/public/legalEntity.js';
 import { assertQuotationFilesAttachable, listQuotationFiles, publicQuotationFile, setQuotationFiles } from '../services/quotationFileService.js';
@@ -259,14 +259,11 @@ export const createQuotation = async (req, res) => {
         const party = await linkParty(quotation, req.user);
         const linked = { ...quotation, lead_id: party?.leadId || quotation.lead_id };
         if (quotation.status === 'ACTIVA') await supersedeDrafts(linked, req.user);
-        // Una propuesta que nace emitida sale sola por correo, igual que al emitir un borrador.
-        const delivery = quotation.status === 'ACTIVA' ? await emailQuotation(prisma, linked, EMISORES_DATA[quotation.emisor_type], { actor: req.user }) : null;
 
         res.status(201).json({
             ...quotation,
             ...(party ? { lead_id: party.leadId } : {}),
             party,
-            delivery,
             attachments,
             consecutive_formatted: formattedConsecutive
         });
@@ -401,14 +398,12 @@ export const updateQuotation = async (req, res) => {
         const issued = existing.status !== 'ACTIVA' && targetStatus === 'ACTIVA';
         if (existing.status === 'BORRADOR' && targetStatus === 'ACTIVA') await syncLeadStage(linked, 'ISSUED');
         if (issued) await supersedeDrafts(linked, req.user);
-        // Al emitir (o reactivar) sale sola por correo con el enlace y el PDF; si no sale, se dice y se puede reenviar.
-        const delivery = issued ? await emailQuotation(prisma, linked, EMISORES_DATA[quotation.emisor_type], { actor: req.user }) : null;
+        // Emitir no envía (Francisco, 2 de diciembre de 2026): el correo sale después, cuando la persona lo revisa y lo manda.
 
         res.json({
             ...quotation,
             ...(party ? { lead_id: party.leadId } : {}),
             party,
-            delivery,
             attachments,
             consecutive_formatted: `COT-${String(quotation.consecutive).padStart(4, '0')}`
         });
@@ -499,12 +494,24 @@ export const acceptPublicQuotation = async (req, res) => {
 /** POST /api/quotations/:id/send: reenviar por correo, o registrar que se mandó por WhatsApp desde el teléfono. */
 export const sendQuotation = async (req, res) => {
     try {
-        const result = await sendQuotationByChannel(prisma, req.params.id, String(req.body?.channel || '').toUpperCase(), EMISORES_DATA, req.user);
+        const { to, subject, message } = req.body || {};
+        const result = await sendQuotationByChannel(prisma, req.params.id, String(req.body?.channel || '').toUpperCase(), EMISORES_DATA, req.user, { to, subject, message });
         res.json(result);
     } catch (error) {
         if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
         console.error('[QuotationController] Send failed:', error);
         return res.status(500).json({ error: 'No pudimos enviar la propuesta.' });
+    }
+};
+
+/** GET /api/quotations/:id/email-draft: el destinatario, el asunto y el mensaje con los que arranca el correo. */
+export const getQuotationEmailDraft = async (req, res) => {
+    try {
+        res.json(await quotationEmailDraft(prisma, req.params.id, EMISORES_DATA));
+    } catch (error) {
+        if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
+        console.error('[QuotationController] Email draft failed:', error);
+        return res.status(500).json({ error: 'No pudimos preparar el correo.' });
     }
 };
 

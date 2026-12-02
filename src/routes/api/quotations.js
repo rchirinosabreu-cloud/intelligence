@@ -80,10 +80,12 @@ router.post('/:id/restore', quotationController.restoreQuotationHandler);
 router.post('/:id/accept', quotationController.acceptQuotationInternally);
 
 /**
- * POST /api/quotations/:id/send  { channel: 'CORREO' | 'WHATSAPP' }
- * Reenvía la propuesta por correo, o registra que se mandó por WhatsApp desde el teléfono.
+ * POST /api/quotations/:id/send  { channel: 'CORREO' | 'WHATSAPP', to?, subject?, message? }
+ * Envía la propuesta por correo con el destinatario, el asunto y el mensaje que la persona revisó, o registra que se
+ * mandó por WhatsApp desde el teléfono. Emitir ya no envía: este es el único camino por el que sale el correo.
  */
 router.post('/:id/send', quotationController.sendQuotation);
+router.get('/:id/email-draft', quotationController.getQuotationEmailDraft);
 
 /**
  * GET /api/quotations/:id/pdf
