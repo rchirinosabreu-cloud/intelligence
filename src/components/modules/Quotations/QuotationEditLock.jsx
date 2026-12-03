@@ -3,6 +3,7 @@ import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import DraftNotice from '@/components/ui/DraftNotice';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { StartFromAnother } from './QuotationBase';
+import { QuotationReviewNotice } from './QuotationInternalReview';
 
 // Quien edita renueva su turno cada 8 segundos y ahí se entera de quién mira. Quien mira pregunta cada 3, que es
 // lo que tarda en ver un cambio de la otra persona.
@@ -59,22 +60,24 @@ const link = 'min-h-11 underline underline-offset-2 disabled:opacity-50';
 export function QuotationFormNotices({ lock, draft, disabled }) {
     const confirm = useConfirmDialog();
     const copy = lock.copy || {};
+    const review = lock.id ? <QuotationReviewNotice quotationId={lock.id} /> : null;
     if (lock.lockedBy) {
         const first = firstName(lock.lockedBy);
         // Tomar el control sigue desde lo que la otra persona lleva escrito: su trabajo se guarda solo.
         const takeOver = async () => {
             if (await confirm({ title: 'Tomar el control', description: `Vas a seguir desde donde va ${first}, con lo que lleva escrito. Su pantalla quedará bloqueada con tu nombre.`, confirmLabel: 'Tomar el control', tone: 'neutral' })) lock.takeOver();
         };
-        return <div data-quotation-edit-lock role="status" className={`${box} border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950 dark:text-amber-50`}>
+        return <>{review}<div data-quotation-edit-lock role="status" className={`${box} border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950 dark:text-amber-50`}>
             <p className="font-semibold">No puedes editar esta cotización porque {lock.lockedBy} está trabajando en ella.</p>
             <p className="mt-1">Si quieres continuar editándola, ponte en contacto con {first}.</p>
             <p className="mt-1 flex items-center gap-2 text-xs" data-quotation-live><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" aria-hidden="true" />Estás viendo en vivo lo que {first} va escribiendo.</p>
             <button type="button" onClick={takeOver} className={`mt-1 ${link}`}>Tomar el control</button>
-        </div>;
+        </div></>;
     }
     const watching = lock.watchers?.length ? <p data-quotation-watchers role="status" className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300"><span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />{listNames(lock.watchers.map(firstName))} {lock.watchers.length > 1 ? 'están' : 'está'} viendo esta cotización en vivo.</p> : null;
     const autosaved = lock.id && !draft.conflict && (draft.saved || draft.restored) && copy.status !== 'error';
     return <div className="space-y-1">
+        {review}
         {watching}
         {autosaved ? <div data-quotation-autosave className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300">
             <span role="status">{copy.inheritedFrom ? `Sigues desde donde iba ${firstName(copy.inheritedFrom)}. ` : ''}{copy.status === 'saving' ? 'Guardando…' : 'Cambios guardados automáticamente.'} El cliente no los ve hasta que guardes o emitas.</span>

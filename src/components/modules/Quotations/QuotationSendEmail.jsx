@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ReviewSendReminder } from './QuotationInternalReview';
 import { toast } from 'react-hot-toast';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -94,6 +95,7 @@ export function QuotationEmailDialog({ quotation, onClose }) {
                     <DialogTitle>Enviar {quotation.consecutive_formatted} por correo</DialogTitle>
                     <DialogDescription>Revisa a quién va y qué dice. Nada sale hasta que lo envíes.</DialogDescription>
                 </DialogHeader>
+                <ReviewSendReminder quotation={quotation} />
                 <QuotationEmailForm quotationId={quotation.id} onSent={onClose} onCancel={onClose} />
             </DialogContent>
         </Dialog>

@@ -38,6 +38,8 @@ router.get('/exchange-rate', quotationController.getExchangeRate);
 router.get('/trash-access', quotationController.getQuotationTrashAccess);
 // «Revisar con Bria» (3 de diciembre de 2026): lee la propuesta en pantalla contra las notas de la reunión y lo ya propuesto al cliente. No guarda nada.
 router.post('/review', quotationController.reviewQuotationHandler);
+// Revisión interna (3 de diciembre de 2026): a quién se le puede pedir.
+router.get('/reviewers', quotationController.listQuotationReviewersHandler);
 
 /**
  * POST /api/quotations/files
@@ -87,6 +89,11 @@ router.put('/:id/working-copy', quotationController.saveWorkingCopyHandler);
 router.delete('/:id/working-copy', quotationController.clearWorkingCopyHandler);
 router.post('/:id/reject', quotationController.rejectQuotationHandler);
 router.post('/:id/reopen', quotationController.reopenQuotationHandler);
+// Revisión interna: pedirla a alguien del equipo, responderla («Aprobada para enviar» o cambios) o retirar el pedido.
+router.get('/:id/internal-review', quotationController.readQuotationReviewHandler);
+router.post('/:id/internal-review', quotationController.requestQuotationReviewHandler);
+router.post('/:id/internal-review/answer', quotationController.answerQuotationReviewHandler);
+router.delete('/:id/internal-review', quotationController.cancelQuotationReviewHandler);
 
 /**
  * POST /api/quotations/:id/accept

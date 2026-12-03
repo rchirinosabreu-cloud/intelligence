@@ -33,13 +33,21 @@ const listRows = [
     items: [{ name: 'Landing', scenarioId: 's-a', scenarioName: 'Landing básica' }, { name: 'Landing + blog', scenarioId: 's-b', scenarioName: 'Landing con blog' }] }),
   listRow({ id: 'q-35', uuid_slug: 'bahia-35', consecutive_formatted: 'COT-0035', client_name: 'Marta Ruiz', client_company: 'Hotel Bahía', total_amount: 6000000, status: 'APROBADA', accepted_at: '2026-10-24T15:00:00Z' })
 ];
+const seededReview = { responder: { status: 'PEDIDA', requestedByName: 'Francys Caballero', reviewerName: 'Francisco Rivas', reviewerId: 'u-francisco', note: 'Mira el precio del mantenimiento, creo que quedó bajo.', canAnswer: true },
+  pedida: { status: 'PEDIDA', requestedByName: 'Francys Caballero', reviewerName: 'Francisco Rivas', reviewerId: 'u-francisco', note: 'Mira el precio del mantenimiento, creo que quedó bajo.', mine: true },
+  aprobada: { status: 'APROBADA', requestedByName: 'Francys Caballero', reviewerName: 'Francisco Rivas', reviewerId: 'u-francisco', answer: 'Va bien, envíala.', answeredAt: '2026-12-03T15:00:00Z' },
+  cambios: { status: 'CAMBIOS', requestedByName: 'Francys Caballero', reviewerName: 'Francisco Rivas', reviewerId: 'u-francisco', answer: 'Sube la administración mensual a 250.000 y quita el soporte ilimitado.', answeredAt: '2026-12-03T15:00:00Z' }
+}[new URLSearchParams(location.search).get('internalReview')];
+const internalReviews = new Map();
+const reviewSeed = seededReview ? { requestedAt: '2026-12-03T14:00:00Z', ...seededReview } : null;
+if (reviewSeed) Object.assign(listRows[0], { review_status: reviewSeed.status, review_reviewer_name: reviewSeed.reviewerName, review_edited_after: false });
 window.__quotationDemoCalls = () => saveCalls.slice();
 window.__quotationWorkingCopyCalls = () => workingCopyCalls.slice();
 // Adjuntos (27 de noviembre de 2026): la subida devuelve el archivo con su peso real; nada sale de la pestaña.
 const uploadedFiles = new Map((saved.attachments || []).map(file => [file.id, file]));
 window.fetch = async (input, config = {}) => {
   const path = new URL(String(input), location.origin).pathname;
-  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !/\/(lock|working-copy|review)$/.test(path)) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
+  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !/\/(lock|working-copy|review|internal-review|answer)$/.test(path)) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
   // `?catalog=1`: el primer servicio viene del catálogo sin sus costos, como una cotización real; la pantalla los completa sola.
   const withCatalog = new URLSearchParams(location.search).has('catalog');
   let data = withCatalog ? { ...saved, items: saved.items.map((item, index) => index ? item : { ...item, serviceId: 'svc-muestra' }) } : saved, status = 200;
@@ -101,6 +109,19 @@ window.fetch = async (input, config = {}) => {
       const row = listRows.find((item) => path.includes(`/${item.id}/`));
       Object.assign(row, { status: row.rejected_status, rejected_status: null, rejected_reason: null });
       data = { id: row.id, status: row.status };
+    }
+    // Revisión interna (3 de diciembre de 2026). `?internalReview=responder|pedida|aprobada|cambios` arranca con ese estado.
+    else if (path.endsWith('/api/quotations/reviewers')) data = { reviewers: [{ id: 'u-francisco', name: 'Francisco Rivas', direction: true }, { id: 'u-elisa', name: 'Elisa Mestra', direction: false }] };
+    else if (/\/internal-review(\/answer)?$/.test(path)) {
+      const id = path.split('/quotations/')[1].split('/')[0], row = listRows.find((item) => item.id === id), body = JSON.parse(config.body || '{}');
+      let review = internalReviews.has(id) ? internalReviews.get(id) : reviewSeed;
+      if (path.endsWith('/answer')) review = { ...review, status: body.approved ? 'APROBADA' : 'CAMBIOS', answer: body.note || null, answeredAt: new Date().toISOString(), editedAfter: false, mine: false, canAnswer: false };
+      else if (config.method === 'POST') review = { status: 'PEDIDA', requestedAt: new Date().toISOString(), requestedByName: 'Francys Caballero', reviewerId: body.reviewerId, reviewerName: body.reviewerId === 'u-elisa' ? 'Elisa Mestra' : 'Francisco Rivas', note: body.note || null, mine: true, canAnswer: false };
+      else if (config.method === 'DELETE') review = null;
+      internalReviews.set(id, review);
+      if (row) Object.assign(row, { review_status: review?.status || null, review_reviewer_name: review?.reviewerName || null, review_edited_after: Boolean(review?.editedAfter) });
+      const { mine = false, canAnswer = false, ...shown } = review || {};
+      data = { id, code: row?.consecutive_formatted || 'COT-0042', reviewable: true, review: review ? shown : null, mine: review?.status === 'PEDIDA' && mine, canAnswer: review?.status === 'PEDIDA' && canAnswer };
     }
     // Emitir no envía (2 de diciembre de 2026): el correo se revisa y se manda aparte.
     else if (path.endsWith('/email-draft')) data = { to: 'laura@cafealtura.test', subject: 'Propuesta COT-0042 de Brain Studio para Café Altura', message: 'Hola Laura,\n\nTe compartimos nuestra propuesta. Puedes revisarla con calma y, si estás de acuerdo, aceptarla desde el mismo enlace.' };
