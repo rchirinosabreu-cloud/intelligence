@@ -1,3 +1,4 @@
+import { reviewQuotation } from '../services/quotationReviewService.js';
 import prisma from '../lib/prisma.js';
 import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
@@ -713,5 +714,6 @@ export const getWorkingCopyHandler = rejectionHandler(req => readWorkingCopy(pri
 export const saveWorkingCopyHandler = rejectionHandler(req => saveWorkingCopy(prisma, req.params.id, req.body?.form, req.user), 'No pudimos guardar lo que estás escribiendo.');
 export const clearWorkingCopyHandler = rejectionHandler(req => clearWorkingCopy(prisma, req.params.id, req.user), 'No pudimos descartar los cambios.');
 export const releaseQuotationLockHandler = rejectionHandler(req => releaseQuotationEditLock(prisma, req.params.id, req.user), 'No pudimos soltar la cotización.');
+export const reviewQuotationHandler = rejectionHandler(req => reviewQuotation(prisma, { quotation: req.body?.quotation, notes: req.body?.notes, quotationId: req.body?.quotationId || null }), 'Bria no pudo revisar la propuesta.');
 export const rejectQuotationHandler = rejectionHandler(req => rejectQuotation(prisma, req.params.id, { reason: req.body?.reason }, req.user), 'No pudimos marcar la cotización como rechazada.');
 export const reopenQuotationHandler = rejectionHandler(req => reopenQuotation(prisma, req.params.id, req.user), 'No pudimos reabrir la cotización.');

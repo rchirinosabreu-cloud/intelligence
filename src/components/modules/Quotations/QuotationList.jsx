@@ -32,6 +32,7 @@ import { useNavigateFrom } from '@/components/layout/BackToOrigin';
 import { useNavigationSelection } from '@/hooks/useNavigationSelection';
 import { toast } from 'react-hot-toast';
 import { QuotationEmailDialog } from './QuotationSendEmail';
+import { UseAsBaseButton, UseAsBaseDialog } from './QuotationBase';
 import { RejectedBadge, RejectQuotationButton, RejectQuotationDialog, ReopenQuotationButton } from './QuotationReject';
 import { DeleteQuotationButton, DeleteQuotationDialog, RestoreQuotationButton, useQuotationTrashAccess } from './QuotationTrash';
 
@@ -208,6 +209,7 @@ const QuotationList = () => {
     // El correo no sale al tocar el botón: se abre para revisar destinatario, asunto y mensaje (2 de diciembre de 2026).
     const [emailing, setEmailing] = useState(null);
     const [rejecting, setRejecting] = useState(null);
+    const [basing, setBasing] = useState(null);
     const whatsAppQuotation = async (quotation) => {
         const link = `${window.location.origin}/cotizaciones/ver/${quotation.uuid_slug}`;
         const url = whatsAppLink(quotation.client_phone, proposalWhatsAppText({ consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company, link, issuerName: !agency.originalBrand ? agency.name : undefined }));
@@ -367,7 +369,7 @@ const QuotationList = () => {
                                             {q.status === 'ELIMINADA' ? (
                                                 <div className="flex items-center justify-end">{canTrash && <RestoreQuotationButton quotation={q} />}</div>
                                             ) : q.status === 'RECHAZADA' ? (
-                                                <div className="flex items-center justify-end gap-2"><ReopenQuotationButton quotation={q} />{canTrash && <DeleteQuotationButton quotation={q} onOpen={setDeleting} />}</div>
+                                                <div className="flex items-center justify-end gap-2"><ReopenQuotationButton quotation={q} /><UseAsBaseButton quotation={q} onOpen={setBasing} />{canTrash && <DeleteQuotationButton quotation={q} onOpen={setDeleting} />}</div>
                                             ) : (
                                             <div className="flex items-center justify-end gap-2">
                                                 {q.status === 'ACTIVA' && !q.isExpired && (
@@ -405,6 +407,7 @@ const QuotationList = () => {
                                                 >
                                                     <Copy className="w-4 h-4" />
                                                 </button>
+                                                <UseAsBaseButton quotation={q} onOpen={setBasing} />
                                                 {['BORRADOR', 'ACTIVA'].includes(q.status) && <RejectQuotationButton quotation={q} onOpen={setRejecting} />}
                                                 {!['BORRADOR', 'ELIMINADA'].includes(q.status) && (
                                                     <button
@@ -447,6 +450,7 @@ const QuotationList = () => {
                 </div>
             </Card>
             {approving && <RegisterApprovalDialog quotation={approving} onClose={() => setApproving(null)} />}
+            {basing && <UseAsBaseDialog quotation={basing} onClose={() => setBasing(null)} onChoose={(quotationBase) => navigateFrom('/cotizaciones/nueva', { state: { quotationBase } })} />}
             {rejecting && <RejectQuotationDialog quotation={rejecting} onClose={() => setRejecting(null)} />}
             {emailing && <QuotationEmailDialog quotation={emailing} onClose={() => setEmailing(null)} />}
             {deleting && <DeleteQuotationDialog quotation={deleting} onClose={() => setDeleting(null)} />}

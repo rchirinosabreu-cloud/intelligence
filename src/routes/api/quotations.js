@@ -36,6 +36,8 @@ router.get('/issuer', quotationController.getCorporateQuotationIssuer);
 router.get('/catalog', quotationController.getCatalog);
 router.get('/exchange-rate', quotationController.getExchangeRate);
 router.get('/trash-access', quotationController.getQuotationTrashAccess);
+// «Revisar con Bria» (3 de diciembre de 2026): lee la propuesta en pantalla contra las notas de la reunión y lo ya propuesto al cliente. No guarda nada.
+router.post('/review', quotationController.reviewQuotationHandler);
 
 /**
  * POST /api/quotations/files

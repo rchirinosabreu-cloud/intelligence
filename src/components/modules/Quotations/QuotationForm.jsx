@@ -498,7 +498,7 @@ const QuotationForm = () => {
     return (
         <div className="space-y-8 pb-20" inert={isSaving ? '' : undefined} aria-busy={isSaving}>
             <QuotationFormNotices lock={editLock} draft={localDraft} disabled={isSaving} />
-            {previewQuotation && <QuotationPreview quotation={previewQuotation} onClose={() => setPreviewQuotation(null)} />}
+            {previewQuotation && <QuotationPreview quotation={previewQuotation} quotationId={savedQuotationId || id} onClose={() => setPreviewQuotation(null)} />}
             <SuccessModal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
