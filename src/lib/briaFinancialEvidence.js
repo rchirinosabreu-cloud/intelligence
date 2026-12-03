@@ -134,7 +134,7 @@ export const financialEvidence = ({ operation, path, data, truncated = false, id
     alcance.cuentasCarteraVisibles = debts?.length ?? null;
     alcance.escenario = data.sourceSummary?.scenario || null;
     totalesFuente = [...nativeTotals(data.sourceSummary?.totals,
-      { income: {}, expense: {}, netFlow: {}, loanRepayments: { incluidoEn: 'income' }, loansGranted: { incluidoEn: 'expense' } },
+      { income: {}, expense: {}, netFlow: {}, loanRepayments: { incluidoEn: 'income' }, loansGranted: { incluidoEn: 'expense' }, vatCollected: { incluidoEn: 'income' }, vatPaid: { incluidoEn: 'expense' } },
       null, 'MOVIMIENTOS_DEL_PERIODO_Y_FILTROS'),
     ...nativeTotals(data.sourceSummary?.totals, { receivable: {} }, 'COP', 'CARTERA_ANIO_MES_BUSQUEDA')];
     if (flow) sumasFilasVisibles.push(...['income', 'expense', 'netFlow'].map(field => summed(field, flow.map(row => row[field]), null)));

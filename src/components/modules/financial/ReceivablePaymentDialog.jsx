@@ -12,6 +12,8 @@ import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { isLoanReceivable } from '@/lib/receivableLoans';
 import { RETENTION_TYPES, normalizeRetentions, retentionsProblem } from '@/lib/receivableSettlement';
+import { vatProblem } from '@/lib/financialVat';
+import VatField from './VatField';
 
 // Las retenciones que se ofrecen al registrar un pago: en una cuenta de cobro, la fuente y el ICA.
 const PAYMENT_RETENTION_TYPES = RETENTION_TYPES.filter(type => type.value !== 'RETEIVA');
@@ -60,7 +62,7 @@ export default function ReceivablePaymentDialog({ debt, form, setForm, accounts,
   return <Dialog open={!!debt} onOpenChange={open => !open && !saving && onClose()}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg dark:bg-zinc-900">
     <DialogHeader><DialogTitle>{loan ? 'Registrar reintegro' : 'Registrar pago'}</DialogTitle><DialogDescription>{debt?.clientName} · {loan && !beneficiary ? 'préstamo pendiente' : 'saldo pendiente'} {money(debt?.outstanding || 0)}{beneficiary ? '. Recuperación del canje en movimientos financieros; no es una venta de servicios.' : loan ? '. Entra como reintegro del préstamo, no como venta.' : ''}</DialogDescription></DialogHeader>
     <form onSubmit={onSubmit} className="space-y-4"><fieldset disabled={saving} className="space-y-4">
-      {!loan && <label className="block space-y-1.5 text-sm">Origen del pago<Select className={field} value={form.source || 'NEW'} onChange={event => { setPage(1); setForm(current => ({ ...current, source: event.target.value, financialRecordId: '', category: '', amount: '', accountId: '', reference: '' })); }}><option value="NEW">Registrar un ingreso nuevo</option><option value="EXISTING" disabled={!debt?.clientId}>Ingreso ya registrado</option></Select></label>}
+      {!loan && <label className="block space-y-1.5 text-sm">Origen del pago<Select className={field} value={form.source || 'NEW'} onChange={event => { setPage(1); setForm(current => ({ ...current, source: event.target.value, financialRecordId: '', category: '', amount: '', vatAmount: '', accountId: '', reference: '' })); }}><option value="NEW">Registrar un ingreso nuevo</option><option value="EXISTING" disabled={!debt?.clientId}>Ingreso ya registrado</option></Select></label>}
       {existing && <div className="space-y-3">
         <p className="text-sm text-zinc-600 dark:text-zinc-300">No se creará otro ingreso. Se aplicará el importe completo del movimiento seleccionado a esta cuenta por cobrar.</p>
         {candidatesError ? <p role="alert" className="text-sm text-destructive">No fue posible consultar los ingresos registrados.</p> : <>
@@ -77,6 +79,7 @@ export default function ReceivablePaymentDialog({ debt, form, setForm, accounts,
           se ajusta sola a lo que entró; si entró menos y la cuenta queda al día, se marca. */}
       {usd && <p data-receivable-payment-usd className="rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600 dark:bg-white/5 dark:text-zinc-300">Esta cuenta de cobro está en dólares. Registra los pesos que entraron a la cuenta. Si entró más que el valor en pesos de la cartera ({money(debt?.outstanding || 0)} pendientes), la cartera se ajusta sola a lo que entró.</p>}
       <label className="block space-y-1.5 text-sm">Valor{usd ? ' que entró en pesos' : retained > 0 ? ' que entró a la cuenta' : ''}<MoneyInput required readOnly={existing} className={field} min="0.01" max={usd ? undefined : Math.max((Number(debt?.outstanding) || 0) - retained, 0.01)} value={form.amount} onChange={amount => setForm(current => ({ ...current, amount }))} /></label>
+      {!loan && !existing && <VatField value={form.vatAmount} amount={form.amount} onChange={vatAmount => setForm(current => ({ ...current, vatAmount }))} inputClassName={field} className="rounded-lg border border-zinc-200 p-3 dark:border-white/10" />}
       {!loan && !usd && (
         <div data-receivable-payment-retentions className="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-white/10">
           <p className="text-sm">¿El cliente aplicó retenciones? <span className="text-zinc-400">(opcional)</span></p>
@@ -110,7 +113,7 @@ export default function ReceivablePaymentDialog({ debt, form, setForm, accounts,
         {fileProblem && <p role="alert" className="text-xs text-destructive brain-destructive-text">{fileProblem}</p>}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <DialogFooter><button type="button" className="min-h-11 rounded-lg px-4 text-sm" onClick={onClose}>Cancelar</button><button type="submit" disabled={saving || (existing && !form.financialRecordId) || Boolean(retentionIssue)} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? 'Guardando…' : loan ? 'Guardar reintegro' : 'Guardar pago'}</button></DialogFooter>
+      <DialogFooter><button type="button" className="min-h-11 rounded-lg px-4 text-sm" onClick={onClose}>Cancelar</button><button type="submit" disabled={saving || (existing && !form.financialRecordId) || Boolean(retentionIssue) || Boolean(!loan && !existing && vatProblem(form.vatAmount, form.amount))} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? 'Guardando…' : loan ? 'Guardar reintegro' : 'Guardar pago'}</button></DialogFooter>
     </fieldset></form>
   </DialogContent></Dialog>;
 }

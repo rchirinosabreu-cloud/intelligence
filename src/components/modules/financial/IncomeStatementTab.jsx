@@ -42,6 +42,8 @@ export function StatementTooltip({ active, payload, formatCurrency }) {
                 </div>
                 {month.loansGranted > 0 && <div className="flex justify-between gap-6"><dt>Prestado, no gastado</dt><dd className="tabular-nums">{formatCurrency(month.loansGranted)}</dd></div>}
                 {month.loanRepayments > 0 && <div className="flex justify-between gap-6"><dt>Reintegros, no venta</dt><dd className="tabular-nums">{formatCurrency(month.loanRepayments)}</dd></div>}
+                {month.vatCollected > 0 && <div className="flex justify-between gap-6"><dt>IVA cobrado, no venta</dt><dd className="tabular-nums">{formatCurrency(month.vatCollected)}</dd></div>}
+                {month.vatPaid > 0 && <div className="flex justify-between gap-6"><dt>IVA entregado a la DIAN, no gasto</dt><dd className="tabular-nums">{formatCurrency(month.vatPaid)}</dd></div>}
             </dl>
         </div>
     );
@@ -89,10 +91,10 @@ export default function IncomeStatementTab({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <FinancialSummaryCard data-statement-income label="Entró por operar"
                     value={indicator(totals.operatingIncome)}
-                    hint={`${totals.months} ${totals.months === 1 ? 'mes cerrado' : 'meses cerrados'}${totals.loanRepayments > 0 ? ` · sin ${formatCurrency(totals.loanRepayments)} de reintegros` : ''}`} />
+                    hint={`${totals.months} ${totals.months === 1 ? 'mes cerrado' : 'meses cerrados'}${totals.loanRepayments > 0 ? ` · sin ${formatCurrency(totals.loanRepayments)} de reintegros` : ''}${totals.vatCollected > 0 ? ` · sin ${formatCurrency(totals.vatCollected)} de IVA cobrado` : ''}`} />
                 <FinancialSummaryCard data-statement-expense label="Salió por operar"
                     value={indicator(totals.operatingExpense)}
-                    hint={totals.loansGranted > 0 ? `Aparte: ${formatCurrency(totals.loansGranted)} prestados` : 'Sin préstamos en el periodo'} />
+                    hint={`${totals.loansGranted > 0 ? `Aparte: ${formatCurrency(totals.loansGranted)} prestados` : 'Sin préstamos en el periodo'}${totals.vatPaid > 0 ? ` · sin ${formatCurrency(totals.vatPaid)} de IVA entregado a la DIAN` : ''}`} />
                 <FinancialSummaryCard data-statement-margin label="Margen operativo"
                     tone={totals.operatingMargin >= 0 ? 'positive' : 'danger'}
                     value={indicator(totals.operatingMargin)}

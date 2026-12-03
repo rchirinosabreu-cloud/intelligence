@@ -1262,7 +1262,7 @@ await invalidateFinancialQueries(queryClient);
                         {formatIndicator(kpis.totalIncome)}
                     </p>
                     {/* Un reintegro de préstamo entra en la cuenta pero no es venta (20 de octubre de 2026). */}
-                    {data?.sourceSummary?.totals?.loanRepayments > 0 && <p data-loan-repayments className="mt-2 text-xs text-zinc-400">Incluye {formatIndicator(data.sourceSummary.totals.loanRepayments)} de reintegros de préstamos, que no son ventas</p>}
+                    {data?.sourceSummary?.totals?.loanRepayments > 0 && <p data-loan-repayments className="mt-2 text-xs text-zinc-400">Incluye {formatIndicator(data.sourceSummary.totals.loanRepayments)} de reintegros de préstamos, que no son ventas</p>}{data?.sourceSummary?.totals?.vatCollected > 0 && <p data-vat-collected className="mt-2 text-xs text-zinc-400">Incluye {formatIndicator(data.sourceSummary.totals.vatCollected)} de IVA cobrado, que es de la DIAN y no es venta{data.sourceSummary.totals.vatPending > 0 ? `. Por entregar a la DIAN en este periodo: ${formatIndicator(data.sourceSummary.totals.vatPending)}` : ''}</p>}
                 </Card>
 
                 {/* KPI Card 2: Egresos del Mes */}
@@ -1641,7 +1641,7 @@ await invalidateFinancialQueries(queryClient);
                                                                                         <p className="text-xs text-zinc-500">
                                                                                             {new Date(payment.paidAt).toLocaleDateString('es-CO', { timeZone: 'UTC' })}
                                                                                             {payment.account?.name ? ` · ${payment.account.name}` : ''}
-                                                                                            {payment.reference ? ` · ${payment.reference}` : ''}
+                                                                                            {payment.reference ? ` · ${payment.reference}` : ''}{Number(payment.financialRecord?.vatAmount) > 0 ? ` · IVA ${formatCurrency(Number(payment.financialRecord.vatAmount))}` : ''}
                                                                                             {payment.detail?.authorizedBy ? ` · Autorizó ${payment.detail.authorizedBy}` : ''}
                                                                                             {payment.detail?.certificateNumber ? ` · Certificado ${payment.detail.certificateNumber}` : ''}
                                                                                         </p>

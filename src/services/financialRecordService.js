@@ -1,4 +1,5 @@
 import { withFinancialSearch } from './financialQueryFilters.js';
+import { vatProblem } from '../lib/financialVat.js';
 import { isLoanUntouched, loanFromRecord } from '../lib/receivableLoans.js';
 import { syncLoanWithRecord } from './loanRecordSyncService.js';
 
@@ -111,8 +112,13 @@ export const normalizeFinancialRecordInput = (input = {}) => {
         );
     }
 
+    // El IVA que va dentro del movimiento: entra o sale de la cuenta, pero no es ingreso ni gasto (`financialVat.js`).
+    const vatIssue = vatProblem(input.vatAmount, amount);
+    if (vatIssue) throw new FinancialDomainError('FINANCIAL_RECORD_VAT_INVALID', vatIssue);
+
     return {
         amount,
+        vatAmount: Number(input.vatAmount) || 0,
         type,
         category,
         section: input.section || (type === 'INCOME' ? 'REVENUE' : 'OPERATING_EXPENSE'),

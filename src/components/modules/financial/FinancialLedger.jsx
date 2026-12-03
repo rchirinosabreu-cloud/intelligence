@@ -48,7 +48,7 @@ import { buildMovementDraft, clearMovementDraft, draftMatchesRecord, readMovemen
 import { invalidateFinancialQueries } from '@/utils/financialQueryCache';
 import { clientOptions } from '@/utils/financialClients';
 import { FINANCIAL_CATEGORY_OPTIONS, financialCategoryLabel } from '@/lib/financialCategories';
-import { PARTY_DOCUMENT_TYPES } from '@/lib/partyIdentity';
+import { PARTY_DOCUMENT_TYPES } from '@/lib/partyIdentity'; import VatField from './VatField';
 
 const PAGE_SIZE = 25;
 
@@ -93,7 +93,7 @@ const SCENARIOS = [
 
 const emptyForm = (year) => ({
     type: 'EXPENSE',
-    amount: '',
+    amount: '', vatAmount: '',
     date: `${year}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
     category: 'OPERATIVO',
     scenario: 'ACTUAL',
@@ -158,7 +158,7 @@ const scenarioTone = {
 
 const toForm = (record, year) => record ? {
     type: record.type,
-    amount: String(record.amount),
+    amount: String(record.amount), vatAmount: Number(record.vatAmount) > 0 ? String(Number(record.vatAmount)) : '',
     date: String(record.date).slice(0, 10),
     category: record.category,
     scenario: record.scenario,
@@ -498,7 +498,7 @@ const FinancialLedger = ({ selectedYear, filters = { scenario: 'ACTUAL', month: 
             const baseUrl = getApiBaseUrl();
             const payload = {
                 ...form,
-                amount: Number(form.amount),
+                amount: Number(form.amount), vatAmount: Number(form.vatAmount) || 0,
                 clientId: form.clientId || null,
                 accountId: form.accountId || null
             };
@@ -848,7 +848,7 @@ const FinancialLedger = ({ selectedYear, filters = { scenario: 'ACTUAL', month: 
                                         <td className="p-3 text-zinc-600 dark:text-zinc-300">{record.account?.name || 'Sin conciliar'}</td>
                                         <td className="p-3"><span className={cn('inline-flex rounded-md px-2 py-1 text-xs font-medium', scenarioTone[record.scenario])}>{SCENARIOS.find(([value]) => value === record.scenario)?.[1] || record.scenario}</span></td>
                                         <td className="p-3 text-xs text-zinc-500">{record.origin === 'IMPORT' ? 'Importado' : 'Manual'}</td>
-                                        <td className={cn('p-3 text-right font-semibold', record.type === 'INCOME' ? 'text-emerald-600' : 'text-rose-600')}>{record.type === 'INCOME' ? '+' : '-'} {formatCurrency(Number(record.amount))}</td>
+                                        <td className={cn('p-3 text-right font-semibold', record.type === 'INCOME' ? 'text-emerald-600' : 'text-rose-600')}>{record.type === 'INCOME' ? '+' : '-'} {formatCurrency(Number(record.amount))}{Number(record.vatAmount) > 0 && <span data-record-vat className="block text-xs font-normal text-zinc-500 dark:text-zinc-400">IVA {formatCurrency(Number(record.vatAmount))}</span>}</td>
                                         <td className="p-3">{canWrite && (() => {
                                             // Un pago de nómina se corrige desde aquí mismo (Rodny, 1 de octubre de
                                             // 2026): el lápiz y el botón de anular abren sus acciones.
@@ -934,7 +934,7 @@ const FinancialLedger = ({ selectedYear, filters = { scenario: 'ACTUAL', month: 
                         </div>
                         <label className="block space-y-1.5 text-sm text-zinc-700 dark:text-zinc-200">Descripción<input required className={inputClass} value={form.description} onChange={(event) => setField('description', event.target.value)} placeholder="Ej. Mensualidad de agosto" /></label>
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <label className="space-y-1.5 text-sm text-zinc-700 dark:text-zinc-200">Valor<MoneyInput required min="0.01" className={inputClass} value={form.amount} onChange={(amount) => setField('amount', amount)} /></label>
+                            <label className="space-y-1.5 text-sm text-zinc-700 dark:text-zinc-200">Valor<MoneyInput required min="0.01" className={inputClass} value={form.amount} onChange={(amount) => setField('amount', amount)} /></label>{form.scenario === 'ACTUAL' && form.category !== 'PRESTAMO' && <VatField kind={form.type} value={form.vatAmount} amount={form.amount} onChange={(vatAmount) => setField('vatAmount', vatAmount)} inputClassName={inputClass} className="text-zinc-700 dark:text-zinc-200 sm:col-span-2 sm:order-last" />}
                             <label className="space-y-1.5 text-sm text-zinc-700 dark:text-zinc-200">Fecha<div className="relative"><Calendar className="pointer-events-none absolute left-3 top-3 z-10 h-4 w-4 text-zinc-400" /><BrainDatePicker ariaLabel="Fecha del movimiento" value={form.date} onChange={(value) => setField('date', value)} className={`${inputClass} pl-9`} /></div></label>
                             <label className="space-y-1.5 text-sm text-zinc-700 dark:text-zinc-200">Categoría<Select className={inputClass} value={form.category} onChange={(event) => setField('category', event.target.value)}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>
                             <label className="space-y-1.5 text-sm text-zinc-700 dark:text-zinc-200">Escenario<Select className={inputClass} value={form.scenario} onChange={(event) => setField('scenario', event.target.value)}>{SCENARIOS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>

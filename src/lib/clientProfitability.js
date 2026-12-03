@@ -1,3 +1,5 @@
+import { amountWithoutVat } from './financialVat.js';
+
 // Rentabilidad por cliente (Rodny, 22 de octubre de 2026, cuarta pieza de «Bria como ojos y cerebro»): lo que se le
 // facturó a cada cuenta en el mes frente a lo que costó atenderla. Tres decisiones de Rodny ese día:
 //   - el costo es **un solo valor por hora de la agencia**: lo que costó operar el mes (nómina y gastos) entre las
@@ -90,10 +92,10 @@ export const buildClientProfitability = ({ year, month, clients = [], receivable
   };
 
   for (const receivable of receivables) if (account(receivable.clientId)) row(receivable.clientId).billedCents += cents(receivable.amount);
-  for (const income of incomes) if (account(income.clientId)) row(income.clientId).receivedCents += cents(income.amount);
+  for (const income of incomes) if (account(income.clientId)) row(income.clientId).receivedCents += cents(amountWithoutVat(income));
   let costCents = 0, directCostCents = 0;
   for (const expense of expenses) {
-    const value = cents(expense.amount);
+    const value = cents(amountWithoutVat(expense));
     costCents += value;
     if (account(expense.clientId)) { directCostCents += value; row(expense.clientId).directCostCents += value; }
   }

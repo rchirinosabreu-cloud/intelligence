@@ -2648,6 +2648,9 @@ model FinancialImportBatch {
 model FinancialRecord {
   id                 String                    @id @default(uuid())
   amount             Decimal
+  // La parte del movimiento que es IVA (3 de diciembre de 2026): cobrado en un ingreso, entregado a la DIAN en un
+  // egreso. Entra o sale de la cuenta, pero no es ingreso ni gasto de operar. `src/lib/financialVat.js`.
+  vatAmount          Decimal                   @default(0)
   category           FinancialCategory
   type               FinancialType
   section            FinancialSection?

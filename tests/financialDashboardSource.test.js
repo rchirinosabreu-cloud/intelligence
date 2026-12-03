@@ -78,7 +78,11 @@ test('getFinancialDashboard uses posted actual records as the only source of tru
             receivable: 0,
             // Préstamos (20 de octubre de 2026): reintegros que entraron y préstamos otorgados, aparte.
             loanRepayments: 0,
-            loansGranted: 0
+            loansGranted: 0,
+            // IVA (3 de diciembre de 2026): lo cobrado en facturas y lo entregado a la DIAN, aparte.
+            vatCollected: 0,
+            vatPaid: 0,
+            vatPending: 0
         }
     });
     assert.deepEqual(res.payload.cashFlow, [{
@@ -92,7 +96,9 @@ test('getFinancialDashboard uses posted actual records as the only source of tru
         // bruto no cambia: es el dinero que de verdad se movió en la cuenta.
         loansGranted: 0,
         loanRepayments: 0,
-        pauta: 0
+        pauta: 0,
+        vatCollected: 0,
+        vatPaid: 0
     }]);
     const recordWhere = calls.find(([name]) => name === 'financialRecord.findMany')[1].where;
     assert.equal(recordWhere.scenario, 'ACTUAL');
