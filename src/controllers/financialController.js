@@ -10,6 +10,7 @@ import { formatReceivableNumber } from '../services/receivableDocumentService.js
 import { isExternalReceivableDocument } from '../lib/receivableDocument.js';
 import { isCashPayment, isReceivableClosed, isRetentionPayment } from '../lib/receivableSettlement.js';
 import { accumulateCategoryDistribution } from '../services/financialRecordAllocationService.js';
+import { vatOf, vatTotals } from '../lib/financialVat.js';
 import { receivableCollectionMode, isFormalizationInstallment } from '../lib/receivableCollectionMode.js';
 import { isCollectionArchived } from '../lib/receivableArchive.js';
 import { isPayrollAddition } from '../lib/payrollAdditions.js';
@@ -406,7 +407,7 @@ export const getFinancialReceivablesLedger = async (req, res, dependencies = {})
                         account: { select: { id: true, name: true } },
                         financialRecord: {
                             select: {
-                                id: true,
+                                id: true, vatAmount: true,
                                 documents: { where: { voidedAt: null }, orderBy: { uploadedAt: 'asc' }, select: { id: true, name: true, mimeType: true, size: true } }
                             }
                         },
@@ -597,7 +598,7 @@ export const getFinancialPayrollLedger = async (req, res, dependencies = {}) => 
                                 financialRecord: {
                                     select: {
                                         id: true,
-                                        origin: true,
+                                        origin: true, vatAmount: true,
                                         documents: { where: { voidedAt: null }, orderBy: { uploadedAt: 'asc' }, select: { id: true, name: true, mimeType: true, size: true } }
                                     }
                                 }
@@ -747,12 +748,14 @@ export const getFinancialDashboard = async (req, res, dependencies = {}) => {
                     netFlow: 0,
                     // Lo prestado y lo reintegrado, mes a mes: no son gasto ni venta, y el
                     // estado de resultados los aparta (src/lib/incomeStatement.js).
-                    loansGranted: 0,
-                    loanRepayments: 0,
-                    pauta: 0
+                    loansGranted: 0, loanRepayments: 0, pauta: 0,
+                    // El IVA cobrado y el entregado a la DIAN: tampoco son venta ni gasto (`financialVat.js`).
+                    vatCollected: 0, vatPaid: 0
                 };
             }
 
+            const vatKey = type === 'INCOME' ? 'vatCollected' : 'vatPaid';
+            monthlyGroups[key][vatKey] = roundFloat(monthlyGroups[key][vatKey] + vatOf(record));
             if (type === 'INCOME') {
                 monthlyGroups[key].income = roundFloat(monthlyGroups[key].income + amount);
                 if (record.category === 'PRESTAMO') {
@@ -850,12 +853,8 @@ export const getFinancialDashboard = async (req, res, dependencies = {}) => {
         );
         // Lo que entró como reintegro de préstamos no es venta (Rodny, 20 de octubre de 2026):
         // va dentro de los ingresos registrados, pero el tablero lo dice aparte.
-        const loanRepayments = roundFloat(financialRecords
-            .filter((record) => record.type === 'INCOME' && record.category === 'PRESTAMO')
-            .reduce((sum, record) => sum + toNum(record.amount), 0));
-        const loansGranted = roundFloat(financialRecords
-            .filter((record) => record.type === 'EXPENSE' && record.category === 'PRESTAMO')
-            .reduce((sum, record) => sum + toNum(record.amount), 0));
+        const loanSum = (type) => roundFloat(financialRecords.filter((record) => record.type === type && record.category === 'PRESTAMO').reduce((sum, record) => sum + toNum(record.amount), 0));
+        const loanRepayments = loanSum('INCOME'), loansGranted = loanSum('EXPENSE');
         const sourceSummary = {
             scenario,
             totals: {
@@ -864,7 +863,8 @@ export const getFinancialDashboard = async (req, res, dependencies = {}) => {
                 netFlow: recordTotals.netFlow,
                 receivable: receivableTotal,
                 loanRepayments,
-                loansGranted
+                loansGranted,
+                ...vatTotals(financialRecords)
             }
         };
 

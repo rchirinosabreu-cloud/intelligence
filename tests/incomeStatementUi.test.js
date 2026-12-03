@@ -119,7 +119,7 @@ test('el piso del plan se nombra y lo prestado se explica', () => {
 
 test('el servidor aparta préstamos y reintegros mes a mes', () => {
     // Sin este desglose por mes la regla no podría separarlos.
-    assert.match(controllerSource, /loansGranted: 0,\s*\n\s*loanRepayments: 0/);
+    assert.match(controllerSource, /loansGranted: 0, loanRepayments: 0/);
     assert.match(controllerSource, /if \(record\.category === 'PRESTAMO'\) \{\s*\n\s*monthlyGroups\[key\]\.loanRepayments/);
     assert.match(controllerSource, /if \(record\.category === 'PRESTAMO'\) \{\s*\n\s*monthlyGroups\[key\]\.loansGranted/);
     // El flujo bruto se conserva: es el dinero que de verdad se movió en la cuenta.

@@ -51,8 +51,12 @@ export const monthlyIncomeStatement = ({ months = [], today = new Date() } = {})
     const loansGranted = num(raw.loansGranted);
     const loanRepayments = num(raw.loanRepayments);
 
-    const operatingIncome = round(income - loanRepayments);
-    const operatingExpense = round(expense - loansGranted);
+    // El IVA cobrado entra a la cuenta pero es de la DIAN, y entregárselo no es un gasto (Elisa, 3 de diciembre de 2026).
+    const vatCollected = num(raw.vatCollected);
+    const vatPaid = num(raw.vatPaid);
+
+    const operatingIncome = round(income - loanRepayments - vatCollected);
+    const operatingExpense = round(expense - loansGranted - vatPaid);
     const operatingMargin = round(operatingIncome - operatingExpense);
 
     // Sin ingreso operativo no hay porcentaje: cero diría que incumple el piso, y no se sabe.
@@ -69,6 +73,8 @@ export const monthlyIncomeStatement = ({ months = [], today = new Date() } = {})
       netFlow: round(income - expense),
       loansGranted,
       loanRepayments,
+      vatCollected,
+      vatPaid,
       operatingIncome,
       operatingExpense,
       operatingMargin,
@@ -97,8 +103,10 @@ export const incomeStatementTotals = (statement) => {
     operatingIncome: acc.operatingIncome + m.operatingIncome,
     operatingExpense: acc.operatingExpense + m.operatingExpense,
     loansGranted: acc.loansGranted + m.loansGranted,
-    loanRepayments: acc.loanRepayments + m.loanRepayments
-  }), { operatingIncome: 0, operatingExpense: 0, loansGranted: 0, loanRepayments: 0 });
+    loanRepayments: acc.loanRepayments + m.loanRepayments,
+    vatCollected: round(acc.vatCollected + (m.vatCollected || 0)),
+    vatPaid: round(acc.vatPaid + (m.vatPaid || 0))
+  }), { operatingIncome: 0, operatingExpense: 0, loansGranted: 0, loanRepayments: 0, vatCollected: 0, vatPaid: 0 });
 
   const operatingMargin = round(totals.operatingIncome - totals.operatingExpense);
   return {

@@ -6,6 +6,7 @@ import {
     FinancialDomainError,
     parseFinancialDateInput
 } from './financialRecordService.js';
+import { vatOf, vatProblem } from '../lib/financialVat.js';
 import { RETENTION_KIND, isReceivableClosed, normalizeRetentions, receivableStatusAfter, retentionsProblem } from '../lib/receivableSettlement.js';
 import { isLoanReceivable } from '../lib/receivableLoans.js';
 import { normalizeReceivableCurrency } from '../lib/receivableCurrency.js';
@@ -76,6 +77,11 @@ export const createReceivablePayment = async (prismaClient, receivableId, input 
         return { type: item.type, cents };
     });
     const retentionCents = retentions.reduce((sum, item) => sum + item.cents, 0);
+    // El IVA de la factura que vino dentro de este pago (Elisa, 3 de diciembre de 2026): entra a la cuenta con el
+    // resto, baja la deuda igual, y queda marcado en el ingreso para no contarlo como venta (`financialVat.js`).
+    const vatIssue = vatProblem(input.vatAmount, amount);
+    if (vatIssue) throw new FinancialDomainError('RECEIVABLE_PAYMENT_VAT_INVALID', vatIssue);
+    const vatCents = financialCents(Number(input.vatAmount) || 0) || 0;
     let requestId = null;
     if (input.requestId !== undefined && input.requestId !== null) {
         requestId = String(input.requestId).trim().toLowerCase();
@@ -89,7 +95,8 @@ export const createReceivablePayment = async (prismaClient, receivableId, input 
     const auditId = requestId ? `receivable-payment-request:${requestId}` : null;
     const requestFingerprint = requestId ? createHash('sha256').update(JSON.stringify({
         receivableId, actorId, amount, paidAt: paidAt.toISOString().slice(0, 10), accountId, category: requestedCategory, financialRecordId, reference, notes,
-        ...(retentions.length ? { retentions: retentions.map((item) => [item.type, item.cents]) } : {})
+        ...(retentions.length ? { retentions: retentions.map((item) => [item.type, item.cents]) } : {}),
+        ...(vatCents ? { vatCents } : {})
     })).digest('hex') : null;
 
     try {
@@ -140,6 +147,8 @@ export const createReceivablePayment = async (prismaClient, receivableId, input 
             if ((isLoan || isBeneficiary) && retentions.length) {
                 throw new FinancialDomainError('RECEIVABLE_RETENTION_INVALID', 'El reintegro de un préstamo no lleva retenciones.');
             }
+            if (vatCents && (isLoan || isBeneficiary)) throw new FinancialDomainError('RECEIVABLE_PAYMENT_VAT_INVALID', 'El reintegro de un préstamo no lleva IVA.');
+            if (vatCents && financialRecordId) throw new FinancialDomainError('RECEIVABLE_PAYMENT_VAT_INVALID', 'Este pago usa un ingreso que ya estaba en Movimientos: el IVA se escribe en ese movimiento.');
             const category = isLoan ? 'PRESTAMO' : isBeneficiary ? 'FINANCIAL' : requestedCategory;
             if (isBeneficiary && financialRecordId) throw incompatibleRecord();
             if (!isLoan && !isBeneficiary && !financialRecordId && !PAYMENT_CATEGORIES.has(category)) {
@@ -209,6 +218,7 @@ export const createReceivablePayment = async (prismaClient, receivableId, input 
                 financialRecord = await tx.financialRecord.create({
                     data: {
                         amount,
+                        vatAmount: financialAmountFromCents(vatCents),
                         category,
                         type: 'INCOME',
                         section: isLoan || isBeneficiary ? 'FINANCING' : 'REVENUE',
@@ -358,7 +368,10 @@ export const updateReceivablePayment = async (prismaClient, paymentId, input = {
     if (reason.length > REVERSAL_REASON_MAX) {
         throw new FinancialDomainError('RECEIVABLE_PAYMENT_EDIT_REASON_TOO_LONG', `El motivo admite como máximo ${REVERSAL_REASON_MAX} caracteres.`);
     }
-    const touchesMoney = wantsAmount || wantsDate || wantsAccount;
+    const wantsVat = input.vatAmount !== undefined && input.vatAmount !== null;
+    const vatIssue = wantsVat ? vatProblem(input.vatAmount === '' ? 0 : input.vatAmount) : null;
+    if (vatIssue) throw new FinancialDomainError('RECEIVABLE_PAYMENT_VAT_INVALID', vatIssue);
+    const touchesMoney = wantsAmount || wantsDate || wantsAccount || wantsVat;
     if (touchesMoney && !reason) {
         throw new FinancialDomainError('RECEIVABLE_PAYMENT_EDIT_REASON_REQUIRED', 'Explica por qué se corrige el valor, la fecha o la cuenta: queda en la bitácora.');
     }
@@ -455,6 +468,11 @@ export const updateReceivablePayment = async (prismaClient, paymentId, input = {
             if (isCash && record && record.origin === 'SYSTEM') {
                 const recordData = {};
                 if (wantsAmount) recordData.amount = financialAmountFromCents(nextCents);
+                // El IVA sigue dentro del ingreso: nunca puede quedar mayor que lo que entró.
+                const nextVatCents = wantsVat ? financialCents(Number(input.vatAmount) || 0) || 0 : financialCents(vatOf(record)) || 0;
+                if (nextVatCents > nextCents) throw new FinancialDomainError('RECEIVABLE_PAYMENT_VAT_INVALID', 'El IVA no puede ser mayor que el valor que entró. Corrige también el IVA.');
+                if (wantsVat && nextVatCents && (isLoanReceivable(receivable) || receivable.kind === 'BENEFICIARIO')) throw new FinancialDomainError('RECEIVABLE_PAYMENT_VAT_INVALID', 'El reintegro de un préstamo no lleva IVA.');
+                if (wantsVat && nextVatCents !== (financialCents(vatOf(record)) || 0)) recordData.vatAmount = financialAmountFromCents(nextVatCents);
                 if (newDate) { recordData.date = newDate.date; recordData.year = newDate.year; recordData.month = newDate.month; }
                 if (newAccountId) recordData.accountId = newAccountId;
                 if (wantsReference) recordData.reference = normalizeText(input.reference);
