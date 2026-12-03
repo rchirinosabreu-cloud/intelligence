@@ -55,16 +55,6 @@ export default function PayableDialog({ open, payable, thirdParties = [], saving
         {!payable && thirdParties.length === 0 && <p className="text-xs text-zinc-500">Todavía no hay terceros: crea el primero con «Nuevo tercero».</p>}
       </div>
       <label className="block space-y-1.5 text-sm"><span className="block">Concepto</span><input required className={field} value={form.concept} maxLength={300} onChange={(event) => set({ concept: event.target.value })} placeholder="Ej.: Arriendo de octubre" /></label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block space-y-1.5 text-sm"><span className="block">Categoría del gasto</span><Select required disabled={saving || draft.conflict} className={field} value={form.category} onChange={(event) => set({ category: event.target.value })}>{PAYABLE_CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>
-        <label className="block space-y-1.5 text-sm"><span className="block">Valor</span><MoneyInput required className={field} min="0.01" value={form.amount} onChange={(amount) => set({ amount })} /></label>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block space-y-1.5 text-sm"><span className="block">Llegó el</span><BrainDatePicker required disabled={saving || draft.conflict} className={field} value={form.receivedAt} onChange={(receivedAt) => set({ receivedAt })} ariaLabel="Fecha en que llegó el documento" /></label>
-        <label className="block space-y-1.5 text-sm"><span className="block">Vence el <span className="text-zinc-400">(opcional)</span></span><BrainDatePicker disabled={saving || draft.conflict} className={field} value={form.dueDate} onChange={(dueDate) => set({ dueDate })} ariaLabel="Fecha de vencimiento" isClearable /></label>
-      </div>
-      <label className="block space-y-1.5 text-sm"><span className="block">Número del documento <span className="text-zinc-400">(opcional)</span></span><input className={field} value={form.documentNumber} maxLength={60} onChange={(event) => set({ documentNumber: event.target.value })} placeholder="Factura o cuenta de cobro del tercero" /></label>
-      <label className="block space-y-1.5 text-sm"><span className="block">Notas <span className="text-zinc-400">(opcional)</span></span><textarea className={field} rows={2} maxLength={500} value={form.notes} onChange={(event) => set({ notes: event.target.value })} /></label>
       {!payable && <div className="space-y-1.5 text-sm" data-payable-file>
         <span className="block">Documento del tercero <span className="text-zinc-400">(opcional)</span></span>
         <input ref={fileInput} type="file" className="sr-only" accept={FINANCIAL_DOCUMENT_ACCEPT} aria-label="Documento del tercero"
@@ -76,6 +66,16 @@ export default function PayableDialog({ open, payable, thirdParties = [], saving
         <p className="text-xs text-zinc-500">PDF, JPG o PNG, hasta 25 MB. Después puedes subir más en la propia cuenta.</p>
         {fileProblem && <p role="alert" className="text-xs text-destructive brain-destructive-text">{fileProblem}</p>}
       </div>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block space-y-1.5 text-sm"><span className="block">Categoría del gasto</span><Select required disabled={saving || draft.conflict} className={field} value={form.category} onChange={(event) => set({ category: event.target.value })}>{PAYABLE_CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>
+        <label className="block space-y-1.5 text-sm"><span className="block">Valor</span><MoneyInput required className={field} min="0.01" value={form.amount} onChange={(amount) => set({ amount })} /></label>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block space-y-1.5 text-sm"><span className="block">Llegó el</span><BrainDatePicker required disabled={saving || draft.conflict} className={field} value={form.receivedAt} onChange={(receivedAt) => set({ receivedAt })} ariaLabel="Fecha en que llegó el documento" /></label>
+        <label className="block space-y-1.5 text-sm"><span className="block">Vence el <span className="text-zinc-400">(opcional)</span></span><BrainDatePicker disabled={saving || draft.conflict} className={field} value={form.dueDate} onChange={(dueDate) => set({ dueDate })} ariaLabel="Fecha de vencimiento" isClearable /></label>
+      </div>
+      <label className="block space-y-1.5 text-sm"><span className="block">Número del documento <span className="text-zinc-400">(opcional)</span></span><input className={field} value={form.documentNumber} maxLength={60} onChange={(event) => set({ documentNumber: event.target.value })} placeholder="Factura o cuenta de cobro del tercero" /></label>
+      <label className="block space-y-1.5 text-sm"><span className="block">Notas <span className="text-zinc-400">(opcional)</span></span><textarea className={field} rows={2} maxLength={500} value={form.notes} onChange={(event) => set({ notes: event.target.value })} /></label>
       {shown && <p role="alert" className="text-sm text-destructive brain-destructive-text">{shown}</p>}
       </fieldset>
       <DialogFooter><button type="button" disabled={saving} className="min-h-11 rounded-lg px-4 text-sm" onClick={onClose}>Cancelar</button><button type="submit" disabled={saving || draft.conflict} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? 'Guardando…' : payable ? 'Guardar cambios' : 'Registrar cuenta'}</button></DialogFooter>
