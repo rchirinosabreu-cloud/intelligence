@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { shortDate } from '@/lib/clientOperations';
 
-const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
+const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold sm:min-h-9 sm:px-3 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 
 export function ContractContinuitySummary({ client }) {
   const contract = client.contract;

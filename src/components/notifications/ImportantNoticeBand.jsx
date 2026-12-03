@@ -57,7 +57,9 @@ const NoticeButton = ({ primary = false, className, ...props }) => (
   <button
     type="button"
     className={cn(
-      'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-60',
+      // En celular conservan los 44 px de alto para el dedo; en computador van más bajos y angostos para que las acciones
+      // de un aviso quepan en una sola línea (Rodny, 3 de diciembre de 2026).
+      'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-60 sm:min-h-9 sm:px-3',
       primary ? 'brain-notice-primary' : 'brain-notice-ghost',
       className
     )}
@@ -302,7 +304,7 @@ function NoticeBody({ notice, leaving = false, onDecided, onRefresh, onHeightCha
                     Archivar
                   </NoticeButton>
                 )}
-                {noticeAllows(notice, 'acknowledge') && notice.kind !== 'OPERACION_CICLO' && <NoticeButton disabled={busy} data-notice-action="acknowledge" onClick={() => decide('acknowledge', {}, isCycle ? 'Revisión anotada' : 'Aviso recibido')}>{isCycle ? 'Ya la revisé' : 'Recibido'}</NoticeButton>}
+                {noticeAllows(notice, 'acknowledge') && notice.kind !== 'OPERACION_CICLO' && (!isOperational || notice.acknowledge) && <NoticeButton disabled={busy} data-notice-action="acknowledge" onClick={() => decide('acknowledge', {}, isCycle ? 'Revisión anotada' : notice.informed ? 'Aviso cerrado para ti' : 'Aviso recibido')}>{isCycle ? 'Ya la revisé' : notice.informed ? 'Enterado' : 'Recibido'}</NoticeButton>}
                 {isOperational && notice.continuity && <ContractContinuityDecision clientId={notice.continuity.clientId}
                   clientName={notice.label.split(' · ').slice(1).join(' · ')} onDecided={onDecided}
                   contract={{ id: notice.continuity.contractId, endDate: notice.continuity.endDate, updatedAt: notice.continuity.expectedUpdatedAt }} />}
