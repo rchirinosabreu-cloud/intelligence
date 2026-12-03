@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import DraftNotice from '@/components/ui/DraftNotice';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { StartFromAnother } from './QuotationBase';
 
 // Quien edita renueva su turno cada 8 segundos y ahí se entera de quién mira. Quien mira pregunta cada 3, que es
 // lo que tarda en ver un cambio de la otra persona.
@@ -79,5 +80,6 @@ export function QuotationFormNotices({ lock, draft, disabled }) {
             <span role="status">{copy.inheritedFrom ? `Sigues desde donde iba ${firstName(copy.inheritedFrom)}. ` : ''}{copy.status === 'saving' ? 'Guardando…' : 'Cambios guardados automáticamente.'} El cliente no los ve hasta que guardes o emitas.</span>
             <button type="button" disabled={disabled} onClick={draft.discard} className={`${link} text-destructive brain-destructive-text`}>Descartar cambios</button>
         </div> : <DraftNotice draft={draft} disabled={disabled} />}
+        {lock.startFrom && !draft.conflict && <StartFromAnother onStart={lock.startFrom} disabled={disabled} />}
     </div>;
 }
