@@ -38,7 +38,7 @@ export async function setContractContinuity(db, clientId, input, actorUserId, { 
             await tx.clientContractDecision.create({ data: { clientId, contractId: contract.id, decision: input.decision,
                 previousDecision: contract.renewalDecision, endDate: contract.endDate, actorId: actor.id, actorName: actor.name, note: note || null, createdAt: now } });
             if (input.decision === 'NO_RENOVAR') {
-                const subjectIds = ['RENOVACION', 'CONTINUIDAD'].map(kind => `OP:${clientId}:${kind}:${contract.id}`);
+                const subjectIds = [...['RENOVACION', 'CONTINUIDAD'].map(kind => `OP:${clientId}:${kind}:${contract.id}`), `OP:${clientId}:RENOVACION:${contract.id}:VENCIDO`];
                 await tx.importantNotice.updateMany({ where: { subjectId: { in: subjectIds }, kind: { in: ['OPERACION_RENOVACION', 'OPERACION_CONTINUIDAD'] }, resolvedAt: null },
                     data: { resolvedAt: now, decidedAt: now, resolution: 'NO_RENOVAR' } });
                 // El histórico permanece. Solo el recordatorio ya resuelto de esta cuenta deja de contar como pendiente.
@@ -49,7 +49,7 @@ export async function setContractContinuity(db, clientId, input, actorUserId, { 
                     data: { isRead: true, readAt: now } });
             } else {
                 // Reabrir requiere otra decisión expresa. Al leer se comprueba si el aviso vuelve a corresponder hoy.
-                await tx.importantNotice.updateMany({ where: { subjectId: { in: ['RENOVACION', 'CONTINUIDAD'].map(kind => `OP:${clientId}:${kind}:${contract.id}`) }, resolution: 'NO_RENOVAR' },
+                await tx.importantNotice.updateMany({ where: { subjectId: { in: [...['RENOVACION', 'CONTINUIDAD'].map(kind => `OP:${clientId}:${kind}:${contract.id}`), `OP:${clientId}:RENOVACION:${contract.id}:VENCIDO`] }, resolution: 'NO_RENOVAR' },
                     data: { resolution: 'YA_ATENDIDO' } });
             }
             return { ok: true, slug: client.slug, decision: input.decision };

@@ -99,3 +99,17 @@ test('sin contrato activo iniciado no se propone un riesgo de continuidad autom�
   c.contracts[0].status='ACTIVO';c.contracts[0].startDate='2026-12-01';
   assert.ok(!plan(c,'2026-11-06',{riskOn:'2026-11-20'}).some(n=>n.kind==='OPERACION_CONTINUIDAD'));
 });
+
+test('quien solo se informa cierra con «Enterado» la renovación y la continuidad; el contrato vencido vuelve y ya no se cierra así', () => {
+  // Kamila (2 de diciembre de 2026): «me sirve de notificación pero no soy yo la directamente responsable».
+  const upcoming = plan(client(), '2026-11-20').find(n => n.kind === 'OPERACION_RENOVACION');
+  assert.equal(upcoming.subjectId, 'OP:c:RENOVACION:k');
+  assert.equal(notices.operationalNoticeAcknowledges(upcoming), true);
+  const expired = plan(client(), '2026-12-16').find(n => n.kind === 'OPERACION_RENOVACION');
+  assert.equal(expired.subjectId, 'OP:c:RENOVACION:k:VENCIDO', 'otro asunto: el acuse anterior no lo tapa');
+  assert.equal(notices.operationalNoticeAcknowledges(expired), false);
+  const risk = plan(client(), '2026-11-06', { riskOn: '2026-11-06' }).find(n => n.kind === 'OPERACION_CONTINUIDAD');
+  assert.equal(notices.operationalNoticeAcknowledges(risk), true);
+  const start = { kind: 'OPERACION_INICIO', subjectId: 'OP:c:INICIO:p' };
+  assert.equal(notices.operationalNoticeAcknowledges(start), false, 'lo que pide una acción de su responsable no se cierra con un acuse');
+});

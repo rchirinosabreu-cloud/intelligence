@@ -16,8 +16,8 @@ export const NOTICE_RESPONSE_POLICIES = Object.freeze({
   PARRILLA_SIN_PUBLICAR: policy('PLAN', 'ContentItem / SocialPublication', ['open', 'snooze'], 'Revisar publicaciones', 'Se retira cuando las piezas pendientes figuran publicadas en la parrilla.'),
   PARRILLA_RESUMEN: policy('PLAN', 'ContentItem / SocialPublication', ['open', 'snooze'], 'Revisar parrillas', 'Cada cuenta sale del resumen al resolver sus publicaciones pendientes.'),
   OPERACION_INICIO: operation('ProjectOperation', 'Revisar alcance', 'La revisión del proyecto se guarda en su ficha operativa.'),
-  OPERACION_CONTINUIDAD: operation('ClientContract / ClientSuspension / AccountsReceivable', 'Revisar continuidad', 'La continuidad se comprueba en el contrato y la situación administrativa de la cuenta.', ['open', 'continuity', 'snooze']),
-  OPERACION_RENOVACION: operation('ClientContract', 'Registrar renovación', 'La renovación se registra en la ficha. Si el cliente no continúa, confirma esa decisión aquí.', ['open', 'renew', 'continuity', 'snooze']),
+  OPERACION_CONTINUIDAD: operation('ClientContract / ClientSuspension / AccountsReceivable', 'Revisar continuidad', 'La continuidad se comprueba en el contrato y la situación administrativa de la cuenta. «Enterado» cierra este aviso solo para ti; no confirma nada.', ['open', 'continuity', 'acknowledge', 'snooze']),
+  OPERACION_RENOVACION: operation('ClientContract', 'Registrar renovación', 'La renovación se registra en la ficha. Si el cliente no continúa, confirma esa decisión aquí. «Enterado» cierra este aviso solo para ti; la renovación sigue pendiente.', ['open', 'renew', 'continuity', 'acknowledge', 'snooze']),
   OPERACION_SUSPENSION: operation('ClientSuspension', 'Revisar suspensión', '«Recibido» confirma que viste la suspensión; no la levanta ni cierra pendientes.', ['open', 'acknowledge', 'snooze']),
   OPERACION_REACTIVACION: operation('ClientSuspension', 'Revisar reactivación', '«Recibido» confirma que viste la reactivación; no declara el trabajo cumplido.', ['open', 'acknowledge', 'snooze']),
   // Mitad de ciclo y aviso del cierre: abrirlos es un acuse personal (REVISADO) que cierra la banda. El del día del corte

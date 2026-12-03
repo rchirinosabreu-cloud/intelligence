@@ -115,6 +115,7 @@ export const noticeTraceDescription = (eventType, metadata = {}, { actor = 'Algu
         case NOTICE_TRACE_EVENTS.SNOOZED: return `${actor} pospuso el aviso de ${who} ${SNOOZE_PHRASES[meta.option] || 'para más tarde'}.`;
         case NOTICE_TRACE_EVENTS.CLOSED:
             if (meta.outcome === 'PERDIDO') return `${actor} registró que el cliente no aprobó la oportunidad ${who}.`;
+            if (meta.outcome === 'ENTERADO') return `${actor} quedó enterado del aviso de ${who} y lo cerró para sí; el asunto sigue abierto en su registro.`;
             if (meta.outcome === 'RECIBIDO') return `${actor} confirmó que recibió el aviso operativo de ${who}.`;
             if (meta.outcome === 'REVISADO') return `${actor} anotó desde la banda que revisó ${who}.`;
             if (meta.outcome === 'ARCHIVAR') return `${actor} archivó ${who} desde el aviso.`;
