@@ -42,14 +42,20 @@ export function useFormDraft({ scope, initial, fingerprint = null, open = true, 
     const previous = current.current;
     // También detiene efectos de editores hijos mientras la persona decide qué copia conservar.
     if (previous.identity !== latestIdentity.current || previous.conflict || !previous.ready) return;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const nextForm = typeof update === 'function' ? update(clone(previous.form)) : update;
-    if (JSON.stringify(nextForm) === JSON.stringify(previous.form)) return;
-    if (automatic && isAutomaticBaseline(previous)) { publish({ ...previous, form: nextForm, baseline: clone(nextForm) }); return; }
-    const changed = JSON.stringify(nextForm) !== JSON.stringify(previous.baseline);
+    // Un cambio automático también mueve el punto de partida: lo que la pantalla completa sola (costos del
+    // catálogo, términos sugeridos) no es trabajo de la persona, ni en un formulario intacto ni sobre uno recuperado.
+    const nextBaseline = !automatic ? previous.baseline
+      : typeof update === 'function' ? update(clone(previous.baseline))
+      : isAutomaticBaseline(previous) ? clone(nextForm) : previous.baseline;
+    if (same(nextForm, previous.form) && same(nextBaseline, previous.baseline)) return;
+    const changed = !same(nextForm, nextBaseline);
+    const hadDraft = previous.saved || previous.restored || previous.unavailable;
     const ok = previous.ready && (changed
       ? saveFormDraft(local(), previous.userId, previous.scope, nextForm, { fingerprint: previous.fingerprint })
-      : clearFormDraft(local(), previous.userId, previous.scope));
-    publish({ ...previous, form: nextForm, saved: changed && ok, unavailable: changed && !ok });
+      : (!hadDraft || clearFormDraft(local(), previous.userId, previous.scope)));
+    publish({ ...previous, form: nextForm, baseline: nextBaseline, saved: changed && ok, unavailable: changed && !ok, restored: previous.restored && changed });
   }, [publish]);
   const clear = useCallback(() => {
     const previous = current.current;

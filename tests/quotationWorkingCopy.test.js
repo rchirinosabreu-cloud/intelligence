@@ -79,7 +79,8 @@ test('la pantalla espera el turno, mira en vivo sin tocar su borrador y guarda s
     const hook = read('components/modules/Quotations/useQuotationFormDraft.js');
     assert.match(hook, /if \(!isEditing \|\| !editLock\.checked\) return;/);
     assert.match(hook, /fingerprint: 'live', restore: false/);
-    assert.match(hook, /setDraftForm\(\(\) => restoreFormFields\(base, copy\.form\)\)/);
+    assert.match(hook, /setRawForm\(\(\) => restoreFormFields\(base, copy\.form\)\)/);
+    assert.match(hook, /isEditing && \(locked \|\| !touched\.current\) \? \{ \.\.\.options, automatic: true \} : options/, 'sin tocar nada, o solo mirando, no hay cambios de la persona');
     const autosave = read('components/modules/Quotations/useQuotationWorkingCopy.js');
     assert.match(autosave, /lock\.checked && !lock\.lockedBy && draft\.ready && !draft\.conflict/);
     const notices = read('components/modules/Quotations/QuotationEditLock.jsx');

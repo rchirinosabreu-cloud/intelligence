@@ -40,14 +40,16 @@ const uploadedFiles = new Map((saved.attachments || []).map(file => [file.id, fi
 window.fetch = async (input, config = {}) => {
   const path = new URL(String(input), location.origin).pathname;
   if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !/\/(lock|working-copy)$/.test(path)) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
-  let data = saved, status = 200;
+  // `?catalog=1`: el primer servicio viene del catálogo sin sus costos, como una cotización real; la pantalla los completa sola.
+  const withCatalog = new URLSearchParams(location.search).has('catalog');
+  let data = withCatalog ? { ...saved, items: saved.items.map((item, index) => index ? item : { ...item, serviceId: 'svc-muestra' }) } : saved, status = 200;
   try {
     if (path.endsWith('/api/quotations/files') && config.method === 'POST') {
       const file = config.body.get('file');
       const row = { id: `adj-${uploadedFiles.size + 1}`, name: file.name, size: file.size, mimeType: file.type || 'application/octet-stream', url: `/api/quotations/local/files/adj-${uploadedFiles.size + 1}` };
       uploadedFiles.set(row.id, row); data = row; status = 201;
     }
-    else if (path.endsWith('/catalog')) data = [];
+    else if (path.endsWith('/catalog')) data = withCatalog ? [{ id: 'svc-muestra', name: 'Servicio de muestra', category: 'Web', valor_neto: 1000000, costo_real_estimado: 400000 }] : [];
     // Turno de edición: `?lockedBy=Nombre` simula que otra persona tiene abierta la cotización hasta «Tomar el control»;
     // `?watchers=Ana,Luis` simula quién mira. La copia de trabajo vive en sessionStorage (`quotation-wc`).
     else if (path.endsWith('/lock')) {

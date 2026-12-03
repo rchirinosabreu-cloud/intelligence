@@ -124,6 +124,30 @@ test('initialize detecta la revisión cargada y commit/clear retiran el conflict
     assert.equal(s.getItem(formDraftKey('ana', 'quotation:one')), null);
   }, { defer: true });
 });
+// Rodny, 2 de diciembre de 2026: «¿por qué apenas entro en una cotización aparece esto? ni siquiera he movido o tocado nada».
+test('lo que la pantalla completa sola no es un cambio de la persona, ni sobre un borrador recuperado', async () => {
+  await withDraft(async ({ render, state, s }) => {
+    await render();
+    const fill = form => ({ ...form, total: 99 });
+    await act(async () => state()[1](fill, { automatic: true }));
+    assert.equal(state()[0].total, 99);
+    assert.equal(state()[2].saved, false, 'abrir sin tocar no deja cambios pendientes');
+    assert.equal(s.getItem(formDraftKey('ana', 'quotation:one')), null);
+    await act(async () => state()[1](form => ({ ...form, name: 'Escrito por la persona' })));
+    assert.equal(state()[2].saved, true);
+    await act(async () => state()[1](form => ({ ...form, total: 120 }), { automatic: true }));
+    assert.equal(state()[2].saved, true, 'un cálculo posterior no borra lo que la persona escribió');
+    await act(async () => state()[2].discard());
+    assert.deepEqual([state()[0].name === 'Escrito por la persona', state()[0].total], [false, 120], 'descartar vuelve a lo guardado con lo calculado');
+    // Un borrador viejo que solo traía lo que la pantalla completó sola deja de contar al abrir.
+    saveFormDraft(s, 'ana', 'quotation:one', { ...state()[0], total: 150 }, { fingerprint: 'v9' });
+    await act(async () => state()[2].initialize({ ...state()[0] }, { fingerprint: 'v9' }));
+    assert.equal(state()[2].saved, true);
+    await act(async () => state()[1](form => ({ ...form, total: 150 }), { automatic: true }));
+    assert.equal(state()[2].saved, false);
+    assert.equal(s.getItem(formDraftKey('ana', 'quotation:one')), null);
+  });
+});
 test('cambiar de identidad bloquea el efecto del editor antes de cargar el nuevo registro', async () => {
   await withDraft(async ({ render, state, s }) => {
     await render();
