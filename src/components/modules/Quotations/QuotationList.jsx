@@ -34,6 +34,7 @@ import { toast } from 'react-hot-toast';
 import { QuotationEmailDialog } from './QuotationSendEmail';
 import { UseAsBaseButton, UseAsBaseDialog } from './QuotationBase';
 import { RejectedBadge, RejectQuotationButton, RejectQuotationDialog, ReopenQuotationButton } from './QuotationReject';
+import { QuotationReviewDialog, ReviewBadge, ReviewButton } from './QuotationInternalReview';
 import { DeleteQuotationButton, DeleteQuotationDialog, RestoreQuotationButton, useQuotationTrashAccess } from './QuotationTrash';
 
 // Comercial registra la aprobación (punto 3 de la solicitud de Elisa, 29 de octubre de 2026): el cliente aprobó por
@@ -210,6 +211,7 @@ const QuotationList = () => {
     const [emailing, setEmailing] = useState(null);
     const [rejecting, setRejecting] = useState(null);
     const [basing, setBasing] = useState(null);
+    const [reviewing, setReviewing] = useState(null);
     const whatsAppQuotation = async (quotation) => {
         const link = `${window.location.origin}/cotizaciones/ver/${quotation.uuid_slug}`;
         const url = whatsAppLink(quotation.client_phone, proposalWhatsAppText({ consecutive: quotation.consecutive, clientName: quotation.client_name, clientCompany: quotation.client_company, link, issuerName: !agency.originalBrand ? agency.name : undefined }));
@@ -364,6 +366,7 @@ const QuotationList = () => {
                                                     <CheckCircle2 className="w-3 h-3" /> Activa
                                                 </span>
                                             )}
+                                            <ReviewBadge quotation={q} />
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right">
                                             {q.status === 'ELIMINADA' ? (
@@ -408,6 +411,7 @@ const QuotationList = () => {
                                                     <Copy className="w-4 h-4" />
                                                 </button>
                                                 <UseAsBaseButton quotation={q} onOpen={setBasing} />
+                                                <ReviewButton quotation={q} onOpen={setReviewing} />
                                                 {['BORRADOR', 'ACTIVA'].includes(q.status) && <RejectQuotationButton quotation={q} onOpen={setRejecting} />}
                                                 {!['BORRADOR', 'ELIMINADA'].includes(q.status) && (
                                                     <button
@@ -451,6 +455,7 @@ const QuotationList = () => {
             </Card>
             {approving && <RegisterApprovalDialog quotation={approving} onClose={() => setApproving(null)} />}
             {basing && <UseAsBaseDialog quotation={basing} onClose={() => setBasing(null)} onChoose={(quotationBase) => navigateFrom('/cotizaciones/nueva', { state: { quotationBase } })} />}
+            {reviewing && <QuotationReviewDialog quotationId={reviewing.id} onClose={() => setReviewing(null)} />}
             {rejecting && <RejectQuotationDialog quotation={rejecting} onClose={() => setRejecting(null)} />}
             {emailing && <QuotationEmailDialog quotation={emailing} onClose={() => setEmailing(null)} />}
             {deleting && <DeleteQuotationDialog quotation={deleting} onClose={() => setDeleting(null)} />}

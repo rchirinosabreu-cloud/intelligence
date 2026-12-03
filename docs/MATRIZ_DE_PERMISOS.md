@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **619 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **624 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -492,6 +492,10 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/quotations/:id/accept` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/:id/email-draft` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/:id/files/:fileId` | Sesión | cotizaciones | módulo cotizaciones |
+| DELETE | `/quotations/:id/internal-review` | Sesión | cotizaciones | módulo cotizaciones |
+| GET | `/quotations/:id/internal-review` | Sesión | cotizaciones | módulo cotizaciones |
+| POST | `/quotations/:id/internal-review` | Sesión | cotizaciones | módulo cotizaciones |
+| POST | `/quotations/:id/internal-review/answer` | Sesión | cotizaciones | módulo cotizaciones |
 | DELETE | `/quotations/:id/lock` | Sesión | cotizaciones | módulo cotizaciones |
 | POST | `/quotations/:id/lock` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/:id/pdf` | Sesión | cotizaciones | módulo cotizaciones |
@@ -510,6 +514,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/quotations/public/:uuid_slug/accept` | Enlace de la cotización compartida | cotizaciones | — |
 | GET | `/quotations/public/:uuid_slug/files/:fileId` | Enlace de la cotización compartida | cotizaciones | — |
 | POST | `/quotations/review` | Sesión | cotizaciones | módulo cotizaciones |
+| GET | `/quotations/reviewers` | Sesión | cotizaciones | módulo cotizaciones |
 | GET | `/quotations/trash-access` | Sesión | cotizaciones | módulo cotizaciones |
 | POST | `/recognitions/:id/acknowledge` | Sesión | completo | — |
 | POST | `/recognitions/claim` | Sesión | completo | — |

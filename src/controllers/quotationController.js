@@ -72,6 +72,7 @@ import {
 } from '../services/quotationAcceptanceService.js';
 import { startFormalization } from '../services/projectFormalizationService.js';
 import { REJECTED_QUOTATION_STATUS, rejectQuotation, reopenQuotation } from '../services/quotationRejectionService.js';
+import { answerQuotationReview, cancelQuotationReview, quotationReviewers, readQuotationReview, requestQuotationReview, reviewAfterEdit } from '../services/quotationInternalReviewService.js';
 import { DELETED_QUOTATION_STATUS, canTrashQuotations, deleteQuotation, restoreQuotation } from '../services/quotationTrashService.js';
 
 // Una cotización aprobada abre su formalización (punto 3 de la solicitud de Elisa, 29 de octubre de 2026): ficha del
@@ -393,7 +394,8 @@ export const updateQuotation = async (req, res) => {
                 tax_amount: totals.taxAmount,
                 total_amount: totals.totalAmount,
                 terms_and_conditions: termsWithProposalPayments(final_terms, Boolean(proposalDetails?.paymentPlans?.length)),
-                ...buildQuotationValidityUpdate(existing, targetStatus)
+                ...buildQuotationValidityUpdate(existing, targetStatus),
+                ...reviewAfterEdit(existing)
             }
         });
 
@@ -717,3 +719,8 @@ export const releaseQuotationLockHandler = rejectionHandler(req => releaseQuotat
 export const reviewQuotationHandler = rejectionHandler(req => reviewQuotation(prisma, { quotation: req.body?.quotation, notes: req.body?.notes, quotationId: req.body?.quotationId || null }), 'Bria no pudo revisar la propuesta.');
 export const rejectQuotationHandler = rejectionHandler(req => rejectQuotation(prisma, req.params.id, { reason: req.body?.reason }, req.user), 'No pudimos marcar la cotización como rechazada.');
 export const reopenQuotationHandler = rejectionHandler(req => reopenQuotation(prisma, req.params.id, req.user), 'No pudimos reabrir la cotización.');
+export const listQuotationReviewersHandler = rejectionHandler(async req => ({ reviewers: await quotationReviewers(prisma, req.user) }), 'No pudimos leer el equipo.');
+export const requestQuotationReviewHandler = rejectionHandler(req => requestQuotationReview(prisma, req.params.id, { reviewerId: req.body?.reviewerId, note: req.body?.note }, req.user), 'No pudimos pedir la revisión.');
+export const answerQuotationReviewHandler = rejectionHandler(req => answerQuotationReview(prisma, req.params.id, { approved: req.body?.approved === true, note: req.body?.note }, req.user), 'No pudimos guardar la respuesta.');
+export const cancelQuotationReviewHandler = rejectionHandler(req => cancelQuotationReview(prisma, req.params.id, req.user), 'No pudimos retirar el pedido.');
+export const readQuotationReviewHandler = rejectionHandler(req => readQuotationReview(prisma, req.params.id, req.user), 'No pudimos leer la revisión.');

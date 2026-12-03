@@ -3423,6 +3423,17 @@ model Quotation {
   rejected_by_name     String?
   rejected_reason      String?
   rejected_status      String?
+  // Revisión interna (3 de diciembre de 2026): PEDIDA, APROBADA (para enviar) o CAMBIOS. No frena nada.
+  review_status            String?
+  review_requested_at      DateTime? @db.Timestamptz()
+  review_requested_by_id   String?
+  review_requested_by_name String?
+  review_reviewer_id       String?
+  review_reviewer_name     String?
+  review_note              String?
+  review_answer            String?
+  review_answered_at       DateTime? @db.Timestamptz()
+  review_edited_after      Boolean   @default(false)
   lead_id              String?
   lead                 CrmLead?               @relation("QuotationLead", fields: [lead_id], references: [id])
 
