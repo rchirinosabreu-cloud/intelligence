@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Select from '@/components/ui/Select';
 import MoneyInput from '@/components/ui/MoneyInput';
 import { BrainDatePicker } from '@/components/ui/BrainDatePicker';
@@ -6,10 +6,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PAYABLE_CATEGORY_OPTIONS, payableProblem, thirdPartyKindLabel } from '@/lib/accountsPayable';
 import { useFormDraft } from '@/hooks/useFormDraft';
 import DraftNotice from '@/components/ui/DraftNotice';
+import { Paperclip, X } from '@/components/ui/icons';
+import { FINANCIAL_DOCUMENT_ACCEPT, financialDocumentProblem } from '@/lib/financialDocumentsClient';
 
 // Una cuenta por pagar (Rodny, 20 de octubre de 2026): el documento que llegó de un tercero —factura,
-// cuenta de cobro, recibo— con su valor, su fecha y su vencimiento. El soporte se adjunta después,
-// en la propia cuenta.
+// cuenta de cobro, recibo— con su valor, su fecha y su vencimiento. El soporte se puede subir aquí mismo
+// al registrarla (Elisa, 3 de diciembre de 2026: «no tengo dónde cargar el documento que me envió») o
+// después, en la propia cuenta.
 const field = 'min-h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 disabled:opacity-70 dark:border-white/10 dark:bg-zinc-950 dark:text-white';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const day = (value) => (value ? String(value).slice(0, 10) : '');
@@ -26,13 +29,16 @@ export default function PayableDialog({ open, payable, thirdParties = [], saving
     if (!payable && defaultThirdPartyId) setForm(current => ({ ...current, thirdPartyId: defaultThirdPartyId }));
   }, [payable, defaultThirdPartyId, setForm]);
   const [problem, setProblem] = useState('');
+  const [file, setFile] = useState(null);
+  const [fileProblem, setFileProblem] = useState('');
+  const fileInput = useRef(null);
   const set = (patch) => { setProblem(''); setForm((current) => ({ ...current, ...patch })); };
   const submit = (event) => {
     event.preventDefault();
     if (saving || draft.conflict) return;
     const found = payableProblem(form);
     if (found) { setProblem(found); return; }
-    onSubmit({ ...form, amount: Number(form.amount) }, draft.clear);
+    onSubmit({ ...form, amount: Number(form.amount) }, draft.clear, file);
   };
   const shown = problem || error;
   return <Dialog open={open} onOpenChange={(next) => !next && !saving && onClose()}><DialogContent data-payable-dialog className="max-h-[90vh] overflow-y-auto sm:max-w-lg dark:bg-zinc-900" onOpenAutoFocus={(event) => { event.preventDefault(); event.currentTarget.focus(); }}>
@@ -59,6 +65,17 @@ export default function PayableDialog({ open, payable, thirdParties = [], saving
       </div>
       <label className="block space-y-1.5 text-sm"><span className="block">Número del documento <span className="text-zinc-400">(opcional)</span></span><input className={field} value={form.documentNumber} maxLength={60} onChange={(event) => set({ documentNumber: event.target.value })} placeholder="Factura o cuenta de cobro del tercero" /></label>
       <label className="block space-y-1.5 text-sm"><span className="block">Notas <span className="text-zinc-400">(opcional)</span></span><textarea className={field} rows={2} maxLength={500} value={form.notes} onChange={(event) => set({ notes: event.target.value })} /></label>
+      {!payable && <div className="space-y-1.5 text-sm" data-payable-file>
+        <span className="block">Documento del tercero <span className="text-zinc-400">(opcional)</span></span>
+        <input ref={fileInput} type="file" className="sr-only" accept={FINANCIAL_DOCUMENT_ACCEPT} aria-label="Documento del tercero"
+          onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ''; const found = financialDocumentProblem(picked); setFileProblem(found || ''); if (!found) setFile(picked || null); }} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <button type="button" onClick={() => fileInput.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-200 px-3 text-sm dark:border-white/10"><Paperclip className="h-4 w-4" />{file ? 'Cambiar archivo' : 'Subir factura o cuenta de cobro'}</button>
+          {file && <span className="flex min-w-0 flex-1 items-center gap-1"><span className="min-w-0 truncate text-xs text-zinc-500">{file.name}</span><button type="button" onClick={() => setFile(null)} aria-label="Quitar el archivo" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"><X className="h-4 w-4" /></button></span>}
+        </div>
+        <p className="text-xs text-zinc-500">PDF, JPG o PNG, hasta 25 MB. Después puedes subir más en la propia cuenta.</p>
+        {fileProblem && <p role="alert" className="text-xs text-destructive brain-destructive-text">{fileProblem}</p>}
+      </div>}
       {shown && <p role="alert" className="text-sm text-destructive brain-destructive-text">{shown}</p>}
       </fieldset>
       <DialogFooter><button type="button" disabled={saving} className="min-h-11 rounded-lg px-4 text-sm" onClick={onClose}>Cancelar</button><button type="submit" disabled={saving || draft.conflict} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? 'Guardando…' : payable ? 'Guardar cambios' : 'Registrar cuenta'}</button></DialogFooter>

@@ -12,7 +12,7 @@ import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { invalidateFinancialQueries } from '@/utils/financialQueryCache';
 import { financialCategoryLabel } from '@/lib/financialCategories';
 import { isPayableClosed, payableStatusLabel, thirdPartyKindLabel } from '@/lib/accountsPayable';
-import { payableDocumentsApi, uploadRecordDocument } from '@/lib/financialDocumentsClient';
+import { payableDocumentsApi, uploadPayableDocument, uploadRecordDocument } from '@/lib/financialDocumentsClient';
 import RecordDocumentsInline from './RecordDocumentsInline';
 import PayableDialog from './PayableDialog';
 import PayablePaymentDialog from './PayablePaymentDialog';
@@ -81,7 +81,14 @@ export default function PayablesTab({ filterQuery, formatCurrency, accounts = []
 
   const saveThirdParty = (form, onCommitted) => run(() => (form.id ? axios.patch(apiUrl(`/third-parties/${form.id}`), form, authed()) : axios.post(apiUrl('/third-parties?selection=true'), form, authed())), { success: 'Tercero guardado.', onCommitted })
     .then((data) => { if (data?.thirdParty && dialog?.returnTo === 'payable') setDialog({ kind: 'payable', defaultThirdPartyId: data.thirdParty.id }); });
-  const savePayable = (form, onCommitted) => run(() => (dialog?.payable ? axios.patch(apiUrl(`/payables/${dialog.payable.id}`), form, authed()) : axios.post(apiUrl('/payables'), form, authed())), { success: 'Cuenta por pagar registrada.', onCommitted });
+  // El documento del tercero se sube apenas la cuenta existe. Si la subida falla, la cuenta queda y se dice.
+  const savePayable = async (form, onCommitted, file = null) => {
+    const data = await run(() => (dialog?.payable ? axios.patch(apiUrl(`/payables/${dialog.payable.id}`), form, authed()) : axios.post(apiUrl('/payables'), form, authed())), { success: 'Cuenta por pagar registrada.', onCommitted });
+    if (data?.payable?.id && file) {
+      try { await uploadPayableDocument(data.payable.id, file); await invalidateFinancialQueries(queryClient); toast.success('Documento guardado.'); }
+      catch (uploadError) { console.error('[Por pagar] Documento no subido:', uploadError.response?.data || uploadError); toast.error(errorMessage(uploadError, 'La cuenta quedó, pero el documento no se pudo subir.')); }
+    }
+  };
   const pay = async (form) => {
     const { file, ...payload } = form;
     const data = await run(() => axios.post(apiUrl(`/payables/${dialog.payable.id}/payments`), payload, authed()), { success: 'Pago registrado.' });
