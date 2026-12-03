@@ -81,6 +81,12 @@ try {
   await page.getByRole('button', { name: 'Emitir Propuesta', exact: true }).click();
   await page.getByRole('heading', { name: 'Propuesta emitida', exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__quotationDemoCalls()), ['POST /api/quotations'], 'la nueva dirección conserva la confirmación de emisión');
+  // Abrir una cotización guardada sin tocarla no deja cambios pendientes, aunque la pantalla complete costos del catálogo.
+  await page.goto(`${base}?catalog=1`, { waitUntil: 'domcontentloaded' });
+  await page.getByPlaceholder('Ej: Acme Corp SAS').waitFor();
+  await page.waitForTimeout(3000);
+  assert.equal(await page.locator('[data-quotation-autosave]').count(), 0, 'sin tocar nada no aparece «Cambios guardados automáticamente»');
+  assert.deepEqual(await page.evaluate(() => window.__quotationWorkingCopyCalls()), []);
   assert.deepEqual(errors, []);
   console.log('OK: recuperación de propuesta sin duplicar ni emitir');
 } finally { await browser.close(); }
