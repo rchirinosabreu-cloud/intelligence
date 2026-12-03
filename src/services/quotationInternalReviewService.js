@@ -25,10 +25,14 @@ const clean = (text) => String(text || '').trim().slice(0, 5000);
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || 'Alguien del equipo';
 const urlOf = (quotation) => `/cotizaciones/editar/${quotation.id}`;
 
-/** A quién se le puede pedir la revisión: el equipo activo que entra a Cotizaciones. Dirección va primero. */
+/**
+ * A quién se le puede pedir la revisión: toda cuenta activa que entra a Cotizaciones. Dirección va primero.
+ * No se exige la ficha de Equipo activa ni enlazada (Rodny, 3 de diciembre de 2026: «Rodny lo tiene, también Camila…
+ * es raro eso»): quien puede abrir la propuesta puede revisarla, aunque su ficha de Equipo esté sin enlazar.
+ */
 export const quotationReviewers = async (db, actor = {}) => {
     const users = await db.user.findMany({
-        where: { isActive: true, teamMember: { is: { isActive: true } } },
+        where: { isActive: true },
         select: { id: true, name: true, role: true, modulePermissions: true, teamMember: { select: { name: true, role: true, areas: true } } }
     });
     const me = actorIdOf(actor);

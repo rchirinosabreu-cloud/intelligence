@@ -42,6 +42,17 @@ test('se le puede pedir a quien entra a Cotizaciones, Dirección primero y sin u
     assert.deepEqual(people.map((person) => person.name), ['Francisco Rivas', 'Elisa Mora']);
 });
 
+test('una cuenta activa con Cotizaciones aparece aunque su ficha de Equipo no esté enlazada o activa', async () => {
+    // Rodny, 3 de diciembre de 2026: «Rodny lo tiene, también Camila… es raro eso».
+    let where = null;
+    const db = fakeDb([]);
+    const camila = { id: 'u-camila', name: 'Camila', role: 'PROJECT_MANAGER', modulePermissions: { cotizaciones: true }, teamMember: null };
+    db.user.findMany = async (args) => { where = args.where; return [...USERS, camila]; };
+    const people = await quotationReviewers(db, francys);
+    assert.deepEqual(where, { isActive: true });
+    assert.ok(people.some((person) => person.id === 'u-camila' && person.name === 'Camila'));
+});
+
 test('pedir revisión guarda a quién y la nota, y le avisa con el enlace a la propuesta', async () => {
     const db = fakeDb([quotation()]);
     const result = await requestQuotationReview(db, 'q-62', { reviewerId: 'u-francisco', note: '  Mira el precio del mantenimiento.  ' }, francys, opts(db));
