@@ -243,7 +243,7 @@ test('la pantalla: pestaña «Por pagar», terceros, cuenta nueva, pago con comp
     assert.match(read('../src/components/modules/financial/PayableDialog.jsx'), /payableProblem\(/);
     // Elisa, 3 de diciembre de 2026: «cuando estoy llenando la info … no tengo dónde cargar el documento que me envió».
     const newPayable = read('../src/components/modules/financial/PayableDialog.jsx');
-    assert.match(newPayable, /\{!payable && <div className="space-y-1\.5 text-sm" data-payable-file>/, 'el documento se sube al registrar la cuenta');
+    assert.match(newPayable, /<div className="space-y-1\.5 text-sm" data-payable-file>/); assert.doesNotMatch(newPayable, /!payable && <div[^>]*data-payable-file/, 'el documento se sube al registrar la cuenta y también al corregirla');
     assert.match(newPayable, /financialDocumentProblem\(picked\)/); assert.match(newPayable, /onSubmit\(\{ \.\.\.form, amount: Number\(form\.amount\) \}, draft\.clear, file\);/);
     const payablesTab = read('../src/components/modules/financial/PayablesTab.jsx');
     assert.match(payablesTab, /if \(data\?\.payable\?\.id && file\)/); assert.match(payablesTab, /La cuenta quedó, pero el documento no se pudo subir\./);

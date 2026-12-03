@@ -17,6 +17,7 @@ import { NOTICE_TRACE_EVENTS, noticeTraceDescription } from '../lib/importantNot
 import { queueImportantNotice, reassignCrmNotices, plannedFollowUpStartedAt } from './importantNoticeService.js';
 import { recordOperationalTrace } from './operationalTraceService.js';
 import { nextFollowUpPlan } from '../lib/crmNextFollowUp.js';
+import { runQuotationExpiryReminders } from './quotationExpiryReminderService.js';
 
 export const FOLLOW_UP_REMINDER_TYPE = 'CRM_FOLLOW_UP_REMINDER';
 export const FOLLOW_UP_REVIEW_TYPE = 'CRM_FOLLOW_UP_REVIEW';
@@ -192,6 +193,7 @@ export const initCrmFollowUpAlertScheduler = ({ db = prisma, interval = CHECK_MS
         const now = new Date();
         if (!isWorkingTime(now)) return;
         runFollowUpAlerts(db, { now }).catch((error) => console.error('[CRM] Alertas comerciales:', error?.message || error));
+        runQuotationExpiryReminders(db, { now }).catch((error) => console.error('[Cotizaciones] Propuestas vencidas:', error?.message || error));
     };
     const startup = setTimeout(run, 20_000);
     startup.unref?.();

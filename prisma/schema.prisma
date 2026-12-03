@@ -3434,6 +3434,8 @@ model Quotation {
   review_answer            String?
   review_answered_at       DateTime? @db.Timestamptz()
   review_edited_after      Boolean   @default(false)
+  // La vigencia (`expires_at`) de la que ya se avisó que venció sin respuesta (3 de diciembre de 2026).
+  expiry_notified_for      DateTime? @db.Timestamptz()
   lead_id              String?
   lead                 CrmLead?               @relation("QuotationLead", fields: [lead_id], references: [id])
 
