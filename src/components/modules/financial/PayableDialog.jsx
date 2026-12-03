@@ -11,8 +11,8 @@ import { FINANCIAL_DOCUMENT_ACCEPT, financialDocumentProblem } from '@/lib/finan
 
 // Una cuenta por pagar (Rodny, 20 de octubre de 2026): el documento que llegó de un tercero —factura,
 // cuenta de cobro, recibo— con su valor, su fecha y su vencimiento. El soporte se puede subir aquí mismo
-// al registrarla (Elisa, 3 de diciembre de 2026: «no tengo dónde cargar el documento que me envió») o
-// después, en la propia cuenta.
+// al registrarla o al corregirla (Elisa, 3 de diciembre de 2026: «no tengo dónde cargar el documento que me
+// envió») o después, en la propia cuenta.
 const field = 'min-h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 disabled:opacity-70 dark:border-white/10 dark:bg-zinc-950 dark:text-white';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const day = (value) => (value ? String(value).slice(0, 10) : '');
@@ -55,7 +55,7 @@ export default function PayableDialog({ open, payable, thirdParties = [], saving
         {!payable && thirdParties.length === 0 && <p className="text-xs text-zinc-500">Todavía no hay terceros: crea el primero con «Nuevo tercero».</p>}
       </div>
       <label className="block space-y-1.5 text-sm"><span className="block">Concepto</span><input required className={field} value={form.concept} maxLength={300} onChange={(event) => set({ concept: event.target.value })} placeholder="Ej.: Arriendo de octubre" /></label>
-      {!payable && <div className="space-y-1.5 text-sm" data-payable-file>
+      <div className="space-y-1.5 text-sm" data-payable-file>
         <span className="block">Documento del tercero <span className="text-zinc-400">(opcional)</span></span>
         <input ref={fileInput} type="file" className="sr-only" accept={FINANCIAL_DOCUMENT_ACCEPT} aria-label="Documento del tercero"
           onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ''; const found = financialDocumentProblem(picked); setFileProblem(found || ''); if (!found) setFile(picked || null); }} />
@@ -63,9 +63,9 @@ export default function PayableDialog({ open, payable, thirdParties = [], saving
           <button type="button" onClick={() => fileInput.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-200 px-3 text-sm dark:border-white/10"><Paperclip className="h-4 w-4" />{file ? 'Cambiar archivo' : 'Subir factura o cuenta de cobro'}</button>
           {file && <span className="flex min-w-0 flex-1 items-center gap-1"><span className="min-w-0 truncate text-xs text-zinc-500">{file.name}</span><button type="button" onClick={() => setFile(null)} aria-label="Quitar el archivo" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"><X className="h-4 w-4" /></button></span>}
         </div>
-        <p className="text-xs text-zinc-500">PDF, JPG o PNG, hasta 25 MB. Después puedes subir más en la propia cuenta.</p>
+        <p className="text-xs text-zinc-500">PDF, JPG o PNG, hasta 25 MB. {payable?.documents?.length ? `Esta cuenta ya tiene ${payable.documents.length === 1 ? 'un documento' : `${payable.documents.length} documentos`}; este se suma.` : 'Después puedes subir más en la propia cuenta.'}</p>
         {fileProblem && <p role="alert" className="text-xs text-destructive brain-destructive-text">{fileProblem}</p>}
-      </div>}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block space-y-1.5 text-sm"><span className="block">Categoría del gasto</span><Select required disabled={saving || draft.conflict} className={field} value={form.category} onChange={(event) => set({ category: event.target.value })}>{PAYABLE_CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>
         <label className="block space-y-1.5 text-sm"><span className="block">Valor</span><MoneyInput required className={field} min="0.01" value={form.amount} onChange={(amount) => set({ amount })} /></label>
