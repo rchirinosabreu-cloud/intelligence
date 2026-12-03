@@ -39,7 +39,7 @@ window.__quotationWorkingCopyCalls = () => workingCopyCalls.slice();
 const uploadedFiles = new Map((saved.attachments || []).map(file => [file.id, file]));
 window.fetch = async (input, config = {}) => {
   const path = new URL(String(input), location.origin).pathname;
-  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !/\/(lock|working-copy)$/.test(path)) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
+  if (['POST', 'PUT'].includes(config.method) && path.includes('/quotations') && !/\/(lock|working-copy|review)$/.test(path)) saveCalls.push(`${config.method} ${path.replace(/^.*\/api/, '/api')}`);
   // `?catalog=1`: el primer servicio viene del catálogo sin sus costos, como una cotización real; la pantalla los completa sola.
   const withCatalog = new URLSearchParams(location.search).has('catalog');
   let data = withCatalog ? { ...saved, items: saved.items.map((item, index) => index ? item : { ...item, serviceId: 'svc-muestra' }) } : saved, status = 200;
@@ -48,6 +48,18 @@ window.fetch = async (input, config = {}) => {
       const file = config.body.get('file');
       const row = { id: `adj-${uploadedFiles.size + 1}`, name: file.name, size: file.size, mimeType: file.type || 'application/octet-stream', url: `/api/quotations/local/files/adj-${uploadedFiles.size + 1}` };
       uploadedFiles.set(row.id, row); data = row; status = 201;
+    }
+    // «Revisar con Bria»: una lectura de muestra; con `?review=lista` no encuentra nada que corregir.
+    else if (path.endsWith('/quotations/review')) {
+      const body = JSON.parse(config.body), clean = new URLSearchParams(location.search).get('review') === 'lista';
+      window.__quotationReviewCalls = [...(window.__quotationReviewCalls || []), { items: body.quotation.items.length, notes: body.notes.length }];
+      data = clean ? { verdict: 'LISTA', summary: 'La propuesta cubre lo que se habló y no compromete de más.', missing: [], overpromises: [], priceNotes: [], questions: [], usedNotes: Boolean(body.notes.trim()), previous: [] }
+        : { verdict: 'REVISAR', summary: 'La propuesta cubre el desarrollo, pero deja por fuera la capacitación que pidió el cliente y promete soporte sin tope.',
+          missing: [{ point: 'No incluye la capacitación al equipo del cliente.', evidence: 'pidió dos sesiones de capacitación después de la entrega' }],
+          overpromises: [{ quote: 'Soporte ilimitado durante todo el contrato', why: 'No tiene tope de horas ni de solicitudes: puede crecer sin cobro adicional.' }],
+          priceNotes: [{ item: 'Arquitectura y descubrimiento', note: 'En la COT-0035 este mismo servicio se propuso por $ 3.000.000 y aquí va por un valor distinto.' }],
+          questions: ['Confirmar si la capacitación se cobra aparte o se incluye.', 'Definir cuántas horas de soporte al mes cubre la mensualidad.'],
+          usedNotes: Boolean(body.notes.trim()), previous: [{ id: 'q-35', consecutive: 'COT-0035', status: 'APROBADA', date: '2026-09-04T15:00:00Z' }] };
     }
     else if (path.endsWith('/catalog')) data = withCatalog ? [{ id: 'svc-muestra', name: 'Servicio de muestra', category: 'Web', valor_neto: 1000000, costo_real_estimado: 400000 }] : [];
     // Turno de edición: `?lockedBy=Nombre` simula que otra persona tiene abierta la cotización hasta «Tomar el control»;

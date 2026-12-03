@@ -90,6 +90,7 @@ export const PLATFORM_OPERATIONS = {
   'GET /quotations/:id/working-copy': { que: 'Lo que se está escribiendo en el formulario de una cotización y aún no se guardó (la copia de trabajo). El cliente no la ve.' },
   'PUT /quotations/:id/working-copy': { que: 'Guarda automáticamente lo que se va escribiendo en el formulario de una cotización, sin cambiar lo que ve el cliente. Solo quien tiene el turno de edición.', campos: 'form (el estado del formulario)' },
   'DELETE /quotations/:id/working-copy': { que: 'Descarta lo escrito sin guardar en una cotización y la deja como estaba guardada.' },
+  'POST /quotations/review': { que: 'Bria revisa la propuesta que la persona tiene en pantalla antes de enviarla: qué falta frente a las notas de la reunión con el cliente, qué promete de más y qué precio difiere de lo ya propuesto al mismo cliente. Solo opina; no guarda ni cambia la cotización.', campos: 'quotation (la propuesta como la verá el cliente), notes (opcional: notas o transcripción de la reunión), quotationId (opcional)' },
   'DELETE /quotations/:id/lock': { que: 'Suelta el turno de edición de una cotización al salir del formulario.' },
   'POST /quotations/:id/reject': { que: 'Marca una cotización en borrador o emitida como rechazada por el cliente. Sigue en el historial, su enlace deja de abrir y queda como respuesta del cliente en el CRM.', campos: 'reason (opcional, el motivo que dio el cliente)' },
   'POST /quotations/:id/reopen': { que: 'Reabre una cotización rechazada y la devuelve al estado que tenía.' },
