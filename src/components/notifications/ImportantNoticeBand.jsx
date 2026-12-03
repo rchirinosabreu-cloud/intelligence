@@ -57,7 +57,9 @@ const NoticeButton = ({ primary = false, className, ...props }) => (
   <button
     type="button"
     className={cn(
-      'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-60',
+      // En celular conservan los 44 px de alto para el dedo; en computador van más bajos y angostos para que las acciones
+      // de un aviso quepan en una sola línea (Rodny, 3 de diciembre de 2026).
+      'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-60 sm:min-h-9 sm:px-3',
       primary ? 'brain-notice-primary' : 'brain-notice-ghost',
       className
     )}
