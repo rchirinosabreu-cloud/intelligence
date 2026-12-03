@@ -181,7 +181,7 @@ export function useQuotationFormDraft(id, navigate) {
                 let me = null; try { me = JSON.parse(localStorage.getItem('currentUser') || 'null')?.id || null; } catch { /* sin sesión local */ }
                 let stored = false; try { stored = saveFormDraft(window.localStorage, me, 'quotation:new', form, { fingerprint: null }); } catch { /* sin almacenamiento */ }
                 if (stored) localDraft.initialize(emptyQuotationForm(), { fingerprint: null }); else setRawForm(() => form);
-                toast.success(`Empezaste desde la ${data.consecutive_formatted || 'propuesta anterior'}. Es una propuesta nueva: la original no cambia.`);
+                toast.success(`Propuesta nueva desde la ${data.consecutive_formatted || 'anterior'}.`);
             } catch (error) {
                 if (controller.signal.aborted) return;
                 toast.error('No se pudo cargar la propuesta que elegiste como base.');
