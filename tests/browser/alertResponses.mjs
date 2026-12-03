@@ -23,6 +23,7 @@ test('los 13 avisos tienen respuestas propias; confirmar persiste en su origen s
       assert.equal(await card.getByRole('button',{name:'Recordarme',exact:true}).count(),1);
       assert.equal(await card.getByRole('button',{name:'Resolver oportunidad',exact:true}).count(),kind.startsWith('CRM_')?1:0);
       assert.equal(await card.getByRole('button',{name:'Recibido',exact:true}).count(),['suspension','reactivacion'].includes(scene)?1:0);
+      assert.equal(await card.getByRole('button',{name:'Enterado',exact:true}).count(),['renovacion','continuidad'].includes(scene)?1:0);
       assert.equal(await card.getByRole('button',{name:'Ya hice seguimiento',exact:true}).count(),kind.startsWith('CRM_')?1:0);
       assert.equal(await card.getByRole('button',{name:'Ya le escribí',exact:true}).count(),kind.startsWith('CARTERA_')?1:0);
       await page.screenshot({path:`${out}/${scene}.png`,animations:'disabled'});

@@ -80,7 +80,7 @@ test('cierre de mes para Administrativa: abrir, «Ya la revisé» y «Recordarme
     const base = band.slice(band.indexOf("{mode === 'base' && ("), band.indexOf("{mode === 'channels' && FOLLOW_UP_CHANNELS"));
     assert.match(band, /const isCycle = policy\?\.family === 'CYCLE'/);
     assert.match(base, /isCycle \? \(\s*<NoticeButton primary disabled=\{busy\} data-notice-action="open-cycle"/);
-    assert.match(base, /\{isCycle \? 'Ya la revisé' : 'Recibido'\}/);
+    assert.match(base, /\{isCycle \? 'Ya la revisé' : notice\.informed \? 'Enterado' : 'Recibido'\}/);
     assert.ok(base.indexOf('data-notice-action="acknowledge"') < base.indexOf('data-notice-action="snooze"'), '«Recordarme» sigue al final');
 });
 

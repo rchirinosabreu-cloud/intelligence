@@ -26,7 +26,7 @@ import { isAdNotice } from '../lib/adBudgetNotices.js';
 import { clientOperationPlanPath } from '../lib/clientOperationAlerts.js';
 import { NOTICE_TRACE_EVENTS, noticeTraceDescription, noticeTraceMetadata } from '../lib/importantNoticeTrace.js';
 import { readOperationalNotices, syncOperationalNotices } from './operationalNoticeService.js';
-import { isOperationalNotice, operationalNoticeAcknowledges, operationalCycleSubject, isCycleReview } from '../lib/clientOperationalNotices.js';
+import { isOperationalNotice, operationalNoticeAcknowledges, operationalCycleSubject, isCycleReview, isInformedNotice } from '../lib/clientOperationalNotices.js';
 import { assertNoticeResponsePolicy, noticeAllows, noticeResponsePolicy } from '../lib/alertResponsePolicy.js';
 import { CRM_NOTICE_KINDS, nextFollowUpPlan, plannedNoticeProjection } from '../lib/crmNextFollowUp.js';
 export { readOperationalNotices };
@@ -50,7 +50,7 @@ const serialize = (notice, receivableIds, operation, sourceRevision) => ({
     ...(receivableIds ? { receivableIds } : {}),
     ...(sourceRevision ? { sourceRevision } : {}),
     ...(operation?.continuity ? { continuity: { ...operation.continuity, clientId: operation.clientId } } : {}),
-    ...(isOperationalNotice(notice) ? { operational: true, acknowledge: operationalNoticeAcknowledges(notice), actionLabel: 'Revisar operación' } : {}),
+    ...(isOperationalNotice(notice) ? { operational: true, acknowledge: operationalNoticeAcknowledges(notice), informed: isInformedNotice(notice), actionLabel: 'Revisar operación' } : {}),
     ...(parseRenewalDigestSubject(notice.subjectId) ? { actionLabel: 'Ver los clientes' } : isBillingDigestSubject(notice.subjectId) ? { actionLabel: 'Ver sus cuentas' } : {}),
     // El ciclo del aviso del cierre, para que su botón abra la confirmación de ese cierre en la ficha.
     ...(cycleStartOf(notice) ? { cycleStart: cycleStartOf(notice) } : {})
@@ -536,7 +536,7 @@ export const acknowledgeNotice = async (db, id, actor, { now = new Date(), log }
         const fresh = await whyNotNeeded(db, notice, now);
         if (fresh?.reason) throw httpError(409, 'El contrato cambió. Actualiza el aviso.');
     }
-    const outcome = isCycleNotice(notice) || isCycleReview(notice) ? 'REVISADO' : 'RECIBIDO';
+    const outcome = isCycleNotice(notice) || isCycleReview(notice) ? 'REVISADO' : isInformedNotice(notice) ? 'ENTERADO' : 'RECIBIDO';
     await resolve(db, notice, outcome, now);
     await traceNotice(db, NOTICE_TRACE_EVENTS.CLOSED, { notice, actor, subject: await readSubjectName(db, notice), extra: { outcome }, now, log });
     return { ok: true };

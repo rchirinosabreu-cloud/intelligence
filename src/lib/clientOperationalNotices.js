@@ -14,7 +14,13 @@ export const isOperationalNotice = n => String(n?.kind || '').startsWith('OPERAC
 // se quita»): abrirlo lo cierra para esa persona. Si el día del corte el cierre sigue sin confirmar vuelve con otro
 // asunto (`:CORTE`), y ese ya no se acusa: se va solo cuando el cierre queda confirmado en su registro.
 export const isCycleReview = n => n?.kind === 'OPERACION_CICLO' && /:(MITAD|CIERRE)$/.test(String(n.subjectId || ''));
-export const operationalNoticeAcknowledges = n => ['OPERACION_SUSPENSION', 'OPERACION_REACTIVACION'].includes(n?.kind) || isCycleReview(n);
+// Responsable o informado (Kamila y Rodny, 2 de diciembre de 2026: «tiene la opción de recordar pero no la de cerrar… me
+// sirve de notificación pero no soy yo la directamente responsable»): la renovación y la continuidad le llegan al project
+// manager para que lo sepa; quien solo se entera lo cierra con «Enterado», para sí y para ese contrato, sin resolver nada.
+// Si el contrato llega a vencerse el aviso vuelve con otro asunto (`:VENCIDO`), y ese ya no se cierra con un acuse.
+export const isInformedNotice = n => n?.kind === 'OPERACION_CONTINUIDAD'
+    || (n?.kind === 'OPERACION_RENOVACION' && !String(n.subjectId || '').endsWith(':VENCIDO'));
+export const operationalNoticeAcknowledges = n => ['OPERACION_SUSPENSION', 'OPERACION_REACTIVACION'].includes(n?.kind) || isCycleReview(n) || isInformedNotice(n);
 export const operationalCycleSubject = notice => {
     if (notice?.kind !== 'OPERACION_CICLO') return null;
     const parts = String(notice.subjectId).split(':');
@@ -62,7 +68,7 @@ export function clientOperationalNotices(client, today, { isPm = false, projects
         const covered = contracts.some(c => c.id !== contract.id && c.status === 'ACTIVO'
             && c.startDate > contract.startDate && c.startDate <= operationalDayAfter(contract.endDate, 1)
             && (!c.endDate || c.endDate > contract.endDate));
-        if (!covered) add('RENOVACION', contract.id, 'Renovación del servicio', contract.endDate < today
+        if (!covered) add('RENOVACION', contract.endDate < today ? `${contract.id}:VENCIDO` : contract.id, 'Renovación del servicio', contract.endDate < today
             ? `El contrato terminó el ${dayLabel(contract.endDate)} de ${contract.endDate.slice(0, 4)}. Confirma el alcance o la autorización antes de continuar.`
             : `El contrato termina el ${dayLabel(contract.endDate)} de ${contract.endDate.slice(0, 4)}. Revisa qué necesita el cliente y prepara con Comercial y Administración la propuesta de continuidad.`, days(today, contract.endDate) <= 15, { continuity });
     }
