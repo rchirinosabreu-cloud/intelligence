@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import Select from '@/components/ui/Select';
 import { CheckCircle2, Clock, Loader2, MessageCircle, UserCheck } from '@/components/ui/icons';
 
 /**
@@ -90,9 +91,9 @@ function RequestForm({ quotationId, previous, run, saving }) {
         <form onSubmit={submit} className="space-y-3" data-quotation-review-request>
             <div>
                 <label htmlFor="quotation-review-reviewer" className={label}>A quién se la pides</label>
-                <select id="quotation-review-reviewer" value={reviewerId} onChange={(event) => setReviewerId(event.target.value)} className={`${field} min-h-11`}>
+                <Select id="quotation-review-reviewer" value={reviewerId} onChange={(event) => setReviewerId(event.target.value)} className={`${field} min-h-11`}>
                     {reviewers.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                </select>
+                </Select>
             </div>
             <div>
                 <label htmlFor="quotation-review-note" className={label}>En qué quieres que se fije (opcional)</label>
