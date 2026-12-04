@@ -65,6 +65,7 @@ export const authenticateToken = async (req, res, next) => {
       where: { id: user.userId || user.id },
       select: {
         id: true,
+        email: true,
         role: true,
         isActive: true,
         teamMember: { select: { isActive: true } },

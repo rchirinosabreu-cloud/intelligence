@@ -22,7 +22,7 @@ import * as managerDecisionController from '../controllers/managerDecisionContro
 import * as meetingTaskInboxController from '../controllers/meetingTaskInboxController.js';
 import * as commercialRequestController from '../controllers/commercialRequestController.js';
 import { authenticateToken, requireManagerRole, requireModulePermission } from '../middlewares/authMiddleware.js';
-import { isMfaRequiredForRole } from '../lib/mfaPolicy.js';
+import { isMfaRequiredForUser } from '../lib/mfaPolicy.js';
 import { aiRequestContextMiddleware, runWithAiContext } from '../lib/aiRequestContext.js';
 import { createBriaAssistantRouter } from './api/briaAssistant.js';
 import { createBriaLivingRouter } from './api/briaLiving.js';
@@ -216,7 +216,7 @@ router.get('/auth/me', async (req, res) => {
         });
         if (user) {
             user.mfaEnabled = Boolean(user.mfaEnabledAt);
-            user.mfaEnrollmentRequired = !user.mfaEnabledAt && isMfaRequiredForRole(user.role);
+            user.mfaEnrollmentRequired = !user.mfaEnabledAt && isMfaRequiredForUser(user);
             delete user.mfaEnabledAt;
         }
         if (user && user.modulePermissions) {

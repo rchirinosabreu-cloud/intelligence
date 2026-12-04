@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { isActiveTeamUser } from '../services/teamRosterService.js';
 import {
-    isMfaRequiredForRole,
+    isMfaRequiredForUser,
     isTrustedDevice,
     signMfaChallenge,
     signTrustedDevice,
@@ -24,7 +24,7 @@ const sessionUser = (user, requiredRoles) => ({
     mustChangePassword: user.mustChangePassword,
     sessionVersion: user.sessionVersion,
     mfaEnabled: Boolean(user.mfaEnabledAt),
-    mfaEnrollmentRequired: !user.mfaEnabledAt && isMfaRequiredForRole(user.role, requiredRoles)
+    mfaEnrollmentRequired: !user.mfaEnabledAt && isMfaRequiredForUser(user, requiredRoles)
 });
 
 const METHOD_TRACE = { totp: 'PASSWORD_TOTP', recovery: 'PASSWORD_RECOVERY_CODE' };
