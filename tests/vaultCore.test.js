@@ -16,7 +16,10 @@ test('a secret is sealed with authentication and bound to its own record', () =>
   assert.notEqual(sealSecret('igual', key, 'a'), sealSecret('igual', key, 'a'), 'random IV');
   assert.throws(() => openSecret(sealed, key, 'cred-2:secret'), 'moved to another record');
   const [v, iv, tag, body] = sealed.split('.');
-  const tampered = [v, iv, tag, Buffer.from('x' + Buffer.from(body, 'base64url').toString('latin1').slice(1), 'latin1').toString('base64url')].join('.');
+  // Se invierte un bit del primer byte: reemplazarlo por «x» no cambiaba nada cuando ya era «x» (1 de cada 256 corridas).
+  const bytes = Buffer.from(body, 'base64url');
+  bytes[0] ^= 0x01;
+  const tampered = [v, iv, tag, bytes.toString('base64url')].join('.');
   assert.throws(() => openSecret(tampered, key, 'cred-1:secret'), 'tampering is detected');
   assert.throws(() => openSecret(sealed, vaultKey({ ENCRYPTION_KEY: 'otra-clave-distinta-de-treinta-y-dos-caracteres' }), 'cred-1:secret'));
   assert.equal(openSecret(null, key, 'x'), null);
