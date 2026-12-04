@@ -86,3 +86,52 @@ test('la ruta vive en Clientes, la migración es aditiva y el widget está en el
   assert.match(read('../src/components/modules/ClientDetail.jsx'), /<DigitalIdentityWidget client=\{client\} \/>\s*<ClientKnowledgeWidget client=\{client\} \/>/);
   assert.match(read('../src/lib/briaQuick.js'), /'conocimiento_de_cliente'/);
 });
+
+import { buildDraftDigest, validateDraft, KNOWLEDGE_DRAFT_SCHEMA } from '../src/lib/clientKnowledgeDraft.js';
+import { clientKnowledgeDraftService } from '../src/services/clientKnowledgeDraftService.js';
+
+test('el borrador de Bria solo guarda lo que cita fuentes reales y nunca reescribe lo aprobado', () => {
+  const digest = buildDraftDigest({
+    client: { name: 'Cliente X' },
+    sources: [{ kind: 'reunion', label: 'Arranque', date: '2026-11-02', text: 'Venden cafés especiales' }, { kind: 'parrilla', label: 'Parrilla de noviembre de 2026', text: '- Reel: origen del café' }, { kind: 'documento', label: 'Vacío', text: '   ' }],
+    approved: { publico: { text: 'Oficinistas de Bogotá', status: 'APROBADO' } }
+  });
+  assert.match(digest.text, /\[F1\] reunion · Arranque · 2026-11-02/);
+  assert.equal(digest.refs.size, 2, 'una fuente vacía no se numera');
+  assert.match(digest.text, /Ya aprobado por el equipo[\s\S]*Oficinistas/);
+  const { sections, rejected } = validateDraft({
+    negocio: { texto: 'Cafés especiales', fuentes: ['[F1]'] },
+    comunica: { texto: 'Origen del café', fuentes: ['F2'] },
+    publico: { texto: 'Otra cosa', fuentes: ['F1'] },
+    competencia: { texto: 'Juan Valdez', fuentes: ['F9'] },
+    estrategia: { texto: '', fuentes: [] }
+  }, digest);
+  assert.deepEqual(Object.keys(sections), ['negocio', 'comunica']);
+  assert.equal(rejected, 2, 'lo aprobado y lo que cita una fuente inexistente se descartan');
+  assert.match(sections.negocio.source, /^Bria, desde reuniones: Arranque/);
+  assert.deepEqual(KNOWLEDGE_DRAFT_SCHEMA.required, ['negocio', 'publico', 'comunica', 'estrategia', 'competencia', 'preguntas']);
+});
+
+test('el servicio del borrador lee las fuentes con los permisos de quien pide y deja todo en BORRADOR', async () => {
+  const db = memoryDb();
+  db.client.findUnique = async () => ({ id: 'c1', name: 'Sun Partners', slug: 'sun', aiInstructions: 'No prometer descuentos', brand: { tagline: null, voice: 'Cercano', usageNotes: null } });
+  db.clientEditorialCriterion = { findMany: async () => [] };
+  db.contentPlan = { findMany: async () => [{ month: 11, year: 2026, strategicObjectives: 'Leads B2B', contentItems: [{ format: 'Reel', objective: 'Caso de éxito', copyText: 'Ahorra en tu factura' }] }] };
+  let asked = null, agencyUser = null;
+  const brain = { plan: async (request) => { asked = request; return { text: JSON.stringify({ negocio: { texto: 'Energía solar para empresas', fuentes: ['F3'] }, publico: { texto: '', fuentes: [] }, comunica: { texto: 'Ahorro', fuentes: ['F4'] }, estrategia: { texto: '', fuentes: [] }, competencia: { texto: '', fuentes: [] }, preguntas: { texto: '', fuentes: [] } }) }; } };
+  const service = clientKnowledgeDraftService({
+    db, brain, logger: { info() {}, warn() {} },
+    searchMemory: async () => [{ id: 'm1', title: 'Arranque Sun', subtitle: '2026-11-02', content: 'Instalan paneles solares para empresas' }],
+    searchAgency: async (user) => { agencyUser = user; return []; }
+  });
+  const user = { userId: 'u1', role: 'ADMIN' };
+  const out = await service.draft('c1', user);
+  assert.deepEqual(out.written, ['negocio', 'comunica']);
+  assert.equal(agencyUser, user);
+  assert.equal(asked.clientId, 'c1', 'la política de IA del cliente aplica');
+  assert.match(asked.user, /\[F1\] marca[\s\S]*\[F2\] instrucciones[\s\S]*\[F3\] reunion · Arranque Sun[\s\S]*\[F4\] parrilla · Parrilla de noviembre de 2026/);
+  const saved = await clientKnowledgeService({ db }).get('c1');
+  assert.equal(saved.knowledge.sections.negocio.status, 'BORRADOR');
+  assert.equal(saved.knowledge.sections.negocio.updatedByName, 'Bria');
+  await assert.rejects(clientKnowledgeDraftService({ db, brain: () => null }).draft('c1', user), (error) => error.statusCode === 503);
+});

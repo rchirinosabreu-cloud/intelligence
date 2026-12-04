@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Card } from '@/components/ui/Card';
-import { BookOpen, Check, ChevronDown, Edit, ExternalLink, Loader2, Tag } from '@/components/ui/icons';
+import { BookOpen, Check, ChevronDown, Edit, ExternalLink, Loader2, Sparkles, Tag } from '@/components/ui/icons';
 import { KNOWLEDGE_SECTIONS, KNOWLEDGE_STATUS, strategyState } from '@/lib/clientKnowledge';
 import { cn } from '@/lib/utils';
-import { useApproveSection, useClientKnowledge } from './knowledgeApi';
+import { useApproveSection, useClientKnowledge, useDraftKnowledge } from './knowledgeApi';
 import KnowledgeEditorDialog from './KnowledgeEditorDialog';
 
 // Conocimiento del cliente en su espacio (4 de diciembre de 2026, Rodny: «sería ideal en un widget en la sección
@@ -33,6 +33,7 @@ const DraftBadge = () => <span className="shrink-0 rounded-full bg-amber-100 px-
 const ClientKnowledgeWidget = ({ client }) => {
     const { data, isLoading, isError } = useClientKnowledge(client?.id);
     const approve = useApproveSection();
+    const drafting = useDraftKnowledge();
     const [editing, setEditing] = useState(false);
     const [openKey, setOpenKey] = useState(null);
     const sections = data?.knowledge?.sections || {};
@@ -46,6 +47,19 @@ const ClientKnowledgeWidget = ({ client }) => {
         try { await approve.mutateAsync({ clientId: client.id, key }); toast.success('Sección aprobada'); }
         catch (failure) { console.error('[Conocimiento] No se pudo aprobar la sección:', failure, failure.body); toast.error(failure.message); }
     };
+
+    const draftWithBria = async () => {
+        try {
+            const result = await drafting.mutateAsync({ clientId: client.id });
+            const written = result?.draft?.written?.length || 0;
+            if (written) toast.success(`Bria dejó ${written} ${written === 1 ? 'sección' : 'secciones'} en borrador. Revísalas y apruébalas.`);
+            else toast(result?.draft?.message || 'Bria no encontró información suficiente para escribir secciones nuevas.');
+        } catch (failure) {
+            console.error('[Conocimiento] No se pudo armar el borrador:', failure, failure.body);
+            toast.error(failure.message);
+        }
+    };
+    const canDraft = data?.canEdit && (completeness?.filled || 0) - (completeness?.drafts || 0) < (completeness?.total || 6);
 
     return (
         <Card className="w-full p-6" data-knowledge-widget="">
@@ -122,11 +136,20 @@ const ClientKnowledgeWidget = ({ client }) => {
                     {completeness?.filled > 0 && completeness.missing.length > 0 && (
                         <p className="brain-type-help flex items-start gap-1.5"><Tag className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Falta: {completeness.missing.join(', ')}.</p>
                     )}
-                    {data?.canEdit && !completeness?.filled && !products.length && (
-                        <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-                            <Edit className="h-4 w-4" aria-hidden="true" /> Empezar
-                        </button>
+                    {canDraft && (
+                        <div className="flex flex-wrap items-center gap-x-4">
+                            <button type="button" onClick={draftWithBria} disabled={drafting.isPending} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline disabled:opacity-70 disabled:no-underline">
+                                {drafting.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                                {drafting.isPending ? 'Bria está leyendo…' : completeness?.filled ? 'Completar con Bria' : 'Armar borrador con Bria'}
+                            </button>
+                            {!completeness?.filled && !products.length && !drafting.isPending && (
+                                <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-zinc-600 hover:underline dark:text-zinc-300">
+                                    <Edit className="h-4 w-4" aria-hidden="true" /> Escribir a mano
+                                </button>
+                            )}
+                        </div>
                     )}
+                    {drafting.isPending && <p className="brain-type-help" role="status">Revisando reuniones, parrillas, documentos y la marca. Puede tardar hasta dos minutos; lo aprobado no se toca.</p>}
                 </div>
             )}
             {data && <KnowledgeEditorDialog open={editing} onClose={() => setEditing(false)} data={data} />}
