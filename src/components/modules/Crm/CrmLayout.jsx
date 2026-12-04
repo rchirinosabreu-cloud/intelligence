@@ -5,11 +5,12 @@ import PageHeader from '@/components/ui/PageHeader';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { toast } from 'react-hot-toast';
-import { LayoutDashboard, ListTodo, CalendarClock, BarChart3, Plus, Link2, Bell } from '@/components/ui/icons';
+import { LayoutDashboard, ListTodo, CalendarClock, BarChart3, Plus, Link2, Bell, MessageCircle } from '@/components/ui/icons';
 import { useAuth } from '@/context/AuthContext';
 import { readCrmFilters, writeCrmFilters } from '@/lib/crmFilterSession';
 import { useCrmFollowUpAlertDays, useCrmTeam } from './crmApi';
 import CrmFollowUpAlertSettings from './CrmFollowUpAlertSettings';
+import CrmChannelsDialog from './CrmChannelsDialog';
 import CrmDashboard from './CrmDashboard';
 import CrmLeadList from './CrmLeadList';
 import CrmFollowUps from './CrmFollowUps';
@@ -31,9 +32,12 @@ const CrmLayout = () => {
   });
   const [creating, setCreating] = useState(false);
   const [alertSettingsOpen, setAlertSettingsOpen] = useState(false);
+  // Al volver de conectar la página (?canales=1) se abre la ventana de canales para ver cómo quedó.
+  const [channelsOpen, setChannelsOpen] = useState(() => searchParams.get('canales') === '1');
   const { data: team = [] } = useCrmTeam();
   // Los días de las alertas comerciales los cambia un administrador (el servidor lo vuelve a comprobar).
   const isAdmin = currentUser?.role === 'ADMIN';
+  const canManageChannels = ['ADMIN', 'PROJECT_MANAGER'].includes(String(currentUser?.role || '').toUpperCase());
   const { data: alertDays } = useCrmFollowUpAlertDays();
 
   useEffect(() => { writeCrmFilters(window.sessionStorage, currentUser, filters); }, [filters, currentUser]);
@@ -62,9 +66,13 @@ const CrmLayout = () => {
           <Button variant="outline" onClick={copyRequestLink} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl sm:flex-none" title={requestLink} data-crm-copy-link>
             <Link2 className="h-4 w-4 shrink-0" /> <span className="truncate"><span className="sm:hidden">Copiar formulario</span><span className="hidden sm:inline">Copiar enlace del formulario</span></span>
           </Button>
+          {/* En el celular, Canales y Alertas van solo con su ícono para que «Copiar formulario» se lea completo. */}
+          <Button variant="outline" onClick={() => setChannelsOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl p-0 sm:h-auto sm:w-auto sm:px-4" aria-label="Canales" title="Canales del CRM" data-crm-channels-open>
+            <MessageCircle className="h-4 w-4" /> <span className="hidden sm:inline">Canales</span>
+          </Button>
           {isAdmin && (
-            <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex shrink-0 items-center gap-2 rounded-xl" data-crm-alert-settings-open>
-              <Bell className="h-4 w-4" /> Alertas
+            <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl p-0 sm:h-auto sm:w-auto sm:px-4" aria-label="Alertas" title="Alertas comerciales" data-crm-alert-settings-open>
+              <Bell className="h-4 w-4" /> <span className="hidden sm:inline">Alertas</span>
             </Button>
           )}
         </div>
@@ -95,6 +103,7 @@ const CrmLayout = () => {
         </TabsContent>
       </Tabs>
 
+      {channelsOpen && <CrmChannelsDialog open onOpenChange={setChannelsOpen} canManage={canManageChannels} />}
       {alertSettingsOpen && <CrmFollowUpAlertSettings open onOpenChange={setAlertSettingsOpen} current={alertDays} />}
       <CrmLeadForm open={creating} onOpenChange={setCreating} team={team} onSaved={lead => { setCreating(false); navigateFrom(`/crm/oportunidades/${lead.id}`); }} />
     </div>

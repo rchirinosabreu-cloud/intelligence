@@ -393,3 +393,76 @@ test('la ficha lee la conversación y responde por las rutas del CRM, con los er
     assert.deepEqual(replies, [{ id: 'L1', actor: 'u1', metaId: 'wamid.r' }]);
   } finally { server.close(); }
 });
+
+// Instagram y Messenger (4 de diciembre de 2026): el mismo motor, con la persona reconocida por su identificador de Meta.
+test('un mensaje directo de Instagram crea la oportunidad con origen Instagram, usuario y bienvenida sin número', async () => {
+  const db = fakeDb();
+  const { service, notices } = buildService(db);
+  const sent = [];
+  const result = await service.receive(
+    { channel: 'INSTAGRAM', accountId: '1784', from: '9988776655', messageId: 'mid.ig1', profileName: 'Laura Ríos', username: 'laurarios', type: 'text', text: 'Hola, ¿hacen reels?', referral: { source_type: 'ad', source_id: '120', headline: 'Reels que venden' } },
+    { send: async (text, options) => { sent.push([text, options]); return 'mid.out1'; } }
+  );
+  assert.equal(result.outcome, 'prospect-new');
+  const [lead] = db.tables.leads;
+  assert.equal(lead.origin, 'INSTAGRAM');
+  assert.equal(lead.originDetail, 'Anuncio: Reels que venden');
+  assert.equal(lead.phone, null);
+  assert.equal(lead.nextAction, 'Responder por Instagram');
+  assert.match(lead.notes, /@laurarios/);
+  const [contact] = db.tables.contacts;
+  assert.equal(contact.waId, 'ig:9988776655');
+  assert.equal(contact.channel, 'INSTAGRAM');
+  assert.equal(contact.username, 'laurarios');
+  assert.match(sent[0][0], /tu usuario y esta conversación/);
+  assert.deepEqual(sent[0][1].buttons.map((button) => button.label), ['Acepto', 'No acepto']);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(notices[0].message, /^Nuevo lead por Instagram: Laura Ríos/);
+  // El mismo aviso repetido por Meta no se guarda dos veces.
+  const again = await service.receive({ channel: 'INSTAGRAM', from: '9988776655', messageId: 'mid.ig1', type: 'text', text: 'Hola, ¿hacen reels?' }, { send: async () => 'x' });
+  assert.equal(again.outcome, 'duplicate');
+  assert.equal(db.tables.messages.filter((row) => row.direction === 'IN').length, 1);
+});
+
+test('Messenger sin anuncio queda como Facebook y el equipo responde por la página dentro de las 24 horas', async () => {
+  const db = fakeDb();
+  const { service } = buildService(db);
+  await service.receive({ channel: 'MESSENGER', accountId: '555', from: '1234567', messageId: 'mid.fb1', profileName: 'Pedro Gil', type: 'text', text: 'Buenas' }, { send: async () => 'mid.w' });
+  const [lead] = db.tables.leads;
+  assert.equal(lead.origin, 'FACEBOOK');
+  assert.equal(lead.originDetail, 'Escribió directo por Messenger');
+  const calls = [];
+  const activities = [];
+  const { service: replying } = buildService(db, { logActivity: async (_db, leadId, activity) => { activities.push(activity); return { lead: { id: leadId } }; } });
+  await assert.rejects(replying.reply(lead.id, { text: 'Hola Pedro' }, { userId: 'u1' }, {}), /Messenger todavía no está conectado/);
+  const out = await replying.reply(lead.id, { text: 'Hola Pedro' }, { userId: 'u1' }, { senders: { MESSENGER: async (to, text, contact) => { calls.push([to, text, contact.channel]); return 'mid.team'; } } });
+  assert.deepEqual(calls, [['1234567', 'Hola Pedro', 'MESSENGER']]);
+  assert.equal(out.message.author, 'TEAM');
+  assert.equal(activities[0].type, 'MENSAJE_REDES');
+  const view = await replying.conversationForLead(lead.id);
+  assert.equal(view.contacts[0].channel, 'MESSENGER');
+  assert.equal(view.contacts[0].channelLabel, 'Messenger');
+  assert.equal(view.contacts[0].phone, null);
+});
+
+test('pasadas 24 horas, Instagram no deja responder y lo dice con su nombre', async () => {
+  const db = fakeDb();
+  const { service } = buildService(db);
+  await service.receive({ channel: 'INSTAGRAM', from: '777', messageId: 'mid.a', type: 'text', text: 'Hola' }, { send: async () => 'w' });
+  db.tables.contacts[0].lastInboundAt = new Date(AT.getTime() - 25 * HOUR);
+  await assert.rejects(service.reply(db.tables.leads[0].id, { text: 'Hola' }, {}, { senders: { INSTAGRAM: async () => 'x' } }), /Instagram solo deja responder dentro de ese plazo/);
+});
+
+test('una respuesta escrita desde la bandeja de Meta queda en la conversación y toma la conversación', async () => {
+  const db = fakeDb();
+  const { service } = buildService(db);
+  await service.receive({ channel: 'MESSENGER', from: '4242', messageId: 'mid.in', type: 'text', text: 'Hola' }, { send: async () => 'w' });
+  const echo = await service.recordEcho({ channel: 'MESSENGER', from: '4242', messageId: 'mid.inbox', type: 'text', text: 'Te llamo en un rato', at: AT });
+  assert.equal(echo.outcome, 'echo');
+  const row = db.tables.messages.find((item) => item.metaMessageId === 'mid.inbox');
+  assert.equal(row.author, 'TEAM');
+  assert.equal(row.authorName, 'Equipo (desde Messenger)');
+  assert.ok(db.tables.contacts[0].botPausedAt);
+  assert.equal((await service.recordEcho({ channel: 'MESSENGER', from: '4242', messageId: 'mid.inbox', text: 'x' })).outcome, 'duplicate');
+  assert.equal((await service.recordEcho({ channel: 'MESSENGER', from: '999', messageId: 'mid.z', text: 'x' })).outcome, 'ignored');
+});

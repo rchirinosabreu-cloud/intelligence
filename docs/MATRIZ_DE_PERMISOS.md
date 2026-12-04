@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **630 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **637 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -266,6 +266,11 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/crm/leads/:leadId/whatsapp` | Sesión | — | módulo crm |
 | POST | `/crm/leads/:leadId/whatsapp/bria` | Sesión | — | módulo crm |
 | POST | `/crm/leads/archive` | Sesión | — | módulo crm |
+| DELETE | `/crm/meta-channel` | Sesión | — | módulo crm |
+| GET | `/crm/meta-channel` | Sesión | — | módulo crm |
+| POST | `/crm/meta-channel/exchange` | Sesión | — | módulo crm |
+| POST | `/crm/meta-channel/link` | Sesión | — | módulo crm |
+| POST | `/crm/meta-channel/start` | Sesión | — | módulo crm |
 | GET | `/crm/metrics` | Sesión | — | módulo crm |
 | POST | `/dashboard/announcements` | Sesión | — | — |
 | GET | `/dashboard/announcements/:id/history` | Sesión | — | — |
@@ -456,6 +461,8 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | GET | `/manager/rhythm/reading` | Sesión | gestion + completo | módulo manager + MANAGER |
 | POST | `/manager/rhythm/reading` | Sesión | gestion + completo | módulo manager + MANAGER |
 | GET | `/manager/task-analytics` | Sesión | gestion | módulo manager + MANAGER |
+| GET | `/meta/webhook` | Token de verificación del proveedor | — | — |
+| POST | `/meta/webhook` | Firma del proveedor | — | — |
 | GET | `/metrics/quality-streak` | Sesión | gestion | — |
 | GET | `/minutes` | Sesión | — | módulo minutas |
 | DELETE | `/minutes/:id` | Sesión | — | módulo minutas + MANAGER |

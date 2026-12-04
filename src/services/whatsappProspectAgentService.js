@@ -13,6 +13,7 @@ import { AGENCY_ENTITY, factKey } from '../lib/briaAgencyFacts.js';
 import { createBriaAgencyFactRepository } from './briaAgencyFactRepository.js';
 import { getSidecarPool } from '../lib/sidecarPool.js';
 import { canReplyFreely } from '../lib/whatsappProspects.js';
+import { channelOf } from '../lib/crmChannels.js';
 import {
   PROSPECT_AGENT_USE_CASE, AGENT_OUTPUT_SCHEMA, AGENT_REPLY_MAX, HANDOFF_FALLBACK_TEXT,
   agentInstructions, catalogText, agentMessages, turnNote, parseAgentOutput, mergeBrief, briefNote, publicInfoText, PUBLIC_FACT_TOPIC
@@ -70,10 +71,10 @@ const defaultPublicFacts = async () => (await createBriaAgencyFactRepository({ p
 
 // Cuando Bria ya conversó con el prospecto, la oportunidad deja «Por gestionar» (1 de diciembre de 2026, Rodny: la
 // conversación con Bria no movía la etapa). Solo desde «Por gestionar»: nunca la devuelve ni la salta más adelante.
-export const markProspectContacted = async (db, leadId, at) => {
+export const markProspectContacted = async (db, leadId, at, channelLabel = 'WhatsApp') => {
   const lead = await db.crmLead.findUnique({ where: { id: leadId }, select: { stage: true } });
   if (lead?.stage !== 'POR_GESTIONAR') return null;
-  return changeStage(db, leadId, { stage: 'CONTACTADO', note: 'Automático: Bria atendió al prospecto por WhatsApp.' }, {}, at);
+  return changeStage(db, leadId, { stage: 'CONTACTADO', note: `Automático: Bria atendió al prospecto por ${channelLabel}.` }, {}, at);
 };
 
 export const createProspectAgent = ({
@@ -113,7 +114,7 @@ export const createProspectAgent = ({
 
   const pause = async (contact, lead, reason, at) => {
     await db.crmWhatsAppContact.update({ where: { id: contact.id }, data: { botPausedAt: at, botPausedReason: reason } });
-    await db.crmLead.update({ where: { id: lead.id }, data: { nextAction: `Seguir la conversación de WhatsApp: ${reason}`.slice(0, 250), nextFollowUpAt: new Date(`${bogotaDateKey(at)}T00:00:00.000Z`) } });
+    await db.crmLead.update({ where: { id: lead.id }, data: { nextAction: `Seguir la conversación de ${channelOf(contact).label}: ${reason}`.slice(0, 250), nextFollowUpAt: new Date(`${bogotaDateKey(at)}T00:00:00.000Z`) } });
   };
 
   /** ¿Bria responde a este contacto ahora? */
@@ -135,7 +136,7 @@ export const createProspectAgent = ({
         instructions: agentInstructions(),
         catalog: await catalog(),
         publicInfo: await publicInfo(),
-        note: turnNote({ today: bogotaDateKey(at), contactName: contact.profileName, originDetail: lead.originDetail, justAuthorized }),
+        note: turnNote({ today: bogotaDateKey(at), contactName: contact.profileName, originDetail: lead.originDetail, justAuthorized, channel: channelOf(contact).value }),
         messages
       });
       parsed = result.refusal ? { reply: '', handoff: true, handoffReason: 'Bria no pudo responder este mensaje.', brief: {} } : parseAgentOutput(result.text);
@@ -159,7 +160,7 @@ export const createProspectAgent = ({
       } catch (failure) {
         logger.warn?.(`[WhatsApp prospectos] La respuesta de Bria no salió: ${failure.message}`);
         // Si el mensaje no salió, la persona queda esperando: pasa al equipo para que no se pierda.
-        parsed = { ...parsed, handoff: true, handoffReason: 'La respuesta de Bria no salió por WhatsApp; hay que escribirle.' };
+        parsed = { ...parsed, handoff: true, handoffReason: `La respuesta de Bria no salió por ${channelOf(contact).label}; hay que escribirle.` };
       }
     }
 
@@ -176,16 +177,16 @@ export const createProspectAgent = ({
     }
 
     if (replied) {
-      await markContacted(db, lead.id, at)
+      await markContacted(db, lead.id, at, channelOf(contact).label)
         .catch((failure) => logger.warn?.(`[WhatsApp prospectos] La oportunidad no pasó a Contactado: ${failure.message}`));
     }
 
     if (parsed.handoff) {
       await pause(contact, lead, parsed.handoffReason, at);
-      await db.crmActivity.create({ data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: [`Bria pasó la conversación de WhatsApp al equipo: ${parsed.handoffReason}`, briefNote(brief)].filter(Boolean).join('\n'), authorId: null } })
+      await db.crmActivity.create({ data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: [`Bria pasó la conversación de ${channelOf(contact).label} al equipo: ${parsed.handoffReason}`, briefNote(brief)].filter(Boolean).join('\n'), authorId: null } })
         .catch((failure) => logger.warn?.(`[WhatsApp prospectos] La nota del paso al equipo no quedó: ${failure.message}`));
       const name = lead.contactName || lead.company || 'Un prospecto';
-      tellTeam(lead, `Bria te pasa a ${name} (${formatLeadCode(lead.consecutive)}) por WhatsApp: ${parsed.handoffReason}`)
+      tellTeam(lead, `Bria te pasa a ${name} (${formatLeadCode(lead.consecutive)}) por ${channelOf(contact).label}: ${parsed.handoffReason}`)
         .catch((failure) => logger.error?.('[WhatsApp prospectos] El aviso no salió:', failure?.message || failure));
     }
     return { replied, handoff: Boolean(parsed.handoff) };
@@ -194,7 +195,7 @@ export const createProspectAgent = ({
   /** El equipo toma la conversación (Bria se calla) o se la devuelve a Bria. */
   const setActive = async (leadId, { active: on } = {}, actor = {}) => {
     const contact = await db.crmWhatsAppContact.findFirst({ where: { leadId }, orderBy: { lastInboundAt: 'desc' } });
-    if (!contact) throw Object.assign(new Error('Esta oportunidad no tiene una conversación de WhatsApp.'), { statusCode: 404 });
+    if (!contact) throw Object.assign(new Error('Esta oportunidad no tiene una conversación.'), { statusCode: 404 });
     const at = now();
     const who = actor.userId || actor.id ? (await db.user.findUnique({ where: { id: actor.userId || actor.id }, select: { name: true } }).catch(() => null))?.name : null;
     const data = on ? { botPausedAt: null, botPausedReason: null } : { botPausedAt: at, botPausedReason: `${who || 'El equipo'} tomó la conversación.` };

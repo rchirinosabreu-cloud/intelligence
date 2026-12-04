@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { activityLabel, formatDateTime, formatDate, stageLabel } from './crmPresentation';
 
 const icons = {
-  LLAMADA: Phone, CORREO: Mail, WHATSAPP: MessageCircle, MENSAJE_LINKEDIN: Link2, REUNION: Video,
+  LLAMADA: Phone, CORREO: Mail, WHATSAPP: MessageCircle, MENSAJE_LINKEDIN: Link2, MENSAJE_REDES: MessageCircle, REUNION: Video,
   PROPUESTA_ENVIADA: FileText, RESPUESTA_CLIENTE: MessageSquareText, NOTA: StickyNote, CAMBIO_ETAPA: ArrowRight
 };
 

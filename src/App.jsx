@@ -34,6 +34,7 @@ const ManagerTaskAnalytics = lazyWithRecovery(() => import('./components/modules
 const Activity = lazyWithRecovery(() => import('./components/modules/Activity'));
 const GoogleCalendarCallback = lazyWithRecovery(() => import('./components/modules/Activity/GoogleCalendarCallback'));
 const MetaPageCallback = lazyWithRecovery(() => import('./components/modules/MetaPageCallback'));
+const CrmMetaCallback = lazyWithRecovery(() => import('./components/modules/Crm/CrmMetaCallback'));
 const LinkedInCallback = lazyWithRecovery(() => import('./components/modules/LinkedInCallback'));
 const TikTokCallback = lazyWithRecovery(() => import('./components/modules/TikTokCallback'));
 const Reports = lazyWithRecovery(() => import('./components/modules/Reports'));
@@ -309,6 +310,7 @@ function AppContent() {
                         </ModuleGuard>
                       }
                     />
+                    <Route path="/crm/meta/callback" element={<ModuleGuard module="crm"><CrmMetaCallback /></ModuleGuard>} />
                     <Route
                       path="/crm/oportunidades/:leadId"
                       element={

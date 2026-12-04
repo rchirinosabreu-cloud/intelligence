@@ -34,6 +34,7 @@ export const CRM_STAGE_GROUP_LABELS = Object.freeze({
 export const CRM_ORIGINS = Object.freeze([
   { value: 'LINKEDIN', label: 'LinkedIn' },
   { value: 'INSTAGRAM', label: 'Instagram' },
+  { value: 'FACEBOOK', label: 'Facebook' },
   { value: 'CONTACTO_DIRECTO', label: 'Contacto directo' },
   { value: 'REFERIDO', label: 'Referido' },
   { value: 'CLIENTE_ANTERIOR', label: 'Cliente anterior' },
@@ -62,6 +63,7 @@ export const CRM_ACTIVITY_TYPES = Object.freeze([
   { value: 'CORREO', label: 'Correo', direction: 'OUT', contact: true },
   { value: 'WHATSAPP', label: 'WhatsApp', direction: 'OUT', contact: true },
   { value: 'MENSAJE_LINKEDIN', label: 'Mensaje LinkedIn', direction: 'OUT', contact: true },
+  { value: 'MENSAJE_REDES', label: 'Mensaje por Instagram o Messenger', direction: 'OUT', contact: true },
   { value: 'REUNION', label: 'Reunión', direction: 'IN', contact: true },
   { value: 'PROPUESTA_ENVIADA', label: 'Propuesta enviada', direction: 'OUT', contact: true },
   { value: 'RESPUESTA_CLIENTE', label: 'Respuesta del cliente', direction: 'IN', contact: true },

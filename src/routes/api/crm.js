@@ -1,5 +1,6 @@
 import express from 'express';
 import prisma from '../../lib/prisma.js';
+import { isManagerRole } from '../../lib/taskEditPermissions.js';
 import * as crmService from '../../services/crmService.js';
 import * as quotationDrafts from '../../services/quotationDraftService.js';
 import * as crmFollowUpAlerts from '../../services/crmFollowUpAlertService.js';
@@ -11,11 +12,14 @@ const defaultWhatsApp = {
   sendMessage: async () => {
     const bridge = (await import('../../services/whatsappBridgeService.js')).getWhatsAppBridgeService();
     return (to, text) => bridge.sendProspectText(to, text);
-  }
+  },
+  // Instagram y Messenger (4 de diciembre de 2026) salen por la página de Facebook conectada al CRM.
+  senders: async () => (await import('../../services/crmMetaChannelService.js')).getCrmMetaChannelService().senders()
 };
+const defaultMetaChannel = async () => (await import('../../services/crmMetaChannelService.js')).getCrmMetaChannelService();
 
 // Mounted in src/routes/index.js behind authenticateToken + requireModulePermission('crm').
-export const createCrmRouter = ({ service = crmService, drafts = quotationDrafts, followUpAlerts = crmFollowUpAlerts, db = prisma, whatsapp = defaultWhatsApp } = {}) => {
+export const createCrmRouter = ({ service = crmService, drafts = quotationDrafts, followUpAlerts = crmFollowUpAlerts, db = prisma, whatsapp = defaultWhatsApp, metaChannel = defaultMetaChannel } = {}) => {
   const router = express.Router();
 
   const send = (res, error, fallback) => {
@@ -113,14 +117,53 @@ export const createCrmRouter = ({ service = crmService, drafts = quotationDrafts
   router.post('/leads/:leadId/whatsapp/bria', handle('No pudimos cambiar quién atiende la conversación.', async (req, res) => {
     const prospects = await whatsapp.prospects();
     // Al devolverle la conversación, Bria responde lo que la persona dejó pendiente.
-    const sendMessage = req.body?.active === true ? await whatsapp.sendMessage() : undefined;
-    res.json(await prospects.setBria(req.params.leadId, req.body || {}, req.user, { sendMessage }));
+    const active = req.body?.active === true;
+    const sendMessage = active ? await whatsapp.sendMessage() : undefined;
+    const senders = active && whatsapp.senders ? await whatsapp.senders() : undefined;
+    res.json(await prospects.setBria(req.params.leadId, req.body || {}, req.user, { sendMessage, senders }));
   }));
 
   router.post('/leads/:leadId/whatsapp', handle('No pudimos enviar el mensaje por WhatsApp.', async (req, res) => {
     const prospects = await whatsapp.prospects();
-    res.status(201).json(await prospects.reply(req.params.leadId, req.body || {}, req.user, { sendMessage: await whatsapp.sendMessage() }));
+    const senders = whatsapp.senders ? await whatsapp.senders() : undefined;
+    res.status(201).json(await prospects.reply(req.params.leadId, req.body || {}, req.user, { sendMessage: await whatsapp.sendMessage(), senders }));
   }));
+
+  // La página de Facebook y su Instagram conectados al CRM (4 de diciembre de 2026). Ver el estado puede cualquiera
+  // del CRM; conectar y desconectar, administradores y project managers, como las cuentas de los clientes.
+  const managers = (req, res, next) => {
+    if (!isManagerRole(req.user?.role)) return res.status(403).json({ error: 'Solo administradores y project managers conectan la página de Facebook.' });
+    return next();
+  };
+  const metaError = (res, error, fallback) => {
+    const statusCode = Number.isInteger(error?.status) ? error.status : Number.isInteger(error?.statusCode) ? error.statusCode : 500;
+    if (statusCode >= 500 && statusCode !== 502 && statusCode !== 503) { console.error('[CRM Meta]', fallback, error?.message || error); return res.status(500).json({ error: fallback }); }
+    return res.status(statusCode).json({ error: error.message });
+  };
+  router.get('/meta-channel', async (_req, res) => {
+    try { res.set('Cache-Control', 'no-store').json(await (await metaChannel()).status()); }
+    catch (error) { metaError(res, error, 'No pudimos leer la conexión con Facebook e Instagram.'); }
+  });
+  router.post('/meta-channel/start', managers, async (req, res) => {
+    try { res.json(await (await metaChannel()).start({ actorId: req.user.userId || req.user.id, origin: req.get('origin') })); }
+    catch (error) { metaError(res, error, 'No pudimos empezar la conexión con Facebook.'); }
+  });
+  router.post('/meta-channel/exchange', managers, async (req, res) => {
+    try {
+      const { code, state } = req.body || {};
+      res.set('Cache-Control', 'no-store').json(await (await metaChannel()).exchange({ code, state, actorId: req.user.userId || req.user.id }));
+    } catch (error) { metaError(res, error, 'No pudimos completar la conexión con Facebook.'); }
+  });
+  router.post('/meta-channel/link', managers, async (req, res) => {
+    try {
+      const { pending, pageId } = req.body || {};
+      res.status(201).json(await (await metaChannel()).link({ pending, pageId, actorId: req.user.userId || req.user.id }));
+    } catch (error) { metaError(res, error, 'No pudimos conectar la página.'); }
+  });
+  router.delete('/meta-channel', managers, async (_req, res) => {
+    try { res.json(await (await metaChannel()).disconnect()); }
+    catch (error) { metaError(res, error, 'No pudimos desconectar la página.'); }
+  });
 
   // Manual path: always a new BORRADOR in Cotizaciones, linked to the lead, built from its request (if any).
   router.post('/leads/:leadId/quotations', handle('No pudimos crear el borrador de cotización.', async (req, res) => {

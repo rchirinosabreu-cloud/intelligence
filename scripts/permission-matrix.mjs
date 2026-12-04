@@ -32,7 +32,9 @@ const unauthenticatedPolicy = (method, path) => {
     'POST /minutes/fireflies/webhook': 'Firma del proveedor',
     'POST /activity/google-calendar/webhook': 'Canal vigente y token de Google',
     'GET /whatsapp/webhook': 'Token de verificación del proveedor',
-    'POST /whatsapp/webhook': 'Firma del proveedor'
+    'POST /whatsapp/webhook': 'Firma del proveedor',
+    'GET /meta/webhook': 'Token de verificación del proveedor',
+    'POST /meta/webhook': 'Firma del proveedor'
   })[`${method} ${path}`];
 };
 

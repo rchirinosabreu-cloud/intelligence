@@ -19,6 +19,7 @@ import { PRIVACY_POLICY_VERSION } from '../lib/privacyPolicy.js';
 import { shouldRemindConsent, CONSENT_REMINDER_TEXT } from '../lib/whatsappProspectAgent.js';
 import { getProspectAgent } from './whatsappProspectAgentService.js';
 import { SERVICE_WINDOW_MS, WINDOW_MARGIN_MS } from '../lib/whatsappAlerts.js';
+import { CRM_CHANNELS, channelOf, contactKey, recipientFor } from '../lib/crmChannels.js';
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const MESSAGES_SHOWN = 300;
@@ -38,9 +39,13 @@ const serializeMessage = (row) => ({
 
 const serializeContact = (row, at) => {
   const open = canReplyFreely(row, at);
+  const channel = channelOf(row);
   return {
     id: row.id,
-    phone: displayPhone(row.phone) || null,
+    channel: channel.value,
+    channelLabel: channel.label,
+    username: row.username || null,
+    phone: channel.value === 'WHATSAPP' ? displayPhone(row.phone) || null : null,
     profileName: row.profileName || null,
     lastInboundAt: row.lastInboundAt || null,
     dataAuthorizedAt: row.dataAuthorizedAt || null,
@@ -54,6 +59,23 @@ const serializeContact = (row, at) => {
 };
 
 const isOpenLead = (lead) => Boolean(lead) && !lead.archivedAt && !CLOSED_STAGES.includes(lead.stage);
+
+// Pasadas 24 horas desde el último mensaje de la persona, cada canal deja escribirle de una forma distinta.
+const windowClosedMessage = (channel) => (channel.value === 'WHATSAPP'
+  ? 'Pasaron más de 24 horas desde el último mensaje de esta persona. WhatsApp solo deja escribirle con una plantilla aprobada; mientras llegan las plantillas, llámala o escríbele por otro medio.'
+  : `Pasaron más de 24 horas desde el último mensaje de esta persona. ${channel.label} solo deja responder dentro de ese plazo: cuando vuelva a escribir se abre otra vez; mientras tanto, búscala por otro medio.`);
+
+/**
+ * Cómo se le escribe a un contacto: WhatsApp por el puente de siempre (`sendMessage(to, text)`); Instagram y
+ * Messenger por la página conectada (`senders.INSTAGRAM(to, text, contact)`). Sin canal disponible, `null`.
+ */
+const senderFor = (contact, { sendMessage, senders } = {}) => {
+  const channel = channelOf(contact).value;
+  const fn = senders?.[channel] || (channel === 'WHATSAPP' ? sendMessage : null);
+  if (typeof fn !== 'function') return null;
+  const to = recipientFor(contact);
+  return (text, options) => fn(to, text, contact, options);
+};
 
 export const createWhatsAppProspectService = ({
   db = prisma,
@@ -94,6 +116,7 @@ export const createWhatsAppProspectService = ({
       const lead = contact.leadId ? await tx.crmLead.findUnique({ where: { id: contact.leadId } }) : null;
       const worked = lead ? await tx.crmActivity.count({ where: { leadId: lead.id, authorId: { not: null } } }) : 0;
       const retire = Boolean(lead) && contact.createdLeadId === lead.id && worked === 0;
+      const label = channelOf(contact).label;
       await tx.crmWhatsAppMessage.deleteMany({ where: { contactId: contact.id } });
       await tx.crmWhatsAppContact.delete({ where: { id: contact.id } });
       if (retire) {
@@ -105,9 +128,9 @@ export const createWhatsAppProspectService = ({
           }
         });
       } else if (lead) {
-        await tx.crmActivity.create({ data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: 'No autorizó por WhatsApp el tratamiento de sus datos: se borró la conversación. Revisar qué más se debe retirar de esta oportunidad.', authorId: null } });
+        await tx.crmActivity.create({ data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: `No autorizó por ${label} el tratamiento de sus datos: se borró la conversación. Revisar qué más se debe retirar de esta oportunidad.`, authorId: null } });
       }
-      return { lead, retire };
+      return { lead, retire, label };
     });
     if (send) {
       try { await send(CONSENT_DECLINED_TEXT); }
@@ -119,7 +142,7 @@ export const createWhatsAppProspectService = ({
         .then((userIds) => Promise.all(userIds.map((userId) => notify({
           userId,
           type: 'CRM_WHATSAPP_MESSAGE',
-          message: `${outcome.lead.contactName || 'Un prospecto'} (${formatLeadCode(outcome.lead.consecutive)}) no autorizó el tratamiento de sus datos por WhatsApp.`,
+          message: `${outcome.lead.contactName || 'Un prospecto'} (${formatLeadCode(outcome.lead.consecutive)}) no autorizó el tratamiento de sus datos por ${outcome.label}.`,
           relatedId: outcome.lead.id,
           url: `/crm/oportunidades/${outcome.lead.id}`
         }))))
@@ -134,42 +157,57 @@ export const createWhatsAppProspectService = ({
    */
   const receive = async (message, { send } = {}) => {
     const at = now();
+    // Instagram y Messenger (4 de diciembre de 2026) entran por aquí igual que WhatsApp; la persona se guarda con el
+    // identificador que Meta le da en ese canal, con prefijo para que nunca choque con un número.
+    const channel = CRM_CHANNELS[message.channel] || CRM_CHANNELS.WHATSAPP;
+    const waId = channel.value === 'WHATSAPP' ? message.from : contactKey(channel.value, message.from);
+    // Meta reenvía un aviso si tardamos: el mismo mensaje no se guarda ni se atiende dos veces.
+    if (message.messageId && await db.crmWhatsAppMessage.findUnique({ where: { metaMessageId: message.messageId } }).catch(() => null)) {
+      return { outcome: 'duplicate' };
+    }
     const answer = consentAnswer(message);
     if (answer === 'DECLINE') {
-      const known = await db.crmWhatsAppContact.findUnique({ where: { waId: message.from } });
+      const known = await db.crmWhatsAppContact.findUnique({ where: { waId } });
       if (known) return decline(known, { send, at });
     }
     const referral = parseReferral(message.referral);
-    const key = phoneKey(message.phone);
+    const key = channel.value === 'WHATSAPP' ? phoneKey(message.phone) : null;
     const owner = await resolveOwner(db, env.CRM_INTAKE_OWNER || DEFAULT_INTAKE_OWNER).catch(() => null);
     const saved = await db.$transaction(async (tx) => {
-      let contact = await tx.crmWhatsAppContact.findUnique({ where: { waId: message.from } });
+      let contact = await tx.crmWhatsAppContact.findUnique({ where: { waId } });
       if (!contact) {
-        contact = await tx.crmWhatsAppContact.create({ data: { waId: message.from, phone: message.phone || null, phoneKey: key, profileName: message.profileName || null } });
+        contact = await tx.crmWhatsAppContact.create({
+          data: {
+            waId, phone: channel.value === 'WHATSAPP' ? message.phone || null : null, phoneKey: key, profileName: message.profileName || null,
+            ...(channel.value === 'WHATSAPP' ? {} : { channel: channel.value, accountId: message.accountId || null, username: message.username || null })
+          }
+        });
       }
       const previousInboundAt = contact.lastInboundAt;
       let lead = contact.leadId ? await tx.crmLead.findUnique({ where: { id: contact.leadId } }) : null;
       if (!isOpenLead(lead)) lead = await openLeadByPhone(tx, key || contact.phoneKey);
       let createdLead = false;
       if (!lead) {
-        const originDetail = originDetailFor(referral);
+        const originDetail = originDetailFor(referral, channel.label);
+        const handle = message.username ? `@${message.username}` : null;
         lead = await tx.crmLead.create({
           data: {
-            origin: 'WHATSAPP',
+            origin: channel.origin,
             originDetail,
             enteredAt: at,
             enteredAtEstimated: false,
-            contactName: message.profileName || contact.profileName || leadPhone(message.phone) || 'Prospecto de WhatsApp',
-            phone: leadPhone(message.phone || contact.phone),
+            contactName: message.profileName || contact.profileName || handle || leadPhone(message.phone) || `Prospecto de ${channel.label}`,
+            phone: channel.value === 'WHATSAPP' ? leadPhone(message.phone || contact.phone) : null,
+            ...(handle && channel.value === 'INSTAGRAM' ? { notes: `Instagram: ${handle}` } : {}),
             stage: 'POR_GESTIONAR',
             ownerId: owner?.id || null,
-            nextAction: 'Responder por WhatsApp',
+            nextAction: `Responder por ${channel.label}`,
             nextFollowUpAt: new Date(`${bogotaDateKey(at)}T00:00:00.000Z`),
             createdById: null
           }
         });
         await tx.crmActivity.create({
-          data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: `Llegó por WhatsApp. ${originDetail}.`, result: 'Pendiente de primera respuesta.', authorId: null }
+          data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: `Llegó por ${channel.label}. ${originDetail}.`, result: 'Pendiente de primera respuesta.', authorId: null }
         });
         createdLead = true;
       }
@@ -179,8 +217,9 @@ export const createWhatsAppProspectService = ({
           leadId: lead.id,
           lastInboundAt: at,
           ...(createdLead ? { createdLeadId: lead.id } : {}),
-          ...(message.phone ? { phone: message.phone, phoneKey: key } : {}),
-          ...(message.profileName ? { profileName: message.profileName } : {})
+          ...(message.phone && channel.value === 'WHATSAPP' ? { phone: message.phone, phoneKey: key } : {}),
+          ...(message.profileName ? { profileName: message.profileName } : {}),
+          ...(message.username ? { username: message.username } : {})
         }
       });
       await tx.crmWhatsAppMessage.create({
@@ -202,7 +241,7 @@ export const createWhatsAppProspectService = ({
     if (answer === 'ACCEPT' && !contact.dataAuthorizedAt && contact.welcomedAt) {
       // La prueba de la autorización: cuándo y con qué versión de la política, en el contacto y en la oportunidad.
       await db.crmWhatsAppContact.update({ where: { id: contact.id }, data: { dataAuthorizedAt: at, dataAuthorizationVersion: PRIVACY_POLICY_VERSION } });
-      await db.crmActivity.create({ data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: `Autorizó por WhatsApp el tratamiento de sus datos (política ${PRIVACY_POLICY_VERSION}).`, authorId: null } })
+      await db.crmActivity.create({ data: { leadId: lead.id, type: 'NOTA', occurredAt: at, note: `Autorizó por ${channel.label} el tratamiento de sus datos (política ${PRIVACY_POLICY_VERSION}).`, authorId: null } })
         .catch((failure) => logger.warn?.(`[WhatsApp prospectos] La autorización quedó en el contacto pero no en la oportunidad: ${failure.message}`));
       contact.dataAuthorizedAt = at;
       // Con Bria activa, ella agradece y sigue con lo que la persona ya contó; si no, el agradecimiento fijo.
@@ -212,7 +251,7 @@ export const createWhatsAppProspectService = ({
         catch (failure) { logger.warn?.(`[WhatsApp prospectos] El agradecimiento no salió: ${failure.message}`); }
       }
     } else if (send && !contact.dataAuthorizedAt && shouldWelcome(contact, at)) {
-      const text = welcomeText({ name: contact.profileName, privacyUrl: privacyUrl() });
+      const text = welcomeText({ name: contact.profileName, privacyUrl: privacyUrl(), channel: channel.value });
       try {
         const metaMessageId = await send(text, { buttons: CONSENT_BUTTONS });
         await db.crmWhatsAppMessage.create({ data: { contactId: contact.id, leadId: lead.id, direction: 'OUT', author: 'BRIA', authorName: 'Bria', metaMessageId: metaMessageId || null, text, status: 'SENT', occurredAt: now() } });
@@ -233,14 +272,14 @@ export const createWhatsAppProspectService = ({
     }
 
     if (shouldNotify({ createdLead, previousInboundAt }, at)) {
-      const name = lead.contactName || lead.company || 'Prospecto de WhatsApp';
+      const name = lead.contactName || lead.company || `Prospecto de ${channel.label}`;
       const code = formatLeadCode(lead.consecutive);
       const ownerUserId = lead.ownerId ? (await db.teamMember.findUnique({ where: { id: lead.ownerId }, select: { userId: true } }).catch(() => null))?.userId || null : null;
       recipientsFor(db, ownerUserId)
         .then((userIds) => Promise.all(userIds.map((userId) => notify({
           userId,
           type: 'CRM_WHATSAPP_MESSAGE',
-          message: createdLead ? `Nuevo lead por WhatsApp: ${name} (${code}). ${lead.originDetail || ''}`.trim() : `${name} (${code}) volvió a escribir por WhatsApp.`,
+          message: createdLead ? `Nuevo lead por ${channel.label}: ${name} (${code}). ${lead.originDetail || ''}`.trim() : `${name} (${code}) volvió a escribir por ${channel.label}.`,
           relatedId: lead.id,
           url: `/crm/oportunidades/${lead.id}`
         }))))
@@ -265,26 +304,45 @@ export const createWhatsAppProspectService = ({
   };
 
   /**
+   * Un mensaje que salió de la página sin pasar por Intelligence: alguien del equipo respondió desde la bandeja de
+   * Meta (Business Suite o la app de Instagram). Queda en la conversación y toma la conversación, como responder desde
+   * la ficha. Lo que mandamos nosotros vuelve como eco con el mismo identificador y no se repite.
+   */
+  const recordEcho = async (message) => {
+    const channel = CRM_CHANNELS[message.channel];
+    if (!channel || channel.value === 'WHATSAPP') return { outcome: 'ignored' };
+    if (message.messageId && await db.crmWhatsAppMessage.findUnique({ where: { metaMessageId: message.messageId } }).catch(() => null)) return { outcome: 'duplicate' };
+    const contact = await db.crmWhatsAppContact.findUnique({ where: { waId: contactKey(channel.value, message.from) } });
+    if (!contact?.leadId) return { outcome: 'ignored' };
+    const at = message.at instanceof Date ? message.at : now();
+    await db.crmWhatsAppMessage.create({
+      data: { contactId: contact.id, leadId: contact.leadId, direction: 'OUT', author: 'TEAM', authorName: `Equipo (desde ${channel.label})`, metaMessageId: message.messageId || null, type: String(message.type || 'text').slice(0, 30), text: inboundTextFor(message), status: 'SENT', occurredAt: at }
+    });
+    await db.crmWhatsAppContact.update({ where: { id: contact.id }, data: { lastOutboundAt: at, ...(contact.botPausedAt ? {} : { botPausedAt: at, botPausedReason: `Alguien del equipo respondió desde ${channel.label}.` }) } });
+    return { outcome: 'echo', leadId: contact.leadId };
+  };
+
+  /**
    * Una respuesta del equipo desde la ficha. `sendMessage(to, text)` la manda por Meta y devuelve su identificador.
    * Queda en la conversación y como gestión «WhatsApp» de la oportunidad (cuenta como primer contacto).
    */
-  const reply = async (leadId, payload = {}, actor = {}, { sendMessage } = {}) => {
+  const reply = async (leadId, payload = {}, actor = {}, { sendMessage, senders } = {}) => {
     const cleaned = cleanReply(payload.text);
     if (cleaned.error) throw httpError(400, cleaned.error);
-    if (typeof sendMessage !== 'function') throw httpError(503, 'WhatsApp todavía no está configurado en el servidor.');
     const at = now();
     const contact = await db.crmWhatsAppContact.findFirst({ where: { leadId }, orderBy: { lastInboundAt: 'desc' } });
-    if (!contact) throw httpError(404, 'Esta oportunidad no tiene una conversación de WhatsApp.');
-    if (!canReplyFreely(contact, at)) {
-      throw httpError(409, 'Pasaron más de 24 horas desde el último mensaje de esta persona. WhatsApp solo deja escribirle con una plantilla aprobada; mientras llegan las plantillas, llámala o escríbele por otro medio.');
-    }
+    if (!contact) throw httpError(404, 'Esta oportunidad no tiene una conversación.');
+    const channel = channelOf(contact);
+    const send = senderFor(contact, { sendMessage, senders });
+    if (!send) throw httpError(503, `${channel.label} todavía no está conectado en el servidor.`);
+    if (!canReplyFreely(contact, at)) throw httpError(409, windowClosedMessage(channel));
     const userId = actor.userId || actor.id || null;
     const author = userId ? await db.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null) : null;
     let metaMessageId;
-    try { metaMessageId = await sendMessage(contact.phone || contact.waId, cleaned.text); }
+    try { metaMessageId = await send(cleaned.text); }
     catch (failure) {
-      logger.warn?.(`[WhatsApp prospectos] Una respuesta del equipo no salió: ${failure.message}`);
-      throw httpError(502, 'WhatsApp no aceptó el mensaje. Inténtalo de nuevo en un momento.');
+      logger.warn?.(`[Prospectos ${channel.label}] Una respuesta del equipo no salió: ${failure.message}`);
+      throw httpError(502, `${channel.label} no aceptó el mensaje. Inténtalo de nuevo en un momento.`);
     }
     const row = await db.crmWhatsAppMessage.create({
       data: { contactId: contact.id, leadId, direction: 'OUT', author: 'TEAM', authorId: userId, authorName: author?.name || null, metaMessageId: metaMessageId || null, text: cleaned.text, status: 'SENT', occurredAt: at }
@@ -293,7 +351,7 @@ export const createWhatsAppProspectService = ({
     await db.crmWhatsAppContact.update({ where: { id: contact.id }, data: { lastOutboundAt: at, ...(contact.botPausedAt ? {} : { botPausedAt: at, botPausedReason: `${author?.name || 'El equipo'} respondió desde la ficha.` }) } });
     let lead = null;
     try {
-      lead = (await logActivity(db, leadId, { type: 'WHATSAPP', occurredAt: at.toISOString(), note: cleaned.text.slice(0, 500), result: 'Enviado desde Intelligence' }, actor, at)).lead;
+      lead = (await logActivity(db, leadId, { type: channel.value === 'WHATSAPP' ? 'WHATSAPP' : 'MENSAJE_REDES', occurredAt: at.toISOString(), note: cleaned.text.slice(0, 500), result: channel.value === 'WHATSAPP' ? 'Enviado desde Intelligence' : `Enviado por ${channel.label} desde Intelligence` }, actor, at)).lead;
     } catch (failure) {
       logger.warn?.(`[WhatsApp prospectos] El mensaje salió pero no quedó como gestión: ${failure.message}`);
     }
@@ -313,16 +371,17 @@ export const createWhatsAppProspectService = ({
   /** El equipo toma la conversación o se la devuelve a Bria. */
   // Al devolverle la conversación, si lo último lo escribió la persona y nadie le respondió, Bria lo contesta
   // enseguida (Rodny, 26 de noviembre de 2026: el cliente había preguntado algo más y Bria no siguió).
-  const setBria = async (leadId, payload = {}, actor = {}, { sendMessage } = {}) => {
+  const setBria = async (leadId, payload = {}, actor = {}, { sendMessage, senders } = {}) => {
     if (typeof payload.active !== 'boolean') throw httpError(400, 'Indica si Bria atiende o no esta conversación.');
     if (!agent() || (payload.active && !agent().available())) throw httpError(409, 'Bria no puede atender prospectos todavía: falta activar la IA en el servidor.');
     const row = await agent().setActive(leadId, payload, actor);
     let agentResult = null;
-    if (payload.active && typeof sendMessage === 'function') {
+    const send = payload.active ? senderFor(row, { sendMessage, senders }) : null;
+    if (send) {
       const [last] = await db.crmWhatsAppMessage.findMany({ where: { contactId: row.id }, orderBy: { occurredAt: 'desc' }, take: 1 });
       const lead = last?.direction === 'IN' ? await db.crmLead.findUnique({ where: { id: leadId } }) : null;
       if (lead) {
-        try { agentResult = await agent().respond({ contact: row, lead, send: (text) => sendMessage(row.phone || row.waId, text) }); }
+        try { agentResult = await agent().respond({ contact: row, lead, send: (text) => send(text) }); }
         catch (failure) { logger.warn?.(`[WhatsApp prospectos] Bria no pudo retomar la conversación: ${failure.message}`); }
       }
     }
@@ -330,7 +389,7 @@ export const createWhatsAppProspectService = ({
     return { contact: serializeContact(contact || row, now()), ...(agentResult ? { agent: agentResult } : {}) };
   };
 
-  return { receive, conversationForLead, reply, recordStatuses, setBria };
+  return { receive, recordEcho, conversationForLead, reply, recordStatuses, setBria };
 };
 
 let instance;

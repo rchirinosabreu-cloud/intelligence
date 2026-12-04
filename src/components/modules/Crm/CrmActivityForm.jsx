@@ -20,6 +20,7 @@ const SUGGESTIONS = {
   CORREO: 'Confirmar recepción y agendar llamada.',
   WHATSAPP: 'Esperar respuesta y llamar si no contesta.',
   MENSAJE_LINKEDIN: 'Validar datos y proponer conversación.',
+  MENSAJE_REDES: 'Esperar respuesta en el chat y seguir dentro de las 24 horas.',
   REUNION: 'Preparar y enviar propuesta.',
   PROPUESTA_ENVIADA: 'Hacer seguimiento y buscar fecha de decisión.',
   RESPUESTA_CLIENTE: 'Responder y definir siguiente paso.',
