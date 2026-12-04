@@ -71,12 +71,13 @@ export function FestiveTitleAccent({ seed = '', kind }) {
 }
 
 // Gorro sobre un avatar: el avatar queda igual y el gorro va puesto, con el borde de piel sobre la parte alta del
-// círculo y un poco ladeado, sin flotar por fuera.
+// círculo y un poco ladeado, sin flotar por fuera. El envoltorio mide lo mismo que el avatar (h-fit w-fit): si el
+// contenedor es un flex que estira a sus hijos (comentarios, tarjetas), el gorro no se va lejos del avatar.
 export function FestiveHat({ children, fill = false }) {
   const festive = useFestive();
   if (!festive) return children;
   return (
-    <span data-festive-hat className={cn('relative inline-flex shrink-0 align-middle', fill && 'h-full w-full')}>
+    <span data-festive-hat className={cn('relative inline-flex shrink-0 align-middle', fill ? 'h-full w-full' : 'h-fit w-fit')}>
       {children}
       <img
         src={FESTIVE_HAT_SRC}

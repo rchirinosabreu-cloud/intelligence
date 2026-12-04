@@ -145,7 +145,6 @@
     "@prisma/config": {
       "deepmerge-ts": "8.0.2",
       "effect": "3.22.5"
-    },
-    "dompurify": "3.5.0"
+    }
   }
 }
