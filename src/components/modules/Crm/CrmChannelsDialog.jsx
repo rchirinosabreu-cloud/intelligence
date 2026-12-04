@@ -2,6 +2,7 @@ import React from 'react';
 import { toast } from 'react-hot-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Loader2, MessageCircle, Info, Check } from '@/components/ui/icons';
 import { FacebookLogo, InstagramLogo } from '@/components/ui/SocialBrandLogos';
 import { useCrmMetaChannel, useStartMetaChannel, useDisconnectMetaChannel } from './crmApi';
@@ -38,6 +39,16 @@ const CrmChannelsDialog = ({ open, onOpenChange, canManage = false }) => {
     onSuccess: () => toast.success('La página quedó desconectada del CRM.'),
     onError: failure => toast.error(failure.message)
   });
+  const confirm = useConfirmDialog();
+  const askDisconnect = async () => {
+    const accepted = await confirm({
+      title: 'Desconectar la página',
+      description: 'Dejarán de entrar al CRM los mensajes de Messenger, los de Instagram y los formularios de anuncios. Lo que ya está en el CRM se conserva y puedes volver a conectarla cuando quieras.',
+      confirmLabel: 'Desconectar',
+      tone: 'danger'
+    });
+    if (accepted) disconnect.mutate();
+  };
   const channel = data?.channel || null;
   const messagesOn = Boolean(channel?.subscribedFields?.includes('messages'));
   const connectButton = canManage && data?.configured && (
@@ -73,7 +84,7 @@ const CrmChannelsDialog = ({ open, onOpenChange, canManage = false }) => {
             >
               {connectButton}
               {canManage && channel && (
-                <Button type="button" variant="ghost" size="sm" className="w-full text-destructive sm:w-auto" disabled={disconnect.isPending} onClick={() => disconnect.mutate()} data-crm-meta-disconnect>
+                <Button type="button" variant="ghost" size="sm" className="w-full text-destructive sm:w-auto" disabled={disconnect.isPending} onClick={askDisconnect} data-crm-meta-disconnect>
                   Desconectar
                 </Button>
               )}

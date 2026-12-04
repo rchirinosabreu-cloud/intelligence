@@ -1,6 +1,6 @@
 import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Dialog, DialogOverlay, DialogPortal } from '@/components/ui/dialog';
+import { Dialog, DialogOverlay, DialogPortal, dialogMotion } from '@/components/ui/dialog';
 import { Download, ImageIcon, X } from '@/components/ui/icons';
 
 export default function TaskMediaPreviewModal({ onClose, previewImage, onDownload }) {
@@ -12,12 +12,12 @@ export default function TaskMediaPreviewModal({ onClose, previewImage, onDownloa
                 {/* Full-screen Fixed Overlay with adaptive blur background */}
                 <DialogOverlay
                     onClick={onClose}
-                    className="fixed inset-0 z-[110] bg-white/70 dark:bg-black/80 backdrop-blur-md"
+                    className={`fixed inset-0 z-[110] bg-white/70 dark:bg-black/80 backdrop-blur-md`}
                 />
 
                 {/* Centered responsive container utilizing DialogPrimitive.Content */}
                 <DialogPrimitive.Content
-                    className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[111] flex flex-col w-[calc(100vw-2rem)] h-[calc(100dvh-2rem)] max-w-6xl p-0 border-none bg-transparent outline-none focus:outline-none"
+                    className={`fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[111] flex flex-col w-[calc(100vw-2rem)] h-[calc(100dvh-2rem)] max-w-6xl p-0 border-none bg-transparent outline-none focus:outline-none ${dialogMotion}`}
                     onPointerDownOutside={onClose}
                     onEscapeKeyDown={onClose}
                 >
