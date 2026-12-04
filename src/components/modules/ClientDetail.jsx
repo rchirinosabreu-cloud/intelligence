@@ -43,21 +43,23 @@ const ClientDetail = ({ client, onBack }) => {
 
         {/* Anuncios, Entregables y Chat Flow salieron del espacio del cliente (Rodny, 24 de noviembre de 2026:
             «esas funciones ya no me sirven para nada»). No reponerlos; sus datos no se borraron. */}
-        {/* Left Column (Main Content) */}
-        {/* Conocimiento del cliente arriba de Pendientes y con su mismo ancho (Rodny, 4 de diciembre de 2026). */}
-        <div className={showTasks ? "lg:col-span-2 flex flex-col gap-6" : "lg:col-span-3"}>
+        {/* Dos filas (Rodny, 4 de diciembre de 2026): arriba, Conocimiento del cliente a lo ancho y tan alto como la
+            columna de Redes conectadas e Identidad de marca, con el borde inferior en línea con Identidad; abajo,
+            Pendientes y Enlaces clave en la misma fila. Antes iba arriba de Pendientes en la columna ancha.
+            La columna derecha de arriba lleva `lg:self-start`: Redes e Identidad miden lo que contienen
+            (30 de septiembre de 2026, el flex aplastaba a Redes conectadas) y Conocimiento se estira hasta ellas. */}
+        <div className="lg:col-span-2 flex flex-col">
             <ClientKnowledgeWidget client={client} />
-            {showTasks && <ClientTasksWidget clientId={client.id} />}
         </div>
-
-        {/* Right Column (Sidebar). `lg:self-start`: la rejilla estiraba esta columna a la altura de la
-            izquierda y dos widgets con `h-full` (Identidad Digital, Enlaces clave) reclamaban cada uno
-            esa altura entera, así que el flex aplastaba a Redes conectadas hasta dejar
-            solo la cabecera (30 de septiembre de 2026). Con la columna a su altura natural, `h-full`
-            deja de significar nada y cada tarjeta mide lo que contiene. */}
-        <div className={showTasks ? "lg:col-span-1 lg:self-start flex flex-col gap-6" : "lg:col-span-3 grid gap-6 lg:grid-cols-2 lg:items-start"}>
+        <div className="lg:col-span-1 lg:self-start flex flex-col gap-6">
             <SocialAccountsWidget clientId={client.id} canManage={canManageSocial} />
             <DigitalIdentityWidget client={client} />
+        </div>
+
+        {showTasks && <div className="lg:col-span-2 flex flex-col">
+            <ClientTasksWidget clientId={client.id} />
+        </div>}
+        <div className={showTasks ? "lg:col-span-1 flex flex-col" : "lg:col-span-3"}>
             <KeyLinksWidget clientId={client.id} />
         </div>
 

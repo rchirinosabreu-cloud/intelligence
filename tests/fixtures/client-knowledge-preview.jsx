@@ -42,7 +42,7 @@ window.fetch = async (url, options = {}) => {
 };
 
 const Placeholder = ({ title, lines = 3 }) => (
-    <Card className="w-full p-6"><h3 className="brain-type-section mb-3">{title}</h3>{Array.from({ length: lines }).map((_, i) => <div key={i} className="mb-2 h-3 rounded bg-zinc-100 dark:bg-white/10" style={{ width: `${90 - i * 15}%` }} />)}</Card>
+    <Card className="h-full w-full p-6"><h3 className="brain-type-section mb-3">{title}</h3>{Array.from({ length: lines }).map((_, i) => <div key={i} className="mb-2 h-3 rounded bg-zinc-100 dark:bg-white/10" style={{ width: `${90 - i * 15}%` }} />)}</Card>
 );
 
 createRoot(document.getElementById('root')).render(
@@ -50,14 +50,13 @@ createRoot(document.getElementById('root')).render(
         <ConfirmDialogProvider>
             <main className="min-h-screen bg-background p-4 text-foreground sm:p-8">
                 <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 lg:grid-cols-3">
-                    <div className="flex flex-col gap-6 lg:col-span-2">
-                        <ClientKnowledgeWidget client={client} />
-                        <Placeholder title="Pendientes" lines={8} />
-                    </div>
+                    <div className="flex flex-col lg:col-span-2"><ClientKnowledgeWidget client={client} /></div>
                     <div className="flex flex-col gap-6 lg:col-span-1 lg:self-start">
-                        <Placeholder title="Redes conectadas" lines={2} />
-                        <Placeholder title="Identidad de marca" lines={2} />
+                        <Placeholder title="Redes conectadas" lines={3} />
+                        <Placeholder title="Identidad de marca" lines={9} />
                     </div>
+                    <div className="flex flex-col lg:col-span-2"><Placeholder title="Pendientes" lines={10} /></div>
+                    <div className="flex flex-col lg:col-span-1"><Placeholder title="Enlaces clave" lines={4} /></div>
                 </div>
             </main>
             <Toaster />
