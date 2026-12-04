@@ -68,6 +68,12 @@ test('un archivo sin texto queda dicho en palabras', () => {
   assert.equal(inboundTextFor({ type: 'location' }), '[Ubicación]');
 });
 
+test('una nota de voz escuchada se guarda con lo que dijo; una que no se pudo escuchar queda marcada', () => {
+  assert.equal(inboundTextFor({ type: 'audio', media: { kind: 'audio', transcript: 'Quiero cotizar un logo' } }), '[Nota de voz] Quiero cotizar un logo');
+  assert.equal(inboundTextFor({ type: 'audio', text: 'Mira', medias: [{ kind: 'image' }, { kind: 'audio', transcript: 'Es para mi café' }] }), '[Foto] Mira\n[Nota de voz] Es para mi café');
+  assert.equal(inboundTextFor({ type: 'audio', media: { kind: 'audio', unheard: true } }), '[Nota de voz que no se pudo escuchar]');
+});
+
 test('varios mensajes largos seguidos, que el puente junta en uno, se guardan completos', () => {
   const batch = `${'a'.repeat(3000)}\n${'b'.repeat(3000)}`;
   assert.equal(inboundTextFor({ type: 'text', text: batch }), batch);
@@ -465,4 +471,31 @@ test('una respuesta escrita desde la bandeja de Meta queda en la conversación y
   assert.ok(db.tables.contacts[0].botPausedAt);
   assert.equal((await service.recordEcho({ channel: 'MESSENGER', from: '4242', messageId: 'mid.inbox', text: 'x' })).outcome, 'duplicate');
   assert.equal((await service.recordEcho({ channel: 'MESSENGER', from: '999', messageId: 'mid.z', text: 'x' })).outcome, 'ignored');
+});
+
+test('Bria escucha la nota de voz de un prospecto que ya autorizó y el texto queda en la conversación', async () => {
+  const db = fakeDb();
+  const { service } = buildService(db);
+  await service.receive(prospectMessage(), { send: async () => 'wamid.w' });
+  await service.receive(prospectMessage({ messageId: 'wamid.2', type: 'interactive', text: 'Acepto', replyId: CONSENT_ACCEPT_ID }), { send: async () => 'wamid.t' });
+  const heard = [];
+  await service.receive(prospectMessage({ messageId: 'wamid.3', type: 'audio', text: null, media: { kind: 'audio', id: 'media-1' } }), {
+    send: async () => 'wamid.o', hear: async (media) => { heard.push(media.id); return 'Necesito redes para mi restaurante'; }
+  });
+  assert.deepEqual(heard, ['media-1']);
+  assert.equal(db.tables.messages.find((row) => row.metaMessageId === 'wamid.3').text, '[Nota de voz] Necesito redes para mi restaurante');
+});
+
+test('sin autorización la nota de voz no se escucha, y si falla queda marcada para pedir repetirla', async () => {
+  const db = fakeDb();
+  const { service } = buildService(db);
+  let calls = 0;
+  const hear = async () => { calls += 1; throw new Error('sin servicio'); };
+  await service.receive(prospectMessage({ type: 'audio', text: null, media: { kind: 'audio', id: 'm1' } }), { send: async () => 'wamid.w', hear });
+  assert.equal(calls, 0);
+  assert.equal(db.tables.messages[0].text, '[Nota de voz]');
+  await service.receive(prospectMessage({ messageId: 'wamid.2', type: 'interactive', text: 'Acepto', replyId: CONSENT_ACCEPT_ID }), { send: async () => 'wamid.t' });
+  await service.receive(prospectMessage({ messageId: 'wamid.3', type: 'audio', text: null, media: { kind: 'audio', id: 'm2' } }), { send: async () => 'wamid.o', hear });
+  assert.equal(calls, 1);
+  assert.equal(db.tables.messages.find((row) => row.metaMessageId === 'wamid.3').text, '[Nota de voz que no se pudo escuchar]');
 });

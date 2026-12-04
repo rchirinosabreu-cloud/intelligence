@@ -31,6 +31,8 @@ import {
 export const CRM_PAGE_FIELDS = Object.freeze(['messages', 'messaging_postbacks', 'messaging_referrals', 'message_echoes', 'leadgen']);
 /** Cuánto se espera a que la persona termine de mandar lo que manda seguido, como en WhatsApp. */
 export const META_BATCH_WINDOW_MS = 2500;
+const PROSPECT_AUDIO_MAX_BYTES = 20 * 1024 * 1024;
+const AUDIO_TIMEOUT_MS = 20 * 1000;
 const PROFILE_TTL_MS = 6 * 60 * 60 * 1000;
 const REFERRAL_MEMORY_MS = 24 * 60 * 60 * 1000;
 const REFERRAL_MEMORY_MAX = 5000;
@@ -70,7 +72,9 @@ export const createCrmMetaChannelService = ({
   delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
   batchWindowMs = META_BATCH_WINDOW_MS,
   encryptToken = encrypt,
-  decryptToken = decrypt
+  decryptToken = decrypt,
+  // Transcribe la nota de voz de un prospecto (se carga al usarla: arrastra el cliente de OpenAI).
+  hearProspect = async (file) => (await import('./prospectVoiceService.js')).transcribeProspectAudio(file)
 } = {}) => {
   const config = () => ({
     appId: String(env.META_PUBLISH_APP_ID || '').trim(),
@@ -303,9 +307,41 @@ export const createCrmMetaChannelService = ({
     run.finally(() => { if (queues.get(key) === run) queues.delete(key); }).catch(() => {});
     return run;
   };
+  // Una nota de voz de Instagram o Messenger: Meta da una dirección firmada que se descarga sin el token de la página.
+  // Solo de sus servidores, sin redirecciones a otro lado y hasta 20 MB.
+  const downloadAudio = async (media) => {
+    if (!media?.url) throw Object.assign(new Error('La nota de voz llegó sin dirección'), { code: 'PROSPECT_AUDIO_URL' });
+    const response = await fetchImpl(media.url, { redirect: 'error', signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
+    if (!response.ok) throw Object.assign(new Error(`Meta respondió ${response.status} al pedir el audio`), { code: 'PROSPECT_AUDIO_DOWNLOAD' });
+    if (Number(response.headers?.get?.('content-length')) > PROSPECT_AUDIO_MAX_BYTES) throw Object.assign(new Error('Audio demasiado grande'), { code: 'PROSPECT_AUDIO_SIZE' });
+    // Se lee por partes y se corta al pasar el tope, aunque Meta no diga el tamaño de antemano.
+    const chunks = [];
+    let size = 0;
+    if (response.body?.getReader) {
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > PROSPECT_AUDIO_MAX_BYTES) { await reader.cancel().catch(() => {}); throw Object.assign(new Error('Audio demasiado grande'), { code: 'PROSPECT_AUDIO_SIZE' }); }
+        chunks.push(Buffer.from(value));
+      }
+    } else {
+      const whole = Buffer.from(await response.arrayBuffer());
+      if (whole.length > PROSPECT_AUDIO_MAX_BYTES) throw Object.assign(new Error('Audio demasiado grande'), { code: 'PROSPECT_AUDIO_SIZE' });
+      chunks.push(whole);
+    }
+    const buffer = Buffer.concat(chunks);
+    const mimetype = String(response.headers?.get?.('content-type') || 'audio/mp4').split(';')[0].trim();
+    const extension = mimetype.includes('mpeg') ? 'mp3' : mimetype.includes('ogg') ? 'ogg' : mimetype.includes('wav') ? 'wav' : 'mp4';
+    return { buffer, mimetype, originalname: `nota-de-voz.${extension}`, size: buffer.length };
+  };
   const deliver = async (row, message) => {
     const profile = await profileOf(row, message.channel, message.from);
-    return prospects().receive({ ...profile, ...message }, { send: (text, options) => sendTo(message.from, text, { channel: message.channel, accountId: message.accountId }, options) });
+    return prospects().receive({ ...profile, ...message }, {
+      send: (text, options) => sendTo(message.from, text, { channel: message.channel, accountId: message.accountId }, options),
+      hear: async (media) => hearProspect(await downloadAudio(media))
+    });
   };
   // El anuncio con el que alguien abrió el chat sin escribir todavía: se guarda hasta su primer mensaje (un día).
   const pendingReferrals = new Map();
@@ -477,7 +513,7 @@ export const createCrmMetaChannelService = ({
   };
 
   return {
-    isConfigured, status, start, exchange, link, disconnect, sendTo, handleWebhook, processLeadgen,
+    isConfigured, status, start, exchange, link, disconnect, sendTo, handleWebhook, processLeadgen, downloadProspectAudio: downloadAudio,
     verificationChallenge: (query) => webhookChallenge(query, config().verifyToken),
     senders: () => ({ INSTAGRAM: sendTo, MESSENGER: sendTo })
   };

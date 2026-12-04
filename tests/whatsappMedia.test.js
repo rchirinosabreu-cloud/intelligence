@@ -209,3 +209,35 @@ test('el resumen real del comentario conserva su texto literal, archivos y confi
   assert.equal(action.payload.body.content, content);
   assert.equal(action.payload.files[0].name, name);
 });
+
+test('la nota de voz de un prospecto se descarga de Meta y se pasa a transcribir al CRM', async () => {
+  const fetched = [];
+  const fetchImpl = async (target, options = {}) => {
+    fetched.push(String(target));
+    if (String(target).includes('/media1')) return { ok: true, status: 200, json: async () => ({ url: 'https://lookaside.fbsbx.com/x', mime_type: 'audio/ogg; codecs=opus', file_size: '10' }) };
+    if (String(target).startsWith('https://lookaside')) return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([7, 7, 7]).buffer };
+    return { ok: true, status: 200, json: async () => ({ messages: [{ id: 'out' }] }) };
+  };
+  const heard = [];
+  let received = null;
+  const prospects = { async receive(message, { hear }) { received = message; heard.push(await hear(message.media)); return { outcome: 'prospect-message' }; } };
+  const service = createWhatsAppBridgeService({
+    repository: { async rememberInbound() { return true; }, async linkByWaId() { return null; } },
+    conversations: () => ({}), db: {}, env: ENV, fetchImpl, logger: { warn() {}, error() {}, info() {} }, scheduleWork: () => {}, signSession: () => 'x',
+    prospects: () => prospects,
+    hearProspect: async (file) => `oído ${file.mimetype} ${file.size}`
+  });
+  const result = await service.processMessage({ messageId: 'wamid.P', from: 'CO.777', phone: '573009998877', type: 'audio', text: null, media: { kind: 'audio', id: 'media1', mimeType: 'audio/ogg; codecs=opus' } });
+  assert.equal(result.outcome, 'prospect-message');
+  assert.equal(received.messageId, 'wamid.P');
+  assert.deepEqual(heard, ['oído audio/ogg; codecs=opus 3']);
+});
+
+test('el audio de un prospecto se transcribe con su propia finalidad para Gobierno de IA', async () => {
+  const { createProspectVoice, PROSPECT_VOICE_USE_CASE } = await import('../src/services/prospectVoiceService.js');
+  const calls = [];
+  const hear = createProspectVoice({ ai: { transcribe: async (input) => { calls.push(input); return 'hola'; } } });
+  assert.equal(await hear({ buffer: Buffer.from([1, 2]), mimetype: 'audio/ogg; codecs=opus', originalname: 'nota.ogg' }), 'hola');
+  assert.deepEqual([calls[0].mime, calls[0].name, calls[0].useCase], ['audio/ogg; codecs=opus', 'nota.ogg', PROSPECT_VOICE_USE_CASE]);
+  await assert.rejects(hear({ buffer: Buffer.alloc(0) }), (error) => error.code === 'PROSPECT_AUDIO_SIZE');
+});

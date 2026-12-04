@@ -30,7 +30,9 @@ test('la política de datos cumple el contenido mínimo del Decreto 1074 de 2015
     ]) {
         assert.ok(page.includes(expected), `Falta en la política: ${expected}`);
     }
-    assert.match(PRIVACY_POLICY_VERSION, /^2\.31 · 2026-12-04$/);
+    assert.match(PRIVACY_POLICY_VERSION, /^2\.32 · 2026-12-04$/);
+    // 4 de diciembre de 2026: las notas de voz de prospectos que autorizaron se transcriben con OpenAI.
+    assert.match(page, /notas de voz de prospectos que autorizaron/); assert.match(page, /el audio se envía a OpenAI, el mismo servicio del dictado, solo para transcribirlo/);
     // 21 de noviembre de 2026: la respuesta rápida de Bria en voz nombra a Anthropic como encargado.
     assert.match(page, /Anthropic, PBC/); assert.match(page, /primera respuesta rápida puede venir de un modelo de Anthropic/);
     // 20 de noviembre de 2026: el borrador listo de un correo importante y el aviso de los que siguen sin respuesta.

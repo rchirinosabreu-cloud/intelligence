@@ -57,6 +57,16 @@ test('se leen mensajes, respuestas rápidas, adjuntos, ecos y aperturas desde un
   assert.deepEqual(parseMetaMessaging({ object: 'whatsapp_business_account', entry: [] }), []);
 });
 
+test('de una nota de voz se guarda su dirección solo si es de los servidores de Meta', () => {
+  const [audio, outside] = parseMetaMessaging({ object: 'instagram', entry: [{ id: '1784', messaging: [
+    { sender: { id: '9001' }, recipient: { id: '1784' }, message: { mid: 'a1', attachments: [{ type: 'audio', payload: { url: 'https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=1' } }] } },
+    { sender: { id: '9001' }, recipient: { id: '1784' }, message: { mid: 'a2', attachments: [{ type: 'audio', payload: { url: 'https://evil.example/a.mp4' } }] } }
+  ] }] });
+  assert.deepEqual(audio.medias, [{ kind: 'audio', url: 'https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=1' }]);
+  assert.equal(audio.type, 'audio');
+  assert.deepEqual(outside.medias, [{ kind: 'audio' }]);
+});
+
 test('los formularios de anuncios se leen del aviso y sus respuestas se ordenan para la oportunidad', () => {
   assert.deepEqual(parseLeadgen({ object: 'page', entry: [{ id: '55', changes: [{ field: 'leadgen', value: { leadgen_id: '444', page_id: '55', form_id: '66', ad_id: '77', created_time: 1764850000 } }, { field: 'feed', value: {} }] }] }),
     [{ leadgenId: '444', pageId: '55', formId: '66', adId: '77', at: new Date(1764850000 * 1000) }]);

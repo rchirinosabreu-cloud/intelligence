@@ -119,12 +119,22 @@ export const shouldNotify = ({ createdLead, previousInboundAt }, at = new Date()
 
 /** Lo que se guarda como texto de un mensaje entrante: lo escrito, o qué mandó si fue un archivo sin texto. */
 const MEDIA_LABELS = Object.freeze({ image: 'Foto', video: 'Video', document: 'Documento', audio: 'Nota de voz', sticker: 'Sticker', location: 'Ubicación', contacts: 'Contacto' });
+// Una nota de voz escuchada (4 de diciembre de 2026) se guarda con lo que dijo la persona, para el equipo y para Bria.
+export const VOICE_HEARD_LABEL = '[Nota de voz]';
+export const VOICE_UNHEARD_LABEL = '[Nota de voz que no se pudo escuchar]';
 export const inboundTextFor = (message) => {
   const text = clip(message?.text, PROSPECT_INBOUND_MAX);
-  const kinds = (message?.medias || (message?.media ? [message.media] : [])).map((media) => media?.kind).filter(Boolean);
-  const labels = kinds.map((kind) => `[${MEDIA_LABELS[kind] || 'Archivo'}]`);
-  if (!labels.length && !text && message?.type && message.type !== 'text') labels.push(`[${MEDIA_LABELS[message.type] || 'Mensaje que WhatsApp no muestra aquí'}]`);
-  return [labels.join(' ') || null, text].filter(Boolean).join(' ') || '[Mensaje vacío]';
+  const medias = (message?.medias || (message?.media ? [message.media] : [])).filter((media) => media?.kind);
+  const labels = [];
+  const heard = [];
+  for (const media of medias) {
+    const said = media.kind === 'audio' ? clip(media.transcript, PROSPECT_INBOUND_MAX) : null;
+    if (said) heard.push(`${VOICE_HEARD_LABEL} ${said}`);
+    else labels.push(media.kind === 'audio' && media.unheard ? VOICE_UNHEARD_LABEL : `[${MEDIA_LABELS[media.kind] || 'Archivo'}]`);
+  }
+  if (!labels.length && !heard.length && !text && message?.type && message.type !== 'text') labels.push(`[${MEDIA_LABELS[message.type] || 'Mensaje que WhatsApp no muestra aquí'}]`);
+  const lead = [labels.join(' ') || null, text].filter(Boolean).join(' ');
+  return clip([lead || null, ...heard].filter(Boolean).join('\n'), PROSPECT_INBOUND_MAX) || '[Mensaje vacío]';
 };
 
 /** Dentro de las 24 horas desde el último mensaje de la persona se le puede escribir libre; después, solo plantillas. */

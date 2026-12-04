@@ -4,6 +4,15 @@
 // canal, cómo se reconoce a la misma persona y cómo se lee lo que Meta manda. El servicio
 // (src/services/crmMetaChannelService.js) guarda, responde y avisa con el mismo motor de prospectos de WhatsApp.
 
+import { isMetaMediaUrl } from './whatsappBridge.js';
+
+// Dónde guarda Meta los audios de Instagram y Messenger: sus servidores de siempre o el de Instagram, por https.
+const isMessagingMediaUrl = (value) => {
+  if (isMetaMediaUrl(value)) return true;
+  try { const url = new URL(String(value || '')); return url.protocol === 'https:' && (url.hostname === 'cdninstagram.com' || url.hostname.endsWith('.cdninstagram.com')); }
+  catch { return false; }
+};
+
 /** Los canales de una conversación con un prospecto. WhatsApp es el de siempre; los otros dos llegan por la página. */
 export const CRM_CHANNELS = Object.freeze({
   WHATSAPP: Object.freeze({ value: 'WHATSAPP', label: 'WhatsApp', origin: 'WHATSAPP', prefix: '' }),
@@ -81,7 +90,12 @@ export const parseMetaMessaging = (body) => {
       if (message) {
         if (message.is_deleted || message.is_unsupported) continue;
         const attachments = Array.isArray(message.attachments) ? message.attachments : [];
-        const medias = attachments.map((item) => ({ kind: ATTACHMENT_KINDS[String(item?.type || '')] || 'document' })).slice(0, 10);
+        // De una nota de voz se guarda su dirección en los servidores de Meta, para escucharla (4 de diciembre de 2026).
+        const medias = attachments.map((item) => {
+          const kind = ATTACHMENT_KINDS[String(item?.type || '')] || 'document';
+          const url = kind === 'audio' && isMessagingMediaUrl(item?.payload?.url) ? String(item.payload.url) : null;
+          return url ? { kind, url } : { kind };
+        }).slice(0, 10);
         out.push({
           channel, accountId, from: person,
           messageId: clip(message.mid, 200),
