@@ -314,7 +314,24 @@ export const createCrmMetaChannelService = ({
     const response = await fetchImpl(media.url, { redirect: 'error', signal: AbortSignal.timeout(AUDIO_TIMEOUT_MS) });
     if (!response.ok) throw Object.assign(new Error(`Meta respondió ${response.status} al pedir el audio`), { code: 'PROSPECT_AUDIO_DOWNLOAD' });
     if (Number(response.headers?.get?.('content-length')) > PROSPECT_AUDIO_MAX_BYTES) throw Object.assign(new Error('Audio demasiado grande'), { code: 'PROSPECT_AUDIO_SIZE' });
-    const buffer = Buffer.from(await response.arrayBuffer());
+    // Se lee por partes y se corta al pasar el tope, aunque Meta no diga el tamaño de antemano.
+    const chunks = [];
+    let size = 0;
+    if (response.body?.getReader) {
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > PROSPECT_AUDIO_MAX_BYTES) { await reader.cancel().catch(() => {}); throw Object.assign(new Error('Audio demasiado grande'), { code: 'PROSPECT_AUDIO_SIZE' }); }
+        chunks.push(Buffer.from(value));
+      }
+    } else {
+      const whole = Buffer.from(await response.arrayBuffer());
+      if (whole.length > PROSPECT_AUDIO_MAX_BYTES) throw Object.assign(new Error('Audio demasiado grande'), { code: 'PROSPECT_AUDIO_SIZE' });
+      chunks.push(whole);
+    }
+    const buffer = Buffer.concat(chunks);
     const mimetype = String(response.headers?.get?.('content-type') || 'audio/mp4').split(';')[0].trim();
     const extension = mimetype.includes('mpeg') ? 'mp3' : mimetype.includes('ogg') ? 'ogg' : mimetype.includes('wav') ? 'wav' : 'mp4';
     return { buffer, mimetype, originalname: `nota-de-voz.${extension}`, size: buffer.length };
@@ -496,7 +513,7 @@ export const createCrmMetaChannelService = ({
   };
 
   return {
-    isConfigured, status, start, exchange, link, disconnect, sendTo, handleWebhook, processLeadgen,
+    isConfigured, status, start, exchange, link, disconnect, sendTo, handleWebhook, processLeadgen, downloadProspectAudio: downloadAudio,
     verificationChallenge: (query) => webhookChallenge(query, config().verifyToken),
     senders: () => ({ INSTAGRAM: sendTo, MESSENGER: sendTo })
   };
