@@ -11,7 +11,10 @@ async function request(path, options = {}) {
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(body.error || 'No se pudo completar la operación. Inténtalo de nuevo.'), { status: response.status });
+    if (!response.ok) {
+        console.error('[Conocimiento] El servidor rechazó la petición:', response.status, body);
+        throw Object.assign(new Error(body.error || 'No se pudo completar la operación. Inténtalo de nuevo.'), { status: response.status, body });
+    }
     return body;
 }
 

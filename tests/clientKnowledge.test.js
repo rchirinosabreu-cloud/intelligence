@@ -63,6 +63,7 @@ test('el servicio guarda, no pisa lo que otra persona guardó, aprueba borradore
   assert.equal(out.knowledge.revision, 1);
   assert.equal(out.knowledge.sections.negocio.updatedByName, 'Kamila');
   await assert.rejects(service.save('c1', { sections: {}, revision: 7 }, user), (error) => error.statusCode === 409);
+  await assert.rejects(service.save('c1', { sections: {}, revision: null }, user), (error) => error.statusCode === 409, 'quien vio la ficha vacía no pisa la que otra persona creó');
   out = await service.approveSection('c1', 'comunica', user);
   assert.equal(out.knowledge.sections.comunica.status, 'APROBADO');
   assert.equal(out.completeness.drafts, 0);

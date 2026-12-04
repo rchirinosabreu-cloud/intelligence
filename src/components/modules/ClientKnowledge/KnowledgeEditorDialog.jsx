@@ -34,9 +34,12 @@ export default function KnowledgeEditorDialog({ open, onClose, data }) {
     const [form, setForm] = useState(() => fromKnowledge(data?.knowledge));
     const [error, setError] = useState(null);
     const [tab, setTab] = useState('contexto');
+    // La revisión se congela con el formulario: si la consulta se refresca mientras se edita, guardar con la
+    // revisión nueva y el texto viejo pisaría lo que otra persona guardó.
+    const [revision, setRevision] = useState(() => data?.knowledge?.revision ?? null);
 
     useEffect(() => {
-        if (open) { setForm(fromKnowledge(data?.knowledge)); setError(null); }
+        if (open) { setForm(fromKnowledge(data?.knowledge)); setRevision(data?.knowledge?.revision ?? null); setError(null); }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
@@ -48,10 +51,11 @@ export default function KnowledgeEditorDialog({ open, onClose, data }) {
         const { problems } = normalizeKnowledgeInput(input);
         if (problems.length) { setError(problems[0]); return; }
         try {
-            await save.mutateAsync({ clientId: data.client.id, input: { ...input, revision: data.knowledge?.revision ?? null } });
+            await save.mutateAsync({ clientId: data.client.id, input: { ...input, revision } });
             toast.success('Conocimiento guardado');
             onClose();
         } catch (failure) {
+            console.error('[Conocimiento] No se pudo guardar:', failure, failure.body);
             setError(failure.message);
         }
     };
@@ -120,7 +124,7 @@ function ProductForm({ initial, onSubmit, onCancel, pending, submitLabel }) {
         event.preventDefault();
         const { problems } = normalizeProductInput(product);
         if (problems.length) { setError(problems[0]); return; }
-        try { await onSubmit(product); setError(null); } catch (failure) { setError(failure.message); }
+        try { await onSubmit(product); setError(null); } catch (failure) { console.error('[Conocimiento] No se pudo guardar el producto:', failure, failure.body); setError(failure.message); }
     };
     return (
         <form onSubmit={submit} className="space-y-2 rounded-xl border border-zinc-200 p-3 dark:border-white/10">
@@ -164,7 +168,7 @@ function ProductsEditor({ data }) {
         const ok = await confirm({ title: `¿Borrar «${product.name}»?`, description: 'Si solo dejó de venderse, mejor desmarca «Se vende actualmente».', confirmLabel: 'Borrar' });
         if (!ok) return;
         try { await removeProduct.mutateAsync({ clientId, productId: product.id }); toast.success('Producto borrado'); }
-        catch (failure) { toast.error(failure.message); }
+        catch (failure) { console.error('[Conocimiento] No se pudo borrar el producto:', failure, failure.body); toast.error(failure.message); }
     };
 
     return (

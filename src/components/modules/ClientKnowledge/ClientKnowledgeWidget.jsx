@@ -44,7 +44,7 @@ const ClientKnowledgeWidget = ({ client }) => {
 
     const approveSection = async (key) => {
         try { await approve.mutateAsync({ clientId: client.id, key }); toast.success('Sección aprobada'); }
-        catch (failure) { toast.error(failure.message); }
+        catch (failure) { console.error('[Conocimiento] No se pudo aprobar la sección:', failure, failure.body); toast.error(failure.message); }
     };
 
     return (

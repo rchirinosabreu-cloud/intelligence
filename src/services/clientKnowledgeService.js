@@ -78,7 +78,9 @@ export function clientKnowledgeService({ db = prisma } = {}) {
             if (!existing) {
                 await db.clientKnowledge.create({ data: { ...data, clientId: client.id, createdById: actorId(user) } });
             } else {
-                if (expected != null && expected !== existing.revision) {
+                // `revision: null` es la ficha vacía que vio la persona: si alguien la creó mientras tanto, no se pisa.
+                const sawEmpty = Object.hasOwn(input, 'revision') && input.revision == null;
+                if (sawEmpty || (expected != null && expected !== existing.revision)) {
                     throw failure('Alguien guardó este conocimiento mientras lo editabas. Recarga para ver sus cambios antes de guardar los tuyos.', 409);
                 }
                 const result = await db.clientKnowledge.updateMany({ where: { id: existing.id, revision: existing.revision }, data: { ...data, revision: { increment: 1 } } });
