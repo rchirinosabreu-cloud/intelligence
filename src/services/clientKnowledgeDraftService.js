@@ -24,11 +24,12 @@ const strings = (value, out = []) => {
 };
 
 export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, searchMemory = searchBriaMemory, searchAgency = searchAgencyMemory, logger = console } = {}) {
-    const safely = async (label, work, fallback = []) => {
-        try { return await work(); } catch (error) { logger.warn?.(`[Conocimiento] No se pudo leer ${label}:`, error?.message || error); return fallback; }
-    };
-
-    async function gather(client, user) {
+    async function gather(client, user, state = { failed: 0 }) {
+        // Una lectura que falla no frena el borrador, pero queda contada: el llenado inicial no da por revisado a un
+        // cliente si alguna fuente no se pudo leer.
+        const safely = async (label, work, fallback = []) => {
+            try { return await work(); } catch (error) { state.failed += 1; logger.warn?.(`[Conocimiento] No se pudo leer ${label}:`, error?.message || error); return fallback; }
+        };
         const sources = [];
         const brand = client.brand;
         if (brand && (brand.tagline || brand.voice || brand.usageNotes)) {
@@ -79,7 +80,7 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
         // dueños de `BRIA_RESEARCH_OWNER_IDS`). Una sección que los cite queda privada para esa persona hasta que la
         // apruebe (Rodny, 4 de diciembre de 2026: «con toda la información que tengas»; revisión del PR 1502).
         const seenDocs = new Set();
-        for (const query of [client.name, `${client.name} propuesta estrategia campaña`, `${client.name} productos precios`]) {
+        for (const query of (user?.userId || user?.id) ? [client.name, `${client.name} propuesta estrategia campaña`, `${client.name} productos precios`] : []) {
             const rows = await safely('los documentos', () => searchAgency(user, query));
             for (const row of rows || []) {
                 if (seenDocs.has(row.id) || seenDocs.size >= 10) continue;
@@ -106,10 +107,11 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
                 const current = asSections(existing?.sections);
                 const approved = Object.fromEntries(Object.entries(current).filter(([, entry]) => entry?.text && entry.status !== KNOWLEDGE_STATUS.DRAFT));
                 const locked = Object.entries(current).filter(([, entry]) => entry?.text && !sectionVisibleTo(entry, user, { isManager: isManagerRole(user?.role) })).map(([key]) => key);
-                const sources = await gather(client, user);
+                const reads = { failed: 0 };
+                const sources = await gather(client, user, reads);
                 if (!sources.length) {
                     // Constancia de que ya se revisó: el llenado inicial no vuelve a gastar en este cliente.
-                    if (approve && !existing) await db.clientKnowledge.create({ data: { clientId: client.id, sections: {}, createdById: user?.userId || user?.id || null, updatedById: user?.userId || user?.id || null } });
+                    if (approve && !existing && !reads.failed) await db.clientKnowledge.create({ data: { clientId: client.id, sections: {}, createdById: user?.userId || user?.id || null, updatedById: user?.userId || user?.id || null } });
                     return { written: [], sources: 0, message: 'No encontré reuniones, parrillas, documentos ni ficha de marca de este cliente para armar un borrador.' };
                 }
                 const digest = buildDraftDigest({ client, sources, approved, locked });
