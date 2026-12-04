@@ -140,6 +140,7 @@ const describeError = (error) => (error && typeof error.message === 'string' ? e
 // Lo que Bria dice mientras trabaja, una frase por herramienta (9 de octubre de 2026).
 const TOOL_PROGRESS = {
   buscar_cliente: 'Buscando el cliente…',
+  conocimiento_de_cliente: 'Leyendo lo que sabemos del cliente…',
   mis_tareas: 'Revisando tus tareas…',
   tareas_de_cliente: 'Revisando las tareas del cliente…',
   buscar_pendientes: 'Buscando pendientes…',

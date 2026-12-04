@@ -46,11 +46,11 @@ test('Bria can read habitual time for a specific client and complexity without c
 test('each tool opens with the permission of its screen', () => {
   assert.deepEqual(allowedFor(editor), ['buscar_cliente', 'mis_tareas']);
   // buscar_pendientes (11 de octubre de 2026) abre con Gestión, como el tablero que muestra esas tareas.
-  assert.deepEqual(allowedFor(editorWithModules), ['buscar_cliente', 'buscar_pendientes', 'criterios_y_hallazgos', 'leer_piezas_de_parrilla', 'mis_tareas', 'parrilla_de_cliente', 'publicaciones_programadas', 'tareas_de_cliente']);
-  assert.deepEqual(allowedFor(pmWithoutManager), ['buscar_cliente', 'cartera_de_operacion', 'mis_tareas', 'operacion_de_cliente']);
+  assert.deepEqual(allowedFor(editorWithModules), ['buscar_cliente', 'buscar_pendientes', 'conocimiento_de_cliente', 'criterios_y_hallazgos', 'leer_piezas_de_parrilla', 'mis_tareas', 'parrilla_de_cliente', 'publicaciones_programadas', 'tareas_de_cliente']);
+  assert.deepEqual(allowedFor(pmWithoutManager), ['buscar_cliente', 'cartera_de_operacion', 'conocimiento_de_cliente', 'mis_tareas', 'operacion_de_cliente']);
   // Ritmo del equipo (9 de octubre de 2026) tiene la misma puerta que la memoria de reuniones: la de Manager.
-  assert.deepEqual(allowedFor(pm), ['buscar_cliente', 'carga_del_equipo', 'cartera_de_operacion', 'horas_de_persona', 'memoria_de_reuniones', 'mis_tareas', 'operacion_de_cliente', 'ritmo_del_equipo']);
-  assert.deepEqual(allowedFor({ role: 'ADMIN' }), ['buscar_cliente', 'buscar_pendientes', 'carga_del_equipo', 'cartera_de_operacion', 'criterios_y_hallazgos', 'horas_de_persona', 'leer_piezas_de_parrilla', 'memoria_de_reuniones', 'mis_tareas', 'operacion_de_cliente', 'parrilla_de_cliente', 'publicaciones_programadas', 'ritmo_del_equipo', 'tareas_de_cliente']);
+  assert.deepEqual(allowedFor(pm), ['buscar_cliente', 'carga_del_equipo', 'cartera_de_operacion', 'conocimiento_de_cliente', 'horas_de_persona', 'memoria_de_reuniones', 'mis_tareas', 'operacion_de_cliente', 'ritmo_del_equipo']);
+  assert.deepEqual(allowedFor({ role: 'ADMIN' }), ['buscar_cliente', 'buscar_pendientes', 'carga_del_equipo', 'cartera_de_operacion', 'conocimiento_de_cliente', 'criterios_y_hallazgos', 'horas_de_persona', 'leer_piezas_de_parrilla', 'memoria_de_reuniones', 'mis_tareas', 'operacion_de_cliente', 'parrilla_de_cliente', 'publicaciones_programadas', 'ritmo_del_equipo', 'tareas_de_cliente']);
   for (const tool of briaAssistantTools) {
     assert.equal(tool.parameters.type, 'object', `${tool.name} declara sus parámetros`);
     assert.ok(tool.description.length > 20, `${tool.name} explica para qué sirve`);
@@ -237,4 +237,30 @@ test('publicaciones_programadas lists what leaves in the coming days, in Bogotá
   await toolByName('publicaciones_programadas').run({ dias: 99, clientId: 'c1' }, { db, user: editorWithModules, person, today: TODAY, now: () => NOW });
   assert.equal(queries[1].where.scheduledAt.lte.toISOString(), '2026-11-05T15:00:00.000Z', 'tope de 30 días');
   assert.deepEqual(queries[1].where.contentItem, { plan: { clientId: 'c1' } });
+});
+
+test('conocimiento_de_cliente junta conocimiento, catálogo, marca e instrucciones, y marca lo que es borrador', async () => {
+  const db = {
+    client: { findUnique: async () => ({ id: 'c1', name: 'Sun Partners', slug: 'sun', aiInstructions: 'Nunca prometer descuentos.', brand: { tagline: 'Energía que rinde', voice: 'Cercano', usageNotes: null, colors: [{ name: 'Sol', hex: '#FFAA00' }], fonts: [{ family: 'Poppins' }, { family: 'Poppins' }] } }) },
+    clientKnowledge: { findUnique: async () => ({ sections: { negocio: { text: 'Paneles solares para empresas', status: 'APROBADO' }, comunica: { text: 'Ahorro y respaldo', status: 'BORRADOR', source: 'Reunión del 2 de diciembre' } }, strategyFrom: '2026-12-01', strategyUntil: '2026-12-31' }) },
+    clientProduct: { findMany: async () => [
+      { name: 'Panel 550 W', category: 'Paneles', price: 'COP 900.000', description: 'Monocristalino', url: 'https://x.co/p', active: true },
+      { name: 'Inversor híbrido', category: 'Inversores', price: null, description: null, url: null, active: true },
+      { name: 'Panel viejo', category: 'Paneles', active: false }
+    ] }
+  };
+  const tool = toolByName('conocimiento_de_cliente');
+  const out = await tool.run({ clientId: 'c1' }, { db, now: new Date('2026-12-04T15:00:00Z') });
+  assert.deepEqual(out.data.conocimiento.map((row) => [row.seccion, row.estado]), [['Negocio y objetivos', 'aprobado'], ['Qué comunica', 'BORRADOR sin aprobar']]);
+  assert.equal(out.data.conocimiento[1].fuente, 'Reunión del 2 de diciembre');
+  assert.equal(out.data.estrategia.estado, 'vigente');
+  assert.equal(out.data.productos.length, 2, 'sin búsqueda trae solo los activos');
+  assert.equal(out.data.totalProductos, 2);
+  assert.deepEqual(out.data.marca.tipografias, ['Poppins']);
+  assert.equal(out.data.instruccionesIA, 'Nunca prometer descuentos.');
+  const panels = await tool.run({ clientId: 'c1', producto: 'panel' }, { db, now: new Date('2026-12-04T15:00:00Z') });
+  assert.deepEqual(panels.data.productos.map((row) => row.nombre), ['Panel 550 W', 'Panel viejo']);
+  assert.equal(panels.data.productos[1].activo, false);
+  const late = await tool.run({ clientId: 'c1' }, { db, now: new Date('2027-01-05T15:00:00Z') });
+  assert.match(late.data.estrategia.estado, /vencida/);
 });

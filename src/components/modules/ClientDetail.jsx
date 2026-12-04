@@ -3,6 +3,7 @@ import { ArrowLeft, Layout } from '@/components/ui/icons';
 import PageHeader from '@/components/ui/PageHeader';
 import ClientAvatar from '@/components/ui/ClientAvatar';
 import DigitalIdentityWidget from './DigitalIdentityWidget';
+import ClientKnowledgeWidget from './ClientKnowledge/ClientKnowledgeWidget';
 import ClientTasksWidget from './ClientTasksWidget';
 import KeyLinksWidget from './KeyLinksWidget';
 import SocialAccountsWidget from './SocialAccountsWidget';
@@ -55,6 +56,7 @@ const ClientDetail = ({ client, onBack }) => {
         <div className={showTasks ? "lg:col-span-1 lg:self-start flex flex-col gap-6" : "lg:col-span-3 grid gap-6 lg:grid-cols-2 lg:items-start"}>
             <SocialAccountsWidget clientId={client.id} canManage={canManageSocial} />
             <DigitalIdentityWidget client={client} />
+            <ClientKnowledgeWidget client={client} />
             <KeyLinksWidget clientId={client.id} />
         </div>
 

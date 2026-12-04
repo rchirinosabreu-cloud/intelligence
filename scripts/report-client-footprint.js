@@ -49,6 +49,8 @@ export const CLIENT_RELATIONS = Object.freeze([
   { table: 'ClientAdAccount', label: 'cuentas publicitarias vinculadas', recent: 'createdAt' },
   { table: 'AdBudget', label: 'pautas', recent: 'updatedAt' },
   { table: 'ClientBrand', label: 'ficha de marca', recent: 'updatedAt' },
+  { table: 'ClientKnowledge', label: 'conocimiento del cliente', recent: 'updatedAt' },
+  { table: 'ClientProduct', label: 'productos del catálogo', recent: 'updatedAt' },
   { table: 'AdBudgetEvent', label: 'correcciones de pautas', recent: 'createdAt' },
   { table: 'AgencyIntegration', label: 'integraciones v2', recent: null },
   { table: 'AiGovernanceRisk', label: 'riesgos de IA', recent: 'updatedAt' },

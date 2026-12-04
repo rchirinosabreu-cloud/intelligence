@@ -86,6 +86,7 @@ import { describeGuards } from '../lib/platformCatalog.js';
 import { createClientProfitabilityRouter } from './api/clientProfitability.js';
 import { createAdBudgetRouter } from './api/adBudgets.js';
 import { createClientBrandRouter } from './api/clientBrands.js';
+import { createClientKnowledgeRouter } from './api/clientKnowledge.js';
 import { createTeamChatRouter, createTeamChatMediaRouter } from './api/teamChat.js';
 import { handleGoogleCalendarWebhook } from '../services/operationalEventService.js';
 import { handleFirefliesWebhook } from '../services/firefliesWebhookService.js';
@@ -420,6 +421,8 @@ router.use('/client-operations', requireModulePermission('clientes'), clientOper
 router.use('/ad-budgets', requireModulePermission('pautas'), createAdBudgetRouter());
 // Marcas de los clientes (18 de noviembre de 2026): una pestaña de Clientes; escribir lo cuida el router.
 router.use('/brands', requireModulePermission('clientes'), createClientBrandRouter());
+// Conocimiento del cliente (4 de diciembre de 2026): el widget del espacio del cliente que también lee Bria.
+router.use('/client-knowledge', requireModulePermission('clientes'), createClientKnowledgeRouter());
 router.use('/talent-radar', talentRadarRouter);
 router.use('/activity', requireModulePermission('actividad'), activityRouter);
 router.use('/production-days/by-task', requireModulePermission('gestion'), productionTaskRouter);
