@@ -40,3 +40,6 @@ export const useSaveProduct = () => useKnowledgeMutation(({ clientId, productId,
 
 export const useRemoveProduct = () => useKnowledgeMutation(({ clientId, productId }) =>
     request(`/${id(clientId)}/products/${id(productId)}`, { method: 'DELETE' }));
+
+export const useDraftKnowledge = () => useKnowledgeMutation(({ clientId }) =>
+    request(`/${id(clientId)}/draft`, { method: 'POST' }));

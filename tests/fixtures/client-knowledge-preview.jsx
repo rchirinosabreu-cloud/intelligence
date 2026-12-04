@@ -12,7 +12,7 @@ import '@/index.css';
 // página. `?vacio` lo abre sin datos; `?dark` en modo oscuro; `?editar` abre el editor.
 const params = new URLSearchParams(location.search);
 if (params.has('dark')) document.documentElement.classList.add('dark');
-const client = { id: 'c-sun', name: 'Sun Partners', slug: 'sun-partners' };
+const client = { id: 'c-ejemplo', name: 'Cliente de ejemplo', slug: 'cliente-de-ejemplo' };
 let revision = 1;
 let sections = params.has('vacio') ? {} : {
     negocio: { text: 'Empresa de energía solar para empresas medianas en Bogotá y Medellín. Vende e instala sistemas fotovoltaicos con financiación a 5 años. Meta 2027: 40 instalaciones industriales.', status: 'APROBADO', source: 'Reunión de arranque, 12 de agosto', updatedByName: 'Kamila' },
@@ -33,6 +33,7 @@ window.fetch = async (url, options = {}) => {
     if (options.method === 'PUT' && /\/products\//.test(path)) { const pid = path.split('/').pop(); const { product, problems } = normalizeProductInput(input); if (problems.length) return ok({ error: problems[0] }, 400); products = products.map((p) => (p.id === pid ? { ...p, ...product } : p)); }
     else if (options.method === 'POST' && path.endsWith('/products')) { const { product, problems } = normalizeProductInput(input); if (problems.length) return ok({ error: problems[0] }, 400); products = [...products, { ...product, id: `p${Date.now()}` }]; }
     else if (options.method === 'DELETE') { const pid = path.split('/').pop(); products = products.filter((p) => p.id !== pid); }
+    else if (options.method === 'POST' && path.endsWith('/draft')) { await new Promise((r) => setTimeout(r, params.has('lento') ? 60000 : 600)); sections = { ...sections, publico: { text: 'Gerentes de planta y administradores de bodegas en Bogotá.', status: 'BORRADOR', source: 'Bria, desde reuniones: Arranque', updatedByName: 'Bria' } }; revision += 1; return ok({ ...body(), draft: { written: ['publico'], sources: 5 } }); }
     else if (options.method === 'POST' && path.endsWith('/approve')) { const key = path.split('/').at(-2); sections = { ...sections, [key]: { ...sections[key], status: 'APROBADO' } }; revision += 1; }
     else if (options.method === 'PUT') { const { knowledge, problems } = normalizeKnowledgeInput(input); if (problems.length) return ok({ error: problems[0] }, 400); sections = knowledge.sections; revision += 1; }
     return ok(body());

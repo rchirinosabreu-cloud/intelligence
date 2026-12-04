@@ -86,3 +86,81 @@ test('la ruta vive en Clientes, la migración es aditiva y el widget está en el
   assert.match(read('../src/components/modules/ClientDetail.jsx'), /<DigitalIdentityWidget client=\{client\} \/>\s*<ClientKnowledgeWidget client=\{client\} \/>/);
   assert.match(read('../src/lib/briaQuick.js'), /'conocimiento_de_cliente'/);
 });
+
+import { buildDraftDigest, parseDraft, validateDraft, KNOWLEDGE_DRAFT_SCHEMA } from '../src/lib/clientKnowledgeDraft.js';
+import { clientKnowledgeDraftService } from '../src/services/clientKnowledgeDraftService.js';
+
+test('el borrador de Bria solo guarda lo que cita fuentes reales y nunca reescribe lo aprobado', () => {
+  const digest = buildDraftDigest({
+    client: { name: 'Cliente X' },
+    sources: [{ kind: 'reunion', label: 'Arranque', date: '2026-11-02', text: 'Venden cafés especiales' }, { kind: 'parrilla', label: 'Parrilla de noviembre de 2026', text: '- Reel: origen del café' }, { kind: 'documento', label: 'Vacío', text: '   ' }],
+    approved: { publico: { text: 'Oficinistas de Bogotá', status: 'APROBADO' } }
+  });
+  assert.match(digest.text, /\[F1\] reunion · Arranque · 2026-11-02/);
+  assert.equal(digest.refs.size, 2, 'una fuente vacía no se numera');
+  assert.match(digest.text, /Ya aprobado por el equipo[\s\S]*Oficinistas/);
+  const { sections, rejected } = validateDraft({
+    negocio: { texto: 'Cafés especiales', fuentes: ['[F1]'] },
+    comunica: { texto: 'Origen del café', fuentes: ['F2'] },
+    publico: { texto: 'Otra cosa', fuentes: ['F1'] },
+    competencia: { texto: 'Juan Valdez', fuentes: ['F9'] },
+    estrategia: { texto: '', fuentes: [] }
+  }, digest);
+  assert.deepEqual(Object.keys(sections), ['negocio', 'comunica']);
+  assert.equal(rejected, 2, 'lo aprobado y lo que cita una fuente inexistente se descartan');
+  assert.match(sections.negocio.source, /^Bria, desde reuniones: Arranque/);
+  assert.deepEqual(KNOWLEDGE_DRAFT_SCHEMA.required, ['negocio', 'publico', 'comunica', 'estrategia', 'competencia', 'preguntas']);
+});
+
+test('el servicio del borrador no usa documentos restringidos y deja todo en BORRADOR', async () => {
+  const db = memoryDb();
+  db.client.findUnique = async () => ({ id: 'c1', name: 'Sun Partners', slug: 'sun', aiInstructions: 'No prometer descuentos', brand: { tagline: null, voice: 'Cercano', usageNotes: null } });
+  db.clientEditorialCriterion = { findMany: async () => [] };
+  db.contentPlan = { findMany: async () => [{ month: 11, year: 2026, strategicObjectives: 'Leads B2B', contentItems: [{ format: 'Reel', objective: 'Caso de éxito', copyText: 'Ahorra en tu factura' }] }] };
+  let asked = null;
+  const brain = { plan: async (request) => { asked = request; return { text: JSON.stringify({ negocio: { texto: 'Energía solar para empresas', fuentes: ['F3'] }, publico: { texto: '', fuentes: [] }, comunica: { texto: 'Ahorro', fuentes: ['F4'] }, estrategia: { texto: '', fuentes: [] }, competencia: { texto: '', fuentes: [] }, preguntas: { texto: '', fuentes: [] } }) }; } };
+  const service = clientKnowledgeDraftService({
+    db, brain, logger: { info() {}, warn() {} },
+    searchMemory: async () => [{ id: 'm1', title: 'Arranque Sun', subtitle: '2026-11-02', content: 'Instalan paneles solares para empresas' }]
+  });
+  const user = { userId: 'u1', role: 'ADMIN' };
+  const out = await service.draft('c1', user);
+  assert.deepEqual(out.written, ['negocio', 'comunica']);
+  assert.doesNotMatch(asked.user, /\] documento ·/, 'los documentos importados, restringidos a sus dueños, no entran a una ficha compartida');
+  assert.equal(asked.clientId, 'c1', 'la política de IA del cliente aplica');
+  assert.match(asked.user, /\[F1\] marca[\s\S]*\[F2\] instrucciones[\s\S]*\[F3\] reunion · Arranque Sun[\s\S]*\[F4\] parrilla · Parrilla de noviembre de 2026/);
+  const saved = await clientKnowledgeService({ db }).get('c1');
+  assert.equal(saved.knowledge.sections.negocio.status, 'BORRADOR');
+  assert.equal(saved.knowledge.sections.negocio.updatedByName, 'Bria');
+  await assert.rejects(clientKnowledgeDraftService({ db, brain: () => null }).draft('c1', user), (error) => error.statusCode === 503);
+});
+
+test('el borrador acepta el JSON envuelto en un bloque de código', () => {
+  const fenced = '```json\n{"negocio":{"texto":"Cafés","fuentes":["F1"]}}\n```';
+  assert.equal(parseDraft(fenced).negocio.texto, 'Cafés');
+  assert.equal(parseDraft('no es json'), null);
+});
+
+test('solo quien dirige ve los borradores sin aprobar', async () => {
+  const { visibleTo } = await import('../src/routes/api/clientKnowledge.js');
+  const payload = { knowledge: { sections: { negocio: { text: 'A', status: 'APROBADO' }, comunica: { text: 'B', status: 'BORRADOR' } } }, products: [] };
+  assert.deepEqual(Object.keys(visibleTo({ role: 'EDITOR' }, payload).knowledge.sections), ['negocio']);
+  assert.equal(visibleTo({ role: 'EDITOR' }, payload).completeness.filled, 1);
+  assert.deepEqual(Object.keys(visibleTo({ role: 'ADMIN' }, payload).knowledge.sections), ['negocio', 'comunica']);
+});
+
+test('quien no ve los borradores no los borra al guardar', async () => {
+  const { createClientKnowledgeRouter } = await import('../src/routes/api/clientKnowledge.js');
+  const saved = [];
+  const service = {
+    get: async () => ({ knowledge: { sections: { comunica: { text: 'B', status: 'BORRADOR' }, negocio: { text: 'A', status: 'APROBADO' } } }, products: [] }),
+    save: async (_id, input) => { saved.push(input); return { knowledge: { sections: input.sections }, products: [] }; }
+  };
+  const router = createClientKnowledgeRouter({ service });
+  const layer = router.stack.find((entry) => entry.route?.path === '/:clientId' && entry.route.methods.put);
+  const handler = layer.route.stack.at(-1).handle;
+  const res = { status() { return this; }, json(body) { this.body = body; return this; } };
+  await handler({ params: { clientId: 'c1' }, body: { sections: { negocio: { text: 'A2' } } }, user: { role: 'EDITOR', modulePermissions: { clientes: true } } }, res);
+  assert.deepEqual(Object.keys(saved[0].sections).sort(), ['comunica', 'negocio']);
+  assert.equal(saved[0].sections.negocio.text, 'A2');
+});
