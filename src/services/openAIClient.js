@@ -365,13 +365,13 @@ export const createOpenAIClient = ({
     },
     generate,
     embed,
-    async transcribe({ buffer, mime = 'audio/webm', name = 'dictado.webm', signal }) {
+    async transcribe({ buffer, mime = 'audio/webm', name = 'dictado.webm', signal, useCase = 'bria.dictation' }) {
       const form = new FormData();
       form.set('model', selectedModels.transcription);
       form.set('language', 'es');
       form.set('response_format', 'json');
       form.set('file', new Blob([buffer], { type: mime }), name);
-      const { payload } = await request('/audio/transcriptions', form, signal, { useCase: 'bria.dictation' });
+      const { payload } = await request('/audio/transcriptions', form, signal, { useCase });
       if (typeof payload.text !== 'string' || !payload.text.trim()) throw new OpenAIRequestError('No se detectó voz. Intenta grabar de nuevo.', { status: 422, code: 'NO_SPEECH' });
       return payload.text.trim();
     },

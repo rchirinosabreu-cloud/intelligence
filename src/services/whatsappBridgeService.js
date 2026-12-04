@@ -57,6 +57,8 @@ export const createWhatsAppBridgeService = ({
   // Prospectos (26 de noviembre de 2026): quien no es del equipo entra al CRM. Sin esto, se le explica una vez
   // que el número es solo del equipo, como antes. WHATSAPP_PROSPECTS=off vuelve a ese comportamiento.
   prospects = null,
+  // Transcribe la nota de voz de un prospecto (se carga al usarla: arrastra el cliente de OpenAI).
+  hearProspect = async (file) => (await import('./prospectVoiceService.js')).transcribeProspectAudio(file),
   signSession = signWhatsAppSession,
   // Lo que alguien manda seguido (la foto y enseguida «regístralo») se junta en una sola respuesta.
   batchWindowMs = WHATSAPP_BATCH_WINDOW_MS,
@@ -196,7 +198,12 @@ export const createWhatsAppBridgeService = ({
       await sendText(replyTo(message), REPLIES.invalidCode);
       return { outcome: 'invalid-code', reason: outcome.reason };
     }
-    if (prospectsOn()) return prospects().receive(message, { send: (text, options) => sendProspectMessage(replyTo(message), text, options) });
+    if (prospectsOn()) {
+      return prospects().receive(message, {
+        send: (text, options) => sendProspectMessage(replyTo(message), text, options),
+        hear: async (media) => hearProspect(await downloadMedia(media, message.messageId))
+      });
+    }
     if (await repository.unknownRepliesSince(message.from, new Date(at.getTime() - DAY_MS)) >= UNKNOWN_SENDER_REPLIES_PER_DAY) return { outcome: 'ignored' };
     await repository.rememberUnknownReply(message.from, at);
     await sendText(replyTo(message), REPLIES.unknown);

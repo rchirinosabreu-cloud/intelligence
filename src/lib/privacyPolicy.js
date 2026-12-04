@@ -77,4 +77,7 @@
 // 2.31 (4 de diciembre de 2026): el CRM también recibe los mensajes directos de Instagram y de Messenger de la página
 // de la agencia (mismo saludo, misma autorización y mismo Bria que en WhatsApp, con el nombre y usuario del perfil en
 // lugar del número) y los formularios de sus anuncios de Meta (lo que la persona llenó y el anuncio de origen).
-export const PRIVACY_POLICY_VERSION = '2.31 · 2026-12-04';
+// 2.32 (4 de diciembre de 2026): las notas de voz que manda un prospecto por WhatsApp, Instagram o Messenger, solo
+// después de su autorización, se transcriben con el servicio del dictado (OpenAI) para que Bria responda a lo que dijo;
+// el audio no se guarda y el texto queda en la conversación de la oportunidad.
+export const PRIVACY_POLICY_VERSION = '2.32 · 2026-12-04';

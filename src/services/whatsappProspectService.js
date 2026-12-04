@@ -23,6 +23,8 @@ import { CRM_CHANNELS, channelOf, contactKey, recipientFor } from '../lib/crmCha
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const MESSAGES_SHOWN = 300;
+/** Cuántas notas de voz de un mismo mensaje (o de varios juntados) se escuchan. */
+const VOICE_NOTES_PER_MESSAGE = 3;
 
 const serializeMessage = (row) => ({
   id: row.id,
@@ -152,11 +154,39 @@ export const createWhatsAppProspectService = ({
   };
 
   /**
+   * Las notas de voz de un prospecto (Rodny, 4 de diciembre de 2026): Bria las «escucha» (se transcriben) y responde a
+   * lo que dijo, y el texto queda en la conversación del CRM. Solo con su autorización de datos: sin ella el audio no
+   * sale a ningún servicio y queda anotado como «[Nota de voz]». `hear(media)` descarga y transcribe; si falla, la
+   * nota queda marcada como no escuchada para que Bria le pida repetirla o escribirla.
+   */
+  const listen = async (message, waId, hear) => {
+    const medias = message.medias || (message.media ? [message.media] : []);
+    if (!hear || !medias.some((media) => media?.kind === 'audio')) return message;
+    const known = await db.crmWhatsAppContact.findUnique({ where: { waId }, select: { dataAuthorizedAt: true } }).catch(() => null);
+    if (!known?.dataAuthorizedAt) return message;
+    const heard = [];
+    let listened = 0;
+    for (const media of medias) {
+      if (media?.kind !== 'audio' || listened >= VOICE_NOTES_PER_MESSAGE) { heard.push(media); continue; }
+      listened += 1;
+      try {
+        const transcript = String(await hear(media) || '').trim();
+        heard.push(transcript ? { ...media, transcript } : { ...media, unheard: true });
+      } catch (failure) {
+        logger.warn?.(`[WhatsApp prospectos] Nota de voz sin escuchar: ${failure?.code || failure?.message || failure}`);
+        heard.push({ ...media, unheard: true });
+      }
+    }
+    return { ...message, medias: heard, media: undefined };
+  };
+
+  /**
    * Un mensaje de alguien que no es del equipo. `send(text)` le responde por el mismo chat y devuelve el
    * identificador de Meta. Nunca lanza hacia el puente por un aviso o una bienvenida que no salió.
    */
-  const receive = async (message, { send } = {}) => {
+  const receive = async (incoming, { send, hear } = {}) => {
     const at = now();
+    let message = incoming;
     // Instagram y Messenger (4 de diciembre de 2026) entran por aquí igual que WhatsApp; la persona se guarda con el
     // identificador que Meta le da en ese canal, con prefijo para que nunca choque con un número.
     const channel = CRM_CHANNELS[message.channel] || CRM_CHANNELS.WHATSAPP;
@@ -170,6 +200,7 @@ export const createWhatsAppProspectService = ({
       const known = await db.crmWhatsAppContact.findUnique({ where: { waId } });
       if (known) return decline(known, { send, at });
     }
+    message = await listen(message, waId, hear);
     const referral = parseReferral(message.referral);
     const key = channel.value === 'WHATSAPP' ? phoneKey(message.phone) : null;
     const owner = await resolveOwner(db, env.CRM_INTAKE_OWNER || DEFAULT_INTAKE_OWNER).catch(() => null);

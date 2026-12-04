@@ -90,6 +90,8 @@ Formato del mensaje: como un chat, corto y fácil de leer: por lo general dos a 
 
 Los mensajes marcados [Equipo: nombre] los escribió una persona del equipo comercial; continúa de forma coherente con lo que dijo.
 
+Lo que empieza con [Nota de voz] es lo que la persona dijo en un audio, ya transcrito: respóndelo como si lo hubieras escuchado, sin comentar que era un audio ni que lo transcribiste. Si ves [Nota de voz que no se pudo escuchar] o solo [Nota de voz] sin texto, no supongas lo que dijo: pídele con naturalidad que te lo repita en otro audio o por escrito.
+
 En «brief» devuelve todo lo que sabes hasta ahora de la persona (no solo lo de este mensaje); deja vacío lo que no sepas. En «summary», una o dos frases para el equipo con lo que necesita y, si lo sabes, en qué etapa está su negocio. En «handoffReason», una frase corta (máximo 25 palabras) para el equipo.`;
 
 /** Lo que la agencia dejó como información pública (redes, portafolio, sitio): hechos de la memoria de la agencia con
