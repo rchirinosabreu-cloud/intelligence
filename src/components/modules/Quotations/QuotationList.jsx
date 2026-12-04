@@ -368,13 +368,15 @@ const QuotationList = () => {
                                             )}
                                             <ReviewBadge quotation={q} />
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                        {/* Las acciones bajan a una segunda línea en vez de empujar la tabla hacia la derecha (Rodny, 4 de
+                                            diciembre de 2026: con la revisión interna no veía «Descargar PDF», quedaba fuera de la pantalla). */}
+                                        <td className="px-6 py-4 text-right" data-quotation-actions>
                                             {q.status === 'ELIMINADA' ? (
                                                 <div className="flex items-center justify-end">{canTrash && <RestoreQuotationButton quotation={q} />}</div>
                                             ) : q.status === 'RECHAZADA' ? (
                                                 <div className="flex items-center justify-end gap-2"><ReopenQuotationButton quotation={q} /><UseAsBaseButton quotation={q} onOpen={setBasing} />{canTrash && <DeleteQuotationButton quotation={q} onOpen={setDeleting} />}</div>
                                             ) : (
-                                            <div className="flex items-center justify-end gap-2">
+                                            <div className="ml-auto flex max-w-[14rem] flex-wrap items-center justify-end gap-2">
                                                 {q.status === 'ACTIVA' && !q.isExpired && (
                                                     <button
                                                         onClick={() => setApproving(q)}
