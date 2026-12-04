@@ -1,7 +1,7 @@
 import express from 'express';
 import { clientKnowledgeService } from '../../services/clientKnowledgeService.js';
 import { clientKnowledgeDraftService } from '../../services/clientKnowledgeDraftService.js';
-import { canEditKnowledge, KNOWLEDGE_STATUS, knowledgeCompleteness } from '../../lib/clientKnowledge.js';
+import { canEditKnowledge, knowledgeCompleteness, sectionVisibleTo } from '../../lib/clientKnowledge.js';
 import { isManagerRole } from '../../config/security.js';
 
 // Conocimiento del cliente (4 de diciembre de 2026): el widget «Conocimiento» del espacio del cliente. Ver es de
@@ -13,11 +13,13 @@ export const requireKnowledgeEdit = (req, res, next) => (canEditKnowledge(req.us
     : res.status(403).json({ error: 'Para editar el conocimiento del cliente necesitas el módulo de Clientes. Pídeselo a un administrador en Equipo.' }));
 requireKnowledgeEdit.permission = { module: 'clientes' };
 
-// Un borrador de Bria puede salir de reuniones, que solo ve dirección; hasta que alguien lo apruebe, solo lo ven
-// quienes dirigen (revisión del PR 1502). Aprobado, lo ve todo el módulo de Clientes.
+// Qué ve cada persona: la regla está en `sectionVisibleTo` (src/lib/clientKnowledge.js).
 export const visibleTo = (user, payload) => {
-    if (!payload?.knowledge || isManagerRole(user?.role)) return payload;
-    const sections = Object.fromEntries(Object.entries(payload.knowledge.sections || {}).filter(([, entry]) => entry?.status !== KNOWLEDGE_STATUS.DRAFT));
+    if (!payload?.knowledge) return payload;
+    const isManager = isManagerRole(user?.role);
+    const sections = Object.fromEntries(Object.entries(payload.knowledge.sections || {})
+        .filter(([, entry]) => sectionVisibleTo(entry, user, { isManager }))
+        .map(([key, { restrictedTo, ...entry }]) => [key, restrictedTo ? { ...entry, private: true } : entry]));
     return { ...payload, knowledge: { ...payload.knowledge, sections }, completeness: knowledgeCompleteness(sections, payload.products || []) };
 };
 
@@ -40,11 +42,10 @@ export const createClientKnowledgeRouter = ({ service = null, drafts = null } = 
     // Quien no ve los borradores tampoco los borra al guardar: se conservan tal como estaban.
     router.put('/:clientId', requireKnowledgeEdit, handle(async (req) => {
         const input = req.body || {};
-        if (!isManagerRole(req.user?.role)) {
-            const current = await knowledge().get(req.params.clientId);
-            const hidden = Object.entries(current.knowledge?.sections || {}).filter(([key, entry]) => entry?.status === KNOWLEDGE_STATUS.DRAFT && !input.sections?.[key]?.text);
-            if (hidden.length) input.sections = { ...(input.sections || {}), ...Object.fromEntries(hidden) };
-        }
+        const current = await knowledge().get(req.params.clientId);
+        const isManager = isManagerRole(req.user?.role);
+        const hidden = Object.entries(current.knowledge?.sections || {}).filter(([key, entry]) => entry?.text && !sectionVisibleTo(entry, req.user, { isManager }) && !input.sections?.[key]?.text);
+        if (hidden.length) input.sections = { ...(input.sections || {}), ...Object.fromEntries(hidden) };
         return knowledge().save(req.params.clientId, input, req.user);
     }));
     // Bria arma un borrador desde reuniones, parrillas, documentos y la ficha de marca. Puede tardar hasta dos minutos.

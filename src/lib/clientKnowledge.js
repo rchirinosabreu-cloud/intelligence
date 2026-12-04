@@ -90,5 +90,17 @@ export function strategyState({ strategyFrom, strategyUntil } = {}, today) {
     return 'VIGENTE';
 }
 
+/**
+ * ¿Puede esta persona ver esta sección? Lo aprobado lo ve todo el módulo de Clientes. Un borrador lo ven quienes
+ * dirigen (sale de reuniones), y uno que usa correos o documentos privados (`restrictedTo`) solo quien lo pidió,
+ * hasta que lo apruebe (Rodny, 4 de diciembre de 2026: «con toda la información que tengas»).
+ */
+export function sectionVisibleTo(entry, user, { isManager = false } = {}) {
+    if (!entry?.text) return false;
+    if (entry.status !== KNOWLEDGE_STATUS.DRAFT) return true;
+    if (!isManager) return false;
+    return !entry.restrictedTo || entry.restrictedTo === (user?.userId || user?.id);
+}
+
 /** Escribir conocimiento: las mismas personas que pueden editar la marca. */
 export { canEditBrand as canEditKnowledge } from './clientBrand.js';

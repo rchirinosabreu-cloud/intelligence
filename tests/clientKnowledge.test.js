@@ -112,26 +112,37 @@ test('el borrador de Bria solo guarda lo que cita fuentes reales y nunca reescri
   assert.deepEqual(KNOWLEDGE_DRAFT_SCHEMA.required, ['negocio', 'publico', 'comunica', 'estrategia', 'competencia', 'preguntas']);
 });
 
-test('el servicio del borrador no usa documentos restringidos y deja todo en BORRADOR', async () => {
+test('el borrador usa los documentos de quien lo pide y lo que sale de ellos queda privado hasta que lo apruebe', async () => {
   const db = memoryDb();
   db.client.findUnique = async () => ({ id: 'c1', name: 'Sun Partners', slug: 'sun', aiInstructions: 'No prometer descuentos', brand: { tagline: null, voice: 'Cercano', usageNotes: null } });
   db.clientEditorialCriterion = { findMany: async () => [] };
   db.contentPlan = { findMany: async () => [{ month: 11, year: 2026, strategicObjectives: 'Leads B2B', contentItems: [{ format: 'Reel', objective: 'Caso de éxito', copyText: 'Ahorra en tu factura' }] }] };
   let asked = null;
-  const brain = { plan: async (request) => { asked = request; return { text: JSON.stringify({ negocio: { texto: 'Energía solar para empresas', fuentes: ['F3'] }, publico: { texto: '', fuentes: [] }, comunica: { texto: 'Ahorro', fuentes: ['F4'] }, estrategia: { texto: '', fuentes: [] }, competencia: { texto: '', fuentes: [] }, preguntas: { texto: '', fuentes: [] } }) }; } };
+  const brain = { plan: async (request) => { asked = request; return { text: JSON.stringify({ negocio: { texto: 'Energía solar para empresas', fuentes: ['F3'] }, publico: { texto: '', fuentes: [] }, comunica: { texto: 'Ahorro', fuentes: ['F4'] }, estrategia: { texto: '', fuentes: [] }, competencia: { texto: 'Compiten con SolarCo', fuentes: ['F5'] }, preguntas: { texto: '', fuentes: [] } }) }; } };
+  let agencyUser = null;
   const service = clientKnowledgeDraftService({
     db, brain, logger: { info() {}, warn() {} },
-    searchMemory: async () => [{ id: 'm1', title: 'Arranque Sun', subtitle: '2026-11-02', content: 'Instalan paneles solares para empresas' }]
+    searchMemory: async () => [{ id: 'm1', title: 'Arranque Sun', subtitle: '2026-11-02', content: 'Instalan paneles solares para empresas' }],
+    searchAgency: async (who) => { agencyUser = who; return [{ id: 'd1', title: 'Correo de propuesta', date: '2026-10-01', excerpt: 'Su competencia es SolarCo' }]; }
   });
   const user = { userId: 'u1', role: 'ADMIN' };
   const out = await service.draft('c1', user);
-  assert.deepEqual(out.written, ['negocio', 'comunica']);
-  assert.doesNotMatch(asked.user, /\] documento ·/, 'los documentos importados, restringidos a sus dueños, no entran a una ficha compartida');
+  assert.deepEqual(out.written, ['negocio', 'comunica', 'competencia']);
+  assert.equal(agencyUser, user, 'los documentos se leen con los permisos de quien pide');
+  assert.match(asked.user, /\[F5\] documento · Correo de propuesta/);
   assert.equal(asked.clientId, 'c1', 'la política de IA del cliente aplica');
   assert.match(asked.user, /\[F1\] marca[\s\S]*\[F2\] instrucciones[\s\S]*\[F3\] reunion · Arranque Sun[\s\S]*\[F4\] parrilla · Parrilla de noviembre de 2026/);
   const saved = await clientKnowledgeService({ db }).get('c1');
   assert.equal(saved.knowledge.sections.negocio.status, 'BORRADOR');
   assert.equal(saved.knowledge.sections.negocio.updatedByName, 'Bria');
+  assert.equal(saved.knowledge.sections.competencia.restrictedTo, 'u1', 'lo que sale de correos queda privado para quien lo pidió');
+  assert.equal(saved.knowledge.sections.negocio.restrictedTo, undefined);
+  const { visibleTo } = await import('../src/routes/api/clientKnowledge.js');
+  assert.ok(visibleTo({ userId: 'u1', role: 'ADMIN' }, saved).knowledge.sections.competencia.private);
+  assert.equal(visibleTo({ userId: 'u2', role: 'ADMIN' }, saved).knowledge.sections.competencia, undefined, 'otra persona de dirección no ve el borrador privado');
+  await assert.rejects(clientKnowledgeService({ db }).approveSection('c1', 'competencia', { userId: 'u2', role: 'ADMIN' }), (error) => error.statusCode === 403);
+  const approved = await clientKnowledgeService({ db }).approveSection('c1', 'competencia', { userId: 'u1', role: 'ADMIN' });
+  assert.equal(approved.knowledge.sections.competencia.restrictedTo, undefined, 'aprobado por su dueño, lo ve todo el equipo');
   await assert.rejects(clientKnowledgeDraftService({ db, brain: () => null }).draft('c1', user), (error) => error.statusCode === 503);
 });
 

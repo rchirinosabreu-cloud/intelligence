@@ -28,7 +28,7 @@ function Row({ open, onToggle, title, badge, children, id }) {
     );
 }
 
-const DraftBadge = () => <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Borrador</span>;
+const DraftBadge = ({ isPrivate }) => <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{isPrivate ? 'Borrador privado' : 'Borrador'}</span>;
 
 const ClientKnowledgeWidget = ({ client }) => {
     const { data, isLoading, isError } = useClientKnowledge(client?.id);
@@ -94,7 +94,7 @@ const ClientKnowledgeWidget = ({ client }) => {
                                 const isStrategy = section.key === 'estrategia' && strategy;
                                 return (
                                     <Row key={section.key} id={`knowledge-${section.key}`} open={openKey === section.key} onToggle={() => toggle(section.key)} title={section.label}
-                                        badge={draft ? <DraftBadge /> : isStrategy && strategy !== 'VIGENTE' ? <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-white/10 dark:text-zinc-200">{STRATEGY_LABEL[strategy]}</span> : null}>
+                                        badge={draft ? <DraftBadge isPrivate={entry.private} /> : isStrategy && strategy !== 'VIGENTE' ? <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-white/10 dark:text-zinc-200">{STRATEGY_LABEL[strategy]}</span> : null}>
                                         {isStrategy && (
                                             <p className="brain-type-help mb-1.5">
                                                 {[data.knowledge.strategyFrom && `Desde ${dayLabel(data.knowledge.strategyFrom)}`, data.knowledge.strategyUntil && `hasta ${dayLabel(data.knowledge.strategyUntil)}`].filter(Boolean).join(' ')} · {STRATEGY_LABEL[strategy]}
@@ -104,6 +104,7 @@ const ClientKnowledgeWidget = ({ client }) => {
                                         {(entry.source || entry.updatedByName) && (
                                             <p className="brain-type-help mt-2">{[entry.source && `Fuente: ${entry.source}`, entry.updatedByName && `Escrito por ${entry.updatedByName}`].filter(Boolean).join(' · ')}</p>
                                         )}
+                                        {entry.private && <p className="brain-type-help mt-2">Usa correos o documentos que solo tú puedes ver. Nadie más lo ve hasta que lo apruebes.</p>}
                                         {draft && data.canEdit && (
                                             <button type="button" onClick={() => approveSection(section.key)} disabled={approve.isPending} className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-60">
                                                 <Check className="h-4 w-4" aria-hidden="true" /> Aprobar tal como está
@@ -149,7 +150,7 @@ const ClientKnowledgeWidget = ({ client }) => {
                             )}
                         </div>
                     )}
-                    {drafting.isPending && <p className="brain-type-help" role="status">Revisando reuniones, parrillas, documentos y la marca. Puede tardar hasta dos minutos; lo aprobado no se toca.</p>}
+                    {drafting.isPending && <p className="brain-type-help" role="status">Revisando reuniones, parrillas, correos, documentos y la marca. Puede tardar hasta dos minutos; lo aprobado no se toca.</p>}
                 </div>
             )}
             {data && <KnowledgeEditorDialog open={editing} onClose={() => setEditing(false)} data={data} />}
