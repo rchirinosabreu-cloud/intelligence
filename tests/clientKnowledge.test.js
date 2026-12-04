@@ -83,7 +83,8 @@ test('la ruta vive en Clientes, la migración es aditiva y el widget está en el
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\."ClientKnowledge"/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\."ClientProduct"/);
   assert.doesNotMatch(sql, /^\s*(DROP|DELETE|UPDATE|ALTER|INSERT)\b/im);
-  assert.match(read('../src/components/modules/ClientDetail.jsx'), /<DigitalIdentityWidget client=\{client\} \/>\s*<ClientKnowledgeWidget client=\{client\} \/>/);
+  assert.match(read('../src/components/modules/ClientDetail.jsx'), /<ClientKnowledgeWidget client=\{client\} \/>\s*\{showTasks && <ClientTasksWidget/, 'va arriba de Pendientes, en su misma columna');
+  assert.doesNotMatch(read('../src/components/modules/ClientKnowledge/ClientKnowledgeWidget.jsx'), /Armar borrador|Completar con Bria|Aprobar tal como está/, 'sin borradores en el widget');
   assert.match(read('../src/lib/briaQuick.js'), /'conocimiento_de_cliente'/);
 });
 
@@ -178,4 +179,55 @@ test('quien no ve los borradores no los borra al guardar', async () => {
   assert.deepEqual(Object.keys(saved[0].sections).sort(), ['comunica', 'negocio']);
   assert.equal(saved[0].sections.negocio.text, 'A2');
   assert.equal(saved[0].sections.comunica.text, 'B', 'aunque mande texto, no pisa la sección que no ve');
+});
+
+import { approveDrafts, fillClientKnowledge } from '../src/services/clientKnowledgeFill.js';
+
+test('el llenado inicial deja aprobada la ficha de cada cliente sin ficha, usa los análisis y no repite', async () => {
+  const db = memoryDb();
+  const roster = [{ id: 'c1', name: 'Sun Partners', knowledge: null }];
+  db.client.findUnique = async () => ({ id: 'c1', name: 'Sun Partners', slug: 'sun', aiInstructions: null, brand: null });
+  db.client.findMany = async ({ where }) => { assert.equal(where.isArchived, false); return roster; };
+  db.user = { findUnique: async ({ where }) => (where.id === 'owner' ? { id: 'owner', role: 'ADMIN', sessionVersion: 3, isActive: true } : null) };
+  db.clientEditorialCriterion = { findMany: async () => [] };
+  db.contentPlan = { findMany: async () => [] };
+  db.clientObservation = { findMany: async () => [{ text: 'Prefieren videos cortos', sourceLabel: null, createdAt: new Date('2026-11-20T15:00:00Z') }] };
+  db.clientContract = { findMany: async () => [{ serviceType: 'PARRILLA', status: 'ACTIVO', startDate: '2026-01-01', endDate: null, deliverables: [{ name: '12 posts al mes' }], scopeDetails: null, notes: null }] };
+  db.metricReport = { findMany: async () => [{ startDate: new Date('2026-10-01'), endDate: new Date('2026-10-31'), narrative: { summary: 'Los reels de casos de éxito duplicaron el alcance' } }] };
+  let asked = null; let reader = null;
+  const brain = { plan: async (request) => { asked = request; return { text: JSON.stringify({ negocio: { texto: '', fuentes: [] }, publico: { texto: '', fuentes: [] }, comunica: { texto: 'Casos de éxito en reels', fuentes: ['F1', 'F3'] }, estrategia: { texto: '', fuentes: [] }, competencia: { texto: 'SolarCo', fuentes: ['F4'] }, preguntas: { texto: '', fuentes: [] } }) }; } };
+  const service = clientKnowledgeDraftService({ db, brain, logger: { info() {}, warn() {} }, searchMemory: async () => [], searchAgency: async (who) => { reader = who; return [{ id: 'd1', title: 'Correo', date: '2026-10-02', excerpt: 'Compiten con SolarCo' }]; } });
+  const log = { log() {}, warn() {} };
+  const totals = await fillClientKnowledge({ db, service, env: { BRIA_RESEARCH_OWNER_IDS: ' owner ' }, log, pauseMs: 0 });
+  assert.deepEqual(totals, { filled: 1, empty: 0, approved: 0, failed: 0 });
+  assert.equal(reader.userId, 'owner'); assert.equal(reader.sessionVersion, 3);
+  assert.match(asked.user, /\[F1\] observacion[\s\S]*\[F2\] servicio · Servicio PARRILLA[\s\S]*12 posts al mes[\s\S]*\[F3\] analisis[\s\S]*duplicaron el alcance[\s\S]*\[F4\] documento/);
+  assert.match(asked.system, /No copies datos personales/);
+  const saved = await clientKnowledgeService({ db }).get('c1');
+  assert.equal(saved.knowledge.sections.comunica.status, 'APROBADO');
+  assert.equal(saved.knowledge.sections.competencia.status, 'APROBADO');
+  assert.equal(saved.knowledge.sections.competencia.restrictedTo, undefined, 'aprobado, lo ve todo el equipo');
+  roster[0].knowledge = { id: 'k1', sections: saved.knowledge.sections, revision: saved.knowledge.revision };
+  asked = null;
+  assert.deepEqual(await fillClientKnowledge({ db, service, env: {}, log, pauseMs: 0 }), { filled: 0, empty: 0, approved: 0, failed: 0 });
+  assert.equal(asked, null, 'un cliente con ficha no se vuelve a llenar');
+  assert.deepEqual(await fillClientKnowledge({ db, service, env: { CLIENT_KNOWLEDGE_AUTOFILL: 'off' }, log }), { skipped: 'off' });
+});
+
+test('el llenado inicial aprueba los borradores que había y deja constancia del cliente sin fuentes', async () => {
+  const { sections, changed } = approveDrafts({ negocio: { text: 'A', status: 'BORRADOR', restrictedTo: 'u1' }, publico: { text: 'B', status: 'APROBADO' } });
+  assert.equal(changed, 1);
+  assert.deepEqual(sections.negocio, { text: 'A', status: 'APROBADO' });
+  const db = memoryDb();
+  db.client.findUnique = async () => ({ id: 'c1', name: 'Sun Partners', slug: 'sun', aiInstructions: null, brand: null });
+  db.client.findMany = async () => [{ id: 'c1', name: 'Sun Partners', knowledge: null }];
+  db.user = { findUnique: async () => null };
+  let calls = 0;
+  const service = clientKnowledgeDraftService({ db, brain: { plan: async () => { calls += 1; return { text: '{}' }; } }, logger: { info() {}, warn() {} }, searchMemory: async () => [], searchAgency: async () => [] });
+  const totals = await fillClientKnowledge({ db, service, env: {}, log: { log() {}, warn() {} }, pauseMs: 0 });
+  assert.deepEqual(totals, { filled: 0, empty: 1, approved: 0, failed: 0 });
+  assert.equal(calls, 0, 'sin fuentes no se llama al modelo');
+  assert.ok((await clientKnowledgeService({ db }).get('c1')).knowledge, 'queda la ficha vacía para no volver a intentarlo');
+  const stopped = await fillClientKnowledge({ db: { ...db, client: { ...db.client, findMany: async () => [{ id: 'c1', name: 'X', knowledge: null }, { id: 'c2', name: 'Y', knowledge: null }] } }, service: { draft: async () => { throw Object.assign(new Error('sin modelo'), { statusCode: 503 }); } }, env: {}, log: { log() {}, warn() {} }, pauseMs: 0 });
+  assert.deepEqual(stopped, { filled: 0, empty: 0, approved: 0, failed: 0 }, 'sin modelo se detiene sin contar fallas');
 });
