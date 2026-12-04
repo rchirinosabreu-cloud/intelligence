@@ -18,6 +18,23 @@ export const isMfaRequiredForRole = (role, requiredRoles = process.env.MFA_REQUI
     return roles.includes('*') || roles.includes(normalizedRole);
 };
 
+// Excepción por cuenta (Rodny, 4 de diciembre de 2026): el revisor de Meta no puede usar una
+// app autenticadora, así que su cuenta de prueba (solo CRM) entra sin el segundo factor.
+// MFA_EXEMPT_EMAILS=correo1,correo2. Vacía, no exime a nadie; se borra cuando Meta apruebe.
+// Solo quita la obligación: quien ya activó el MFA lo sigue usando.
+export const isMfaExemptEmail = (email, exemptEmails = process.env.MFA_EXEMPT_EMAILS) => {
+    const normalized = String(email || '').trim().toLowerCase();
+    if (!normalized) return false;
+    return String(exemptEmails || '')
+        .split(',')
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean)
+        .includes(normalized);
+};
+
+export const isMfaRequiredForUser = (user, requiredRoles = process.env.MFA_REQUIRED_ROLES, exemptEmails = process.env.MFA_EXEMPT_EMAILS) =>
+    isMfaRequiredForRole(user?.role, requiredRoles) && !isMfaExemptEmail(user?.email, exemptEmails);
+
 // Lo único que puede hacer alguien a quien le falta activar el MFA obligatorio. Incluye
 // cambiar la clave temporal: una cuenta nueva la cambia primero y activa el MFA después;
 // sin esto los dos bloqueos se cruzaban y la pantalla volvía al formulario (Mariceth, 13 de
@@ -31,8 +48,8 @@ export const isMfaEnrollmentRoute = (method, url) => {
 };
 
 // El guardián del middleware: devuelve el 428 que corresponde o null si la petición sigue.
-export const mfaEnrollmentBlock = (dbUser, req, requiredRoles = process.env.MFA_REQUIRED_ROLES) => {
-    if (!dbUser || dbUser.mfaEnabledAt || !isMfaRequiredForRole(dbUser.role, requiredRoles)) return null;
+export const mfaEnrollmentBlock = (dbUser, req, requiredRoles = process.env.MFA_REQUIRED_ROLES, exemptEmails = process.env.MFA_EXEMPT_EMAILS) => {
+    if (!dbUser || dbUser.mfaEnabledAt || !isMfaRequiredForUser(dbUser, requiredRoles, exemptEmails)) return null;
     if (isMfaEnrollmentRoute(req.method, req.originalUrl)) return null;
     return {
         error: 'MFA enrollment required',

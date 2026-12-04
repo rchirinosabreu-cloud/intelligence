@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { createMfaLoginHandlers } from '../src/controllers/mfaLoginController.js';
-import { isMfaEnrollmentRoute, isMfaRequiredForRole, mfaEnrollmentBlock, signMfaChallenge, signTrustedDevice, TRUSTED_DEVICE_DAYS } from '../src/lib/mfaPolicy.js';
+import { isMfaEnrollmentRoute, isMfaExemptEmail, isMfaRequiredForRole, isMfaRequiredForUser, mfaEnrollmentBlock, signMfaChallenge, signTrustedDevice, TRUSTED_DEVICE_DAYS } from '../src/lib/mfaPolicy.js';
 import { MfaError } from '../src/services/mfaService.js';
 
 // Inicio de sesión en dos pasos (27 de septiembre de 2026): con el MFA activo, la
@@ -237,4 +237,19 @@ test('guardián: un rol obligado sin MFA solo puede activarlo', () => {
     assert.equal(mfaEnrollmentBlock({ ...admin, mfaEnabledAt: new Date() }, { method: 'GET', originalUrl: '/api/tasks' }, 'ADMIN'), null);
     assert.equal(mfaEnrollmentBlock({ role: 'EDITOR', mfaEnabledAt: null }, { method: 'GET', originalUrl: '/api/tasks' }, 'ADMIN'), null);
     assert.equal(mfaEnrollmentBlock(admin, { method: 'GET', originalUrl: '/api/tasks' }, ''), null);
+});
+
+test('MFA_EXEMPT_EMAILS exime solo a esas cuentas y no toca a quien ya lo activó', () => {
+    const exempt = ' Revision.Meta@brainstudioagencia.com , otra@x.co ';
+    assert.equal(isMfaExemptEmail('revision.meta@brainstudioagencia.com', exempt), true);
+    assert.equal(isMfaExemptEmail('rodny@brainstudio.co', exempt), false);
+    assert.equal(isMfaExemptEmail('', exempt), false);
+    assert.equal(isMfaExemptEmail('revision.meta@brainstudioagencia.com', ''), false, 'sin variable no exime a nadie');
+
+    const revisor = user({ role: 'VIEWER', email: 'revision.meta@brainstudioagencia.com' });
+    assert.equal(isMfaRequiredForUser(revisor, '*', exempt), false);
+    assert.equal(isMfaRequiredForUser(user({ role: 'VIEWER' }), '*', exempt), true);
+    assert.equal(mfaEnrollmentBlock(revisor, { method: 'GET', originalUrl: '/api/crm/leads' }, '*', exempt), null);
+    assert.equal(mfaEnrollmentBlock(revisor, { method: 'GET', originalUrl: '/api/crm/leads' }, '*', '')?.code, 'MFA_ENROLLMENT_REQUIRED');
+    assert.equal(mfaEnrollmentBlock(user({ role: 'VIEWER' }), { method: 'GET', originalUrl: '/api/tasks' }, '*', exempt)?.code, 'MFA_ENROLLMENT_REQUIRED');
 });
