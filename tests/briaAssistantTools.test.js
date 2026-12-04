@@ -250,7 +250,9 @@ test('conocimiento_de_cliente junta conocimiento, catálogo, marca e instruccion
     ] }
   };
   const tool = toolByName('conocimiento_de_cliente');
-  const out = await tool.run({ clientId: 'c1' }, { db, now: new Date('2026-12-04T15:00:00Z') });
+  const out = await tool.run({ clientId: 'c1' }, { db, user: { role: 'ADMIN' }, now: new Date('2026-12-04T15:00:00Z') });
+  const editorView = await tool.run({ clientId: 'c1' }, { db, user: { role: 'EDITOR', modulePermissions: { parrillas: true } }, now: new Date('2026-12-04T15:00:00Z') });
+  assert.deepEqual(editorView.data.conocimiento.map((row) => row.seccion), ['Negocio y objetivos'], 'el borrador sin aprobar solo lo ve quien dirige');
   assert.deepEqual(out.data.conocimiento.map((row) => [row.seccion, row.estado]), [['Negocio y objetivos', 'aprobado'], ['Qué comunica', 'BORRADOR sin aprobar']]);
   assert.equal(out.data.conocimiento[1].fuente, 'Reunión del 2 de diciembre');
   assert.equal(out.data.estrategia.estado, 'vigente');
