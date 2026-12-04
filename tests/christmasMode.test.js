@@ -42,6 +42,8 @@ test('ornaments are real photos, decorative only, and render nothing when the mo
 test('every person avatar wears the hat, every module title gets an accent, and panel ornaments stay few', async () => {
   const avatar = await read('src/components/ui/TeamAvatar.jsx');
   assert.match(avatar, /<FestiveHat/);
+  // El envoltorio del gorro mide lo mismo que el avatar: si un flex lo estira, el gorro se va lejos.
+  assert.match(await read('src/components/festive/FestiveDecor.jsx'), /'h-full w-full' : 'h-fit w-fit'/);
   const header = await read('src/components/ui/PageHeader.jsx');
   assert.match(header, /<FestiveTitleAccent seed=\{title\}/, 'one small ornament beside each module title');
   const files = ['src/components/modules/Dashboard.jsx', 'src/components/modules/DashboardAnnouncements.jsx', 'src/components/modules/dashboard/DashboardReminders.jsx', 'src/components/modules/NativeTasks.jsx', 'src/components/modules/Activity/ActivityMap.jsx', 'src/components/modules/Activity/OperationalCalendar.jsx', 'src/components/layout/ChaosMeter.jsx'];
