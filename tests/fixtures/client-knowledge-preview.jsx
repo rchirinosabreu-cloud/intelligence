@@ -15,15 +15,17 @@ if (params.has('dark')) document.documentElement.classList.add('dark');
 const client = { id: 'c-ejemplo', name: 'Cliente de ejemplo', slug: 'cliente-de-ejemplo' };
 let revision = 1;
 let sections = params.has('vacio') ? {} : {
-    negocio: { text: 'Empresa de energía solar para empresas medianas en Bogotá y Medellín. Vende e instala sistemas fotovoltaicos con financiación a 5 años. Meta 2027: 40 instalaciones industriales.', status: 'APROBADO', source: 'Reunión de arranque, 12 de agosto', updatedByName: 'Kamila' },
-    comunica: { text: 'Ahorro medible en la factura, respaldo técnico y cero inversión inicial.\nNunca decir «gratis» ni prometer porcentajes exactos de ahorro.', status: 'BORRADOR', source: 'Parrillas de septiembre a noviembre', updatedByName: 'Bria' },
-    estrategia: { text: 'Diciembre: campaña de cierre de año para empresas que quieren deducir la inversión en 2026. Prioridad: casos de éxito en video.', status: 'APROBADO', updatedByName: 'Rodny' }
+    negocio: { text: 'Empresa de energía solar para empresas medianas en Bogotá y Medellín. Vende e instala sistemas fotovoltaicos con financiación a 5 años. Meta 2027: 40 instalaciones industriales.', status: 'APROBADO', source: 'Bria, desde reuniones, documentos y correos: Arranque; Propuesta 2026', updatedByName: 'Bria' },
+    publico: { text: '- Gerentes de planta y administradores de bodegas.\n- Deciden con el área financiera; piden casos con cifras.', status: 'APROBADO', source: 'Bria, desde reuniones: Arranque', updatedByName: 'Bria' },
+    comunica: { text: 'Ahorro medible en la factura, respaldo técnico y cero inversión inicial.\nNunca decir «gratis» ni prometer porcentajes exactos de ahorro.', status: 'APROBADO', source: 'Bria, desde parrillas: septiembre a noviembre', updatedByName: 'Bria' },
+    estrategia: { text: 'Diciembre: campaña de cierre de año para empresas que quieren deducir la inversión en 2026. Prioridad: casos de éxito en video, que duplicaron el alcance en octubre.', status: 'APROBADO', source: 'Bria, desde análisis de resultados y reuniones', updatedByName: 'Bria' },
+    competencia: { text: 'Compite con instaladores grandes que ofrecen precio más bajo sin mantenimiento incluido.', status: 'APROBADO', source: 'Bria, desde documentos y correos: Correo de propuesta', updatedByName: 'Bria' }
 };
 let products = params.has('vacio') ? [] : [
     { id: 'p1', name: 'Sistema solar 30 kWp', price: 'COP 98.000.000', category: 'Industrial', url: 'https://example.com/30', description: 'Para bodegas y plantas pequeñas.', active: true },
     { id: 'p2', name: 'Mantenimiento anual', price: 'COP 2.400.000', category: 'Servicios', description: null, url: null, active: true }
 ];
-const body = () => ({ client, knowledge: Object.keys(sections).length ? { id: 'k1', sections, strategyFrom: '2026-12-01', strategyUntil: '2026-12-31', revision } : null, products, completeness: knowledgeCompleteness(sections, products), canEdit: true });
+const body = () => ({ client, knowledge: !params.has('nuevo') ? { id: 'k1', sections, strategyFrom: '2026-12-01', strategyUntil: '2026-12-31', revision } : null, products, completeness: knowledgeCompleteness(sections, products), canEdit: true });
 const realFetch = window.fetch;
 window.fetch = async (url, options = {}) => {
     const path = new URL(url, location.origin).pathname;
@@ -48,11 +50,13 @@ createRoot(document.getElementById('root')).render(
         <ConfirmDialogProvider>
             <main className="min-h-screen bg-background p-4 text-foreground sm:p-8">
                 <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 lg:grid-cols-3">
-                    <div className="flex flex-col gap-6 lg:col-span-2"><Placeholder title="Pendientes" lines={8} /></div>
+                    <div className="flex flex-col gap-6 lg:col-span-2">
+                        <ClientKnowledgeWidget client={client} />
+                        <Placeholder title="Pendientes" lines={8} />
+                    </div>
                     <div className="flex flex-col gap-6 lg:col-span-1 lg:self-start">
                         <Placeholder title="Redes conectadas" lines={2} />
                         <Placeholder title="Identidad de marca" lines={2} />
-                        <ClientKnowledgeWidget client={client} />
                     </div>
                 </div>
             </main>

@@ -384,6 +384,21 @@ async function bootstrap() {
         }
     }, 20_000);
 
+    // 8. Conocimiento del cliente (4 de diciembre de 2026): Bria llena y deja aprobada la ficha de cada cliente que
+    // aún no la tiene. Uno por uno, después del arranque y sin esperarlo; idempotente.
+    if (originalAgency && process.env.DEMO_MODE !== 'true') setTimeout(async () => {
+        try {
+            const [{ fillClientKnowledge }, { clientKnowledgeDraftService }, { default: prismaClient }] = await Promise.all([
+                import('./src/services/clientKnowledgeFill.js'),
+                import('./src/services/clientKnowledgeDraftService.js'),
+                import('./src/lib/prisma.js')
+            ]);
+            await fillClientKnowledge({ db: prismaClient, service: clientKnowledgeDraftService() });
+        } catch (fillError) {
+            console.error('[Conocimiento] No se pudo hacer el llenado inicial:', fillError.message);
+        }
+    }, 60_000);
+
     // Aumentar el timeout global del servidor a 5 minutos para procesar análisis largos de IA
     server.timeout = 300000;
 }
