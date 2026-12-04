@@ -207,6 +207,32 @@ test('un mensaje de Instagram llega al motor de prospectos con el perfil, y Bria
   assert.ok(!post.url.search.includes('page-token'), 'el token nunca va en la URL');
 });
 
+test('una respuesta escrita a la autorización no se pierde al juntar mensajes, y el anuncio se recuerda hasta el primer mensaje', async () => {
+  const received = [];
+  const { service, settle } = buildMeta({ routes: { 'GET 9001': { name: 'Laura', username: 'laura' } }, received });
+  const send = async (body) => { const raw = Buffer.from(JSON.stringify(body)); await service.handleWebhook({ rawBody: raw, signature: sign(raw), body }); await settle(); };
+  // Abre el chat desde el anuncio y escribe después de la ventana de espera.
+  await send({ object: 'instagram', entry: [{ id: '1784', messaging: [{ sender: { id: '9001' }, recipient: { id: '1784' }, timestamp: 1, referral: { source: 'ADS', ad_id: '321', ads_context_data: { ad_title: 'Branding' } } }] }] });
+  assert.equal(received.length, 0);
+  await send({ object: 'instagram', entry: [{ id: '1784', messaging: [
+    { sender: { id: '9001' }, recipient: { id: '1784' }, timestamp: 2, message: { mid: 'a1', text: 'Acepto' } },
+    { sender: { id: '9001' }, recipient: { id: '1784' }, timestamp: 3, message: { mid: 'a2', text: 'Necesito branding' } }
+  ] }] });
+  assert.deepEqual(received.map(({ message }) => message.text), ['Acepto', 'Necesito branding'], 'el «Acepto» escrito se atiende aparte');
+  assert.equal(received[0].message.referral.source_id, '321', 'el anuncio con que abrió el chat llega con su primer mensaje');
+  await send({ object: 'instagram', entry: [{ id: '1784', messaging: [{ sender: { id: '9001' }, recipient: { id: '1784' }, timestamp: 4, message: { mid: 'a3', text: 'Otra cosa' } }] }] });
+  assert.equal(received[2].message.referral, null, 'el anuncio se usa una sola vez');
+});
+
+test('si un formulario no se puede traer, Meta recibe un error para reenviar el aviso', async () => {
+  const { service, db } = buildMeta({ routes: {} });
+  const body = { object: 'page', entry: [{ id: '55', changes: [{ field: 'leadgen', value: { leadgen_id: '444', page_id: '55' } }] }] };
+  const raw = Buffer.from(JSON.stringify(body));
+  const outcome = await service.handleWebhook({ rawBody: raw, signature: sign(raw), body });
+  assert.equal(outcome.status, 503);
+  assert.equal(db.state.leadgens.length, 0, 'no queda marcado como recibido: el reenvío de Meta lo vuelve a intentar');
+});
+
 test('un formulario de anuncio crea la oportunidad una sola vez y avisa a la responsable', async () => {
   const routes = {
     'GET 444': { created_time: '2026-12-04T14:00:00+0000', ad_name: 'Branding diciembre', campaign_name: 'Diciembre', form_id: '66', platform: 'ig', field_data: [{ name: 'full_name', values: ['Ana Torres'] }, { name: 'email', values: ['ana@marca.co'] }, { name: 'presupuesto', values: ['5 millones'] }] },

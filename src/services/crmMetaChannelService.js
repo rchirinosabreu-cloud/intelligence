@@ -21,7 +21,7 @@ import { createNotification } from './notificationService.js';
 import { resolveIntakeOwner, intakeRecipients, DEFAULT_INTAKE_OWNER } from './commercialRequestService.js';
 import { normalizeCompanyKey } from './crmService.js';
 import { formatLeadCode, bogotaDateKey } from '../lib/crmRules.js';
-import { CLOSED_STAGES } from '../lib/whatsappProspects.js';
+import { CLOSED_STAGES, consentAnswer } from '../lib/whatsappProspects.js';
 import {
   CRM_CHANNELS, parseMetaMessaging, parseLeadgen, leadFromForm, formOrigin, formOriginDetail,
   quickRepliesFor, plainForMeta, splitForMeta, META_TEXT_MAX
@@ -32,6 +32,8 @@ export const CRM_PAGE_FIELDS = Object.freeze(['messages', 'messaging_postbacks',
 /** Cuánto se espera a que la persona termine de mandar lo que manda seguido, como en WhatsApp. */
 export const META_BATCH_WINDOW_MS = 2500;
 const PROFILE_TTL_MS = 6 * 60 * 60 * 1000;
+const REFERRAL_MEMORY_MS = 24 * 60 * 60 * 1000;
+const REFERRAL_MEMORY_MAX = 5000;
 const TIMEOUT_MS = 20 * 1000;
 const GRANT_MINUTES = 10;
 const PURPOSE = 'crm-meta-authorization';
@@ -305,16 +307,33 @@ export const createCrmMetaChannelService = ({
     const profile = await profileOf(row, message.channel, message.from);
     return prospects().receive({ ...profile, ...message }, { send: (text, options) => sendTo(message.from, text, { channel: message.channel, accountId: message.accountId }, options) });
   };
-  // Lo que la persona manda seguido se junta en un solo turno; un toque de botón se atiende tal cual.
+  // El anuncio con el que alguien abrió el chat sin escribir todavía: se guarda hasta su primer mensaje (un día).
+  const pendingReferrals = new Map();
+  const keepReferral = (key, referral) => {
+    if (pendingReferrals.size >= REFERRAL_MEMORY_MAX) pendingReferrals.delete(pendingReferrals.keys().next().value);
+    pendingReferrals.set(key, { referral, at: now().getTime() });
+  };
+  const takeReferral = (key) => {
+    const kept = pendingReferrals.get(key);
+    pendingReferrals.delete(key);
+    return kept && now().getTime() - kept.at < REFERRAL_MEMORY_MS ? kept.referral : null;
+  };
+  // Lo que la persona manda seguido se junta en un solo turno. Un toque de botón o una respuesta escrita a la
+  // autorización («Acepto», «No acepto») se atiende tal cual, para que no se pierda dentro de otro texto.
   const flush = async (key) => {
     const batch = inbox.get(key) || [];
     inbox.delete(key);
     const row = await activeChannel();
     if (!row) return [];
     const real = batch.filter((message) => message.type !== 'referral');
-    const referral = batch.find((message) => message.referral)?.referral || null;
-    if (!real.length) return [];
-    if (real.length === 1 || real.some((message) => message.replyId)) {
+    const seen = batch.find((message) => message.referral)?.referral || null;
+    if (!real.length) {
+      if (seen) keepReferral(key, seen);
+      return [];
+    }
+    const referral = seen || takeReferral(key);
+    if (seen) pendingReferrals.delete(key);
+    if (real.length === 1 || real.some((message) => message.replyId || consentAnswer(message))) {
       const out = [];
       for (const message of real) out.push(await deliver(row, { ...message, referral: message.referral || referral }));
       return out;
@@ -415,11 +434,29 @@ export const createCrmMetaChannelService = ({
     const messages = parseMetaMessaging(body);
     const forms = parseLeadgen(body);
     if (!messages.length && !forms.length) return { status: 200, body: { accepted: true, messages: 0 } };
-    // Se responde a Meta antes de trabajar: un aviso que espera al modelo vence y Meta lo reenvía.
+    // Los formularios se guardan antes de responder: si Meta o la base fallan, se contesta con error y Meta reenvía
+    // el aviso (lo reintenta por horas). Traer un formulario tarda un segundo; no espera al modelo.
+    if (forms.length) {
+      const row = await activeChannel();
+      if (row) {
+        let failed = 0;
+        for (const item of forms) {
+          if (item.pageId && item.pageId !== row.pageId) continue;
+          await processLeadgen(row, item)
+            .then((result) => logger.info?.(`[CRM Meta] Formulario de anuncio: ${result.outcome}.`))
+            .catch((failure) => { failed += 1; logger.warn?.(`[CRM Meta] Un formulario de anuncio no entró al CRM; Meta lo reenviará: ${failure.message}`); });
+        }
+        if (failed && !messages.length) return { status: 503, body: { error: 'META_LEADGEN_RETRY', failed } };
+      } else {
+        logger.warn?.('[CRM Meta] Llegaron formularios pero no hay una página conectada al CRM.');
+      }
+    }
+    if (!messages.length) return { status: 200, body: { accepted: true, messages: 0, forms: forms.length } };
+    // Los mensajes se atienden después de responder: un aviso que espera al modelo vence y Meta lo reenvía.
     scheduleWork(async () => {
       try {
         const row = await activeChannel();
-        if (!row) { logger.warn?.('[CRM Meta] Llegaron mensajes o formularios pero no hay una página conectada al CRM.'); return; }
+        if (!row) { logger.warn?.('[CRM Meta] Llegaron mensajes pero no hay una página conectada al CRM.'); return; }
         const mine = (accountId, channel) => (channel === 'INSTAGRAM' ? accountId === row.instagramId : accountId === row.pageId);
         await db.crmMetaChannel.update({ where: { id: row.id }, data: { lastEventAt: now() } }).catch(() => {});
         for (const message of messages) {
@@ -431,12 +468,6 @@ export const createCrmMetaChannelService = ({
             continue;
           }
           accept(message);
-        }
-        for (const item of forms) {
-          if (item.pageId && item.pageId !== row.pageId) continue;
-          await processLeadgen(row, item)
-            .then((result) => logger.info?.(`[CRM Meta] Formulario de anuncio: ${result.outcome}.`))
-            .catch((failure) => logger.warn?.(`[CRM Meta] Un formulario de anuncio no entró al CRM: ${failure.message}`));
         }
       } catch (failure) {
         logger.error?.('[CRM Meta] Falló un aviso:', failure?.message || failure);
