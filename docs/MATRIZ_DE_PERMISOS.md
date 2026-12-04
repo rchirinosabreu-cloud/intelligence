@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **624 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **630 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -156,6 +156,12 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | PATCH | `/bria/whatsapp/alerts` | Sesión | completo | casilla bria |
 | POST | `/bria/whatsapp/link-code` | Sesión | completo | casilla bria |
 | POST | `/client-errors` | Sesión | — | — |
+| GET | `/client-knowledge/:clientId` | Sesión | — | módulo clientes |
+| PUT | `/client-knowledge/:clientId` | Sesión | — | módulo clientes |
+| POST | `/client-knowledge/:clientId/products` | Sesión | — | módulo clientes |
+| DELETE | `/client-knowledge/:clientId/products/:productId` | Sesión | — | módulo clientes |
+| PUT | `/client-knowledge/:clientId/products/:productId` | Sesión | — | módulo clientes |
+| POST | `/client-knowledge/:clientId/sections/:key/approve` | Sesión | — | módulo clientes |
 | GET | `/client-operations` | Sesión | completo | módulo clientes + MANAGER o casilla clientes-operacion |
 | DELETE | `/client-operations/:clientId/closes/:year/:month` | Sesión | completo | módulo clientes + MANAGER o casilla clientes-operacion |
 | POST | `/client-operations/:clientId/closes/:year/:month` | Sesión | completo | módulo clientes + MANAGER o casilla clientes-operacion |

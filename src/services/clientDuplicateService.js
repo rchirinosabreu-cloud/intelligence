@@ -18,7 +18,8 @@ const WORK = [
     ['flowMessage', 'mensaje del chat', 'mensajes del chat'], ['board', 'tablero', 'tableros'],
     ['clientEditorialCriterion', 'criterio editorial', 'criterios editoriales'], ['clientAnnouncement', 'anuncio', 'anuncios'],
     ['clientWorkAuthorization', 'autorización de trabajo', 'autorizaciones de trabajo'], ['clientSuspension', 'suspensión', 'suspensiones'],
-    ['integration', 'integración', 'integraciones'], ['metaPageAuthorization', 'autorización de Meta', 'autorizaciones de Meta']
+    ['integration', 'integración', 'integraciones'], ['metaPageAuthorization', 'autorización de Meta', 'autorizaciones de Meta'],
+    ['clientKnowledge', 'ficha de conocimiento', 'fichas de conocimiento'], ['clientProduct', 'producto del catálogo', 'productos del catálogo']
 ];
 // Lo que pasa a la ficha que se conserva.
 const MOVED = [

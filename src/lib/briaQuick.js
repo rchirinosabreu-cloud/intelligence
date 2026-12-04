@@ -18,7 +18,7 @@ export const QUICK_TOOL = {
 // necesito consultarlo a fondo»: «¿no se supone que tiene ese conocimiento? … nos estamos alejando de hacer de Bria
 // un razonamiento vivo»). Solo lecturas, por el mismo ejecutor y con los permisos de la persona. Nada que prepare,
 // guarde o cambie algo entra aquí: eso sigue siendo del camino completo.
-export const QUICK_READS = new Set(['buscar_cliente', 'mis_tareas', 'tareas_de_cliente', 'buscar_pendientes', 'parrilla_de_cliente', 'operacion_de_cliente', 'memoria_de_reuniones', 'ritmo_del_equipo', 'carga_del_equipo', 'publicaciones_programadas', 'memoria_de_la_agencia']);
+export const QUICK_READS = new Set(['buscar_cliente', 'conocimiento_de_cliente', 'mis_tareas', 'tareas_de_cliente', 'buscar_pendientes', 'parrilla_de_cliente', 'operacion_de_cliente', 'memoria_de_reuniones', 'ritmo_del_equipo', 'carga_del_equipo', 'publicaciones_programadas', 'memoria_de_la_agencia']);
 export const QUICK_MAX_READ_ROUNDS = 2;
 // También por escrito (27 de noviembre de 2026, Rodny aprobó el informe «Por qué Bria tarda en responder»): en
 // WhatsApp los turnos tardaban de 8 a 18 segundos y en el chat de la plataforma hasta 9, todos por el modelo grande.

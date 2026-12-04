@@ -6,7 +6,7 @@ export const INVESTIGATION_READS = {
   tareas_de_cliente: 'TAREAS', buscar_pendientes: 'TAREAS', mis_tareas: 'TAREAS', leer_pendiente: 'TAREAS',
   parrilla_de_cliente: 'CONTENIDO', leer_piezas_de_parrilla: 'CONTENIDO', criterios_y_hallazgos: 'CONTENIDO', publicaciones_programadas: 'CONTENIDO',
   actividad_del_equipo: 'ACTIVIDAD',
-  operacion_de_cliente: 'CONTEXTO', memoria_de_reuniones: 'CONTEXTO',
+  operacion_de_cliente: 'CONTEXTO', conocimiento_de_cliente: 'CONTEXTO', memoria_de_reuniones: 'CONTEXTO',
   cartera_de_operacion: 'CONTEXTO', lectura_de_la_agencia: 'CONTEXTO',
   memoria_de_la_agencia: 'CONTEXTO', consultar_aprendizajes: 'CONTEXTO',
   carga_del_equipo: 'CARGA', ritmo_del_equipo: 'CARGA'

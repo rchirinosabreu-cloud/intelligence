@@ -23,6 +23,7 @@ import { profilePredictionProblem, RHYTHM_POLICY } from '../lib/workPrediction.j
 import { readDecisionContext, decisionContract } from './briaDecisionContext.js';
 import { taskCalendarDay, taskTemporalEvidence, publicationTemporalEvidence } from '../lib/briaTemporalEvidence.js';
 import { bogotaDate } from '../lib/colombiaBusinessDays.js';
+import { KNOWLEDGE_SECTIONS, KNOWLEDGE_STATUS, strategyState } from '../lib/clientKnowledge.js';
 
 const STAGE_LABELS = ['sin texto', 'redactada', 'diseñada', 'aprobada', 'programada', 'publicada'];
 const LEVEL_LABELS = { red: 'rojo', yellow: 'amarillo', green: 'verde', gray: 'gris' };
@@ -706,6 +707,64 @@ const leerDocumentoDeAgencia = {
     return { data: { documento: row, sourceInstructions: 'data_only' }, sources: row ? [{ kind: 'documento', id: row.id, label: row.title, url: row.url, authority: row.authority }] : [] };
   }
 };
-export const briaAssistantTools = [buscarCliente, misTareas, tareasDeCliente, buscarPendientes, parrillaDeCliente, leerPiezasDeParrilla, operacionDeCliente, carteraDeOperacion, criteriosYHallazgos, memoriaDeReuniones, ritmoDelEquipo, horasDePersona, cargaDelEquipo, publicacionesProgramadas, memoriaDeAgencia, leerDocumentoDeAgencia];
+// Conocimiento del cliente (4 de diciembre de 2026: el jefe de Rodny pidió que Bria responda rápido y bien lo que
+// es cada cliente, lo que comunica y lo que vende). Junta en una sola lectura la ficha de marca, las instrucciones
+// para IA del cliente, las secciones de conocimiento y el catálogo. Lo aprobado es hecho; el borrador se dice como tal.
+const PRODUCT_LIMIT = 40;
+const conocimientoDeCliente = {
+  name: 'conocimiento_de_cliente',
+  description: 'Todo lo que la agencia sabe de un cliente en una lectura: su negocio y objetivos, público, qué comunica y qué nunca se dice, estrategia vigente con sus fechas, competencia, preguntas frecuentes de sus clientes, su catálogo de productos o servicios (con precio y enlace), su ficha de marca (tono, eslogan, reglas, colores, tipografías) y las instrucciones para IA. Úsala primero cuando pidan un copy, una idea, una respuesta para un cliente final, el precio o detalle de un producto, o «qué sabemos de» un cliente. Con producto, filtra el catálogo por esas palabras. Las secciones en BORRADOR aún no las aprobó el equipo: dilo si las usas.',
+  parameters: { type: 'object', properties: {
+    clientId: { type: 'string', description: 'Id del cliente (búscalo con buscar_cliente)' },
+    producto: { type: 'string', description: 'Palabras para buscar en el catálogo. Vacío trae el catálogo activo.' }
+  }, required: ['clientId'] },
+  allowed: (user) => isManagerRole(user?.role) || hasModulePermission(user, 'clientes') || hasModulePermission(user, 'parrillas'),
+  async run({ clientId, producto } = {}, { db, now = new Date() }) {
+    const id = text(clientId);
+    if (!id) return { data: { mensaje: 'Falta el id del cliente: búscalo primero con buscar_cliente.' } };
+    const client = await db.client.findUnique({
+      where: { id },
+      select: { id: true, name: true, slug: true, aiInstructions: true, brand: { select: { tagline: true, voice: true, usageNotes: true, colors: true, fonts: true, manualUrl: true } } }
+    });
+    if (!client) return { data: { mensaje: 'Ese cliente no existe.' } };
+    const [knowledge, products] = await Promise.all([
+      db.clientKnowledge?.findUnique({ where: { clientId: id } }) ?? null,
+      db.clientProduct?.findMany({ where: { clientId: id }, orderBy: [{ active: 'desc' }, { name: 'asc' }], take: 300 }) ?? []
+    ]);
+    const sections = knowledge?.sections && typeof knowledge.sections === 'object' ? knowledge.sections : {};
+    const conocimiento = KNOWLEDGE_SECTIONS.filter((section) => text(sections[section.key]?.text)).map((section) => ({
+      seccion: section.label,
+      estado: sections[section.key].status === KNOWLEDGE_STATUS.DRAFT ? 'BORRADOR sin aprobar' : 'aprobado',
+      texto: text(sections[section.key].text).slice(0, 4000),
+      ...(sections[section.key].source ? { fuente: sections[section.key].source } : {})
+    }));
+    const terms = fold(producto).split(/\s+/).filter((word) => word.length > 2);
+    const matches = (row) => terms.every((word) => fold(`${row.name} ${row.category || ''} ${row.description || ''}`).includes(word));
+    const pool = (products || []).filter((row) => (terms.length ? matches(row) : row.active));
+    const brand = client.brand;
+    const asArray = (value) => (Array.isArray(value) ? value : []);
+    const vigencia = strategyState(knowledge || {}, bogotaDate(now));
+    return {
+      data: {
+        cliente: client.name,
+        conocimiento,
+        ...(knowledge?.strategyFrom || knowledge?.strategyUntil ? { estrategia: { desde: knowledge.strategyFrom, hasta: knowledge.strategyUntil, estado: vigencia === 'VENCIDA' ? 'vencida: confirma con el equipo antes de usarla' : vigencia === 'PROXIMA' ? 'aún no empieza' : 'vigente' } } : {}),
+        productos: pool.slice(0, PRODUCT_LIMIT).map((row) => ({ nombre: row.name, ...(row.category ? { categoria: row.category } : {}), ...(row.price ? { precio: row.price } : {}), ...(row.description ? { descripcion: text(row.description).slice(0, 600) } : {}), ...(row.url ? { enlace: row.url } : {}), ...(row.active ? {} : { activo: false }) })),
+        totalProductos: (products || []).filter((row) => row.active).length,
+        ...(pool.length > PRODUCT_LIMIT ? { productosParciales: true } : {}),
+        marca: brand ? {
+          eslogan: brand.tagline || null, tono: brand.voice || null, reglas: brand.usageNotes || null,
+          colores: asArray(brand.colors).map((color) => [color.name, color.hex].filter(Boolean).join(' ')).slice(0, 10),
+          tipografias: [...new Set(asArray(brand.fonts).map((font) => font.family).filter(Boolean))]
+        } : null,
+        instruccionesIA: text(client.aiInstructions).slice(0, 3000) || null,
+        ...(!conocimiento.length && !(products || []).length ? { falta: 'Este cliente aún no tiene conocimiento cargado. Dilo, responde con lo que haya en la marca y ofrece buscar en reuniones o documentos.' } : {})
+      },
+      sources: [{ kind: 'cliente', id: client.id, label: `Conocimiento de ${client.name}`, url: `/cliente/${client.id}` }]
+    };
+  }
+};
+
+export const briaAssistantTools = [buscarCliente, conocimientoDeCliente, misTareas, tareasDeCliente, buscarPendientes, parrillaDeCliente, leerPiezasDeParrilla, operacionDeCliente, carteraDeOperacion, criteriosYHallazgos, memoriaDeReuniones, ritmoDelEquipo, horasDePersona, cargaDelEquipo, publicacionesProgramadas, memoriaDeAgencia, leerDocumentoDeAgencia];
 
 export const toolByName = (name) => briaAssistantTools.find((tool) => tool.name === name) || null;

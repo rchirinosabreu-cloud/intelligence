@@ -721,6 +721,8 @@ model Client {
   brandAssets         BrandAsset[]
   // La ficha de marca (18 de noviembre de 2026): `src/lib/clientBrand.js`.
   brand               ClientBrand?
+  knowledge           ClientKnowledge?
+  products            ClientProduct[]
   integrationsV2      AgencyIntegration[]
   announcements       ClientAnnouncement[]
   clientFiles         ClientFile[]
@@ -2117,6 +2119,41 @@ model ClientBrand {
   updatedAt   DateTime          @updatedAt
   client      Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
   files       ClientBrandFile[]
+}
+
+// Conocimiento del cliente (4 de diciembre de 2026): secciones de texto con su estado (BORRADOR o APROBADO)
+// y su fuente, en `sections`; las fechas de la estrategia vigente van como AAAA-MM-DD. Ver `src/lib/clientKnowledge.js`.
+model ClientKnowledge {
+  id            String   @id @default(uuid())
+  clientId      String   @unique
+  sections      Json     @default("{}")
+  strategyFrom  String?
+  strategyUntil String?
+  revision      Int      @default(1)
+  createdById   String?
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+// Catálogo de productos o servicios del cliente que Bria consulta al responder.
+model ClientProduct {
+  id          String   @id @default(uuid())
+  clientId    String
+  name        String
+  description String?
+  price       String?
+  category    String?
+  url         String?
+  active      Boolean  @default(true)
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, active])
 }
 
 // Logos, tipografías y manuales subidos a la ficha. Viven en el almacenamiento de la plataforma
