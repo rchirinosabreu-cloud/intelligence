@@ -141,6 +141,9 @@ test('el borrador usa los documentos de quien lo pide y lo que sale de ellos que
   assert.ok(visibleTo({ userId: 'u1', role: 'ADMIN' }, saved).knowledge.sections.competencia.private);
   assert.equal(visibleTo({ userId: 'u2', role: 'ADMIN' }, saved).knowledge.sections.competencia, undefined, 'otra persona de dirección no ve el borrador privado');
   await assert.rejects(clientKnowledgeService({ db }).approveSection('c1', 'competencia', { userId: 'u2', role: 'ADMIN' }), (error) => error.statusCode === 403);
+  const otherDraft = await service.draft('c1', { userId: 'u2', role: 'ADMIN' });
+  assert.ok(!otherDraft.written.includes('competencia'), 'el borrador de otra persona no pisa el privado que no ve');
+  assert.equal((await clientKnowledgeService({ db }).get('c1')).knowledge.sections.competencia.restrictedTo, 'u1');
   const approved = await clientKnowledgeService({ db }).approveSection('c1', 'competencia', { userId: 'u1', role: 'ADMIN' });
   assert.equal(approved.knowledge.sections.competencia.restrictedTo, undefined, 'aprobado por su dueño, lo ve todo el equipo');
   await assert.rejects(clientKnowledgeDraftService({ db, brain: () => null }).draft('c1', user), (error) => error.statusCode === 503);
@@ -171,7 +174,8 @@ test('quien no ve los borradores no los borra al guardar', async () => {
   const layer = router.stack.find((entry) => entry.route?.path === '/:clientId' && entry.route.methods.put);
   const handler = layer.route.stack.at(-1).handle;
   const res = { status() { return this; }, json(body) { this.body = body; return this; } };
-  await handler({ params: { clientId: 'c1' }, body: { sections: { negocio: { text: 'A2' } } }, user: { role: 'EDITOR', modulePermissions: { clientes: true } } }, res);
+  await handler({ params: { clientId: 'c1' }, body: { sections: { negocio: { text: 'A2' }, comunica: { text: 'lo piso' } } }, user: { role: 'EDITOR', modulePermissions: { clientes: true } } }, res);
   assert.deepEqual(Object.keys(saved[0].sections).sort(), ['comunica', 'negocio']);
   assert.equal(saved[0].sections.negocio.text, 'A2');
+  assert.equal(saved[0].sections.comunica.text, 'B', 'aunque mande texto, no pisa la sección que no ve');
 });

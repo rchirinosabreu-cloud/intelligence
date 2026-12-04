@@ -17,7 +17,7 @@ const MAX_SOURCES = 40;
  * Las fuentes en el orden en que el modelo las ve. Cada una: { kind, label, date, text }.
  * `kind` es reunion | parrilla | documento | marca | instrucciones | criterio.
  */
-export function buildDraftDigest({ client, sources = [], approved = {} }) {
+export function buildDraftDigest({ client, sources = [], approved = {}, locked = [] }) {
   const usable = sources.filter((source) => String(source?.text || '').trim()).slice(0, MAX_SOURCES);
   const refs = new Map();
   const lines = [`# Cliente: ${client.name}`];
@@ -32,7 +32,8 @@ export function buildDraftDigest({ client, sources = [], approved = {} }) {
     refs.set(ref, source);
     lines.push('', `[${ref}] ${source.kind} · ${clip(source.label, 140)}${source.date ? ` · ${source.date}` : ''}`, clip(source.text, SOURCE_TEXT));
   });
-  return { text: lines.join('\n'), refs, skip: new Set(approvedKeys.map((section) => section.key)) };
+  // `locked`: secciones que quien pide no ve (el borrador privado de otra persona). No se le muestran ni se pisan.
+  return { text: lines.join('\n'), refs, skip: new Set([...approvedKeys.map((section) => section.key), ...locked]) };
 }
 
 const string = { type: 'string' };

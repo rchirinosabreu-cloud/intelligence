@@ -1,5 +1,6 @@
 import prisma from '../lib/prisma.js';
-import { KNOWLEDGE_STATUS } from '../lib/clientKnowledge.js';
+import { KNOWLEDGE_STATUS, sectionVisibleTo } from '../lib/clientKnowledge.js';
+import { isManagerRole } from '../config/security.js';
 import { buildDraftDigest, buildDraftRequest, parseDraft, validateDraft, KNOWLEDGE_DRAFT_USE_CASE } from '../lib/clientKnowledgeDraft.js';
 import { searchBriaMemory } from './briaMemoryService.js';
 import { getPmBrain } from './briaPmBrain.js';
@@ -83,9 +84,10 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
                 const existing = await db.clientKnowledge.findUnique({ where: { clientId: client.id } });
                 const current = asSections(existing?.sections);
                 const approved = Object.fromEntries(Object.entries(current).filter(([, entry]) => entry?.text && entry.status !== KNOWLEDGE_STATUS.DRAFT));
+                const locked = Object.entries(current).filter(([, entry]) => entry?.text && !sectionVisibleTo(entry, user, { isManager: isManagerRole(user?.role) })).map(([key]) => key);
                 const sources = await gather(client, user);
                 if (!sources.length) return { written: [], sources: 0, message: 'No encontré reuniones, parrillas, documentos ni ficha de marca de este cliente para armar un borrador.' };
-                const digest = buildDraftDigest({ client, sources, approved });
+                const digest = buildDraftDigest({ client, sources, approved, locked });
                 const answer = await model.plan({ ...buildDraftRequest({ digest }), useCase: KNOWLEDGE_DRAFT_USE_CASE, clientId: client.id });
                 const { sections, rejected } = validateDraft(parseDraft(answer.text), digest);
                 const now = new Date().toISOString();

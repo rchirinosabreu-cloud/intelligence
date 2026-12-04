@@ -44,7 +44,8 @@ export const createClientKnowledgeRouter = ({ service = null, drafts = null } = 
         const input = req.body || {};
         const current = await knowledge().get(req.params.clientId);
         const isManager = isManagerRole(req.user?.role);
-        const hidden = Object.entries(current.knowledge?.sections || {}).filter(([key, entry]) => entry?.text && !sectionVisibleTo(entry, req.user, { isManager }) && !input.sections?.[key]?.text);
+        // Lo que no ve se conserva siempre, aunque mande texto en esa sección: no puede pisar lo que no ve.
+        const hidden = Object.entries(current.knowledge?.sections || {}).filter(([, entry]) => entry?.text && !sectionVisibleTo(entry, req.user, { isManager }));
         if (hidden.length) input.sections = { ...(input.sections || {}), ...Object.fromEntries(hidden) };
         return knowledge().save(req.params.clientId, input, req.user);
     }));
