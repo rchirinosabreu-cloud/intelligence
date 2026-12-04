@@ -719,7 +719,7 @@ const conocimientoDeCliente = {
     producto: { type: 'string', description: 'Palabras para buscar en el catálogo. Vacío trae el catálogo activo.' }
   }, required: ['clientId'] },
   allowed: (user) => isManagerRole(user?.role) || hasModulePermission(user, 'clientes') || hasModulePermission(user, 'parrillas'),
-  async run({ clientId, producto } = {}, { db, now = new Date() }) {
+  async run({ clientId, producto } = {}, { db, user, now = new Date() }) {
     const id = text(clientId);
     if (!id) return { data: { mensaje: 'Falta el id del cliente: búscalo primero con buscar_cliente.' } };
     const client = await db.client.findUnique({
@@ -732,7 +732,8 @@ const conocimientoDeCliente = {
       db.clientProduct?.findMany({ where: { clientId: id }, orderBy: [{ active: 'desc' }, { name: 'asc' }], take: 300 }) ?? []
     ]);
     const sections = knowledge?.sections && typeof knowledge.sections === 'object' ? knowledge.sections : {};
-    const conocimiento = KNOWLEDGE_SECTIONS.filter((section) => text(sections[section.key]?.text)).map((section) => ({
+    const seesDrafts = isManagerRole(user?.role);
+    const conocimiento = KNOWLEDGE_SECTIONS.filter((section) => text(sections[section.key]?.text) && (seesDrafts || sections[section.key].status !== KNOWLEDGE_STATUS.DRAFT)).map((section) => ({
       seccion: section.label,
       estado: sections[section.key].status === KNOWLEDGE_STATUS.DRAFT ? 'BORRADOR sin aprobar' : 'aprobado',
       texto: text(sections[section.key].text).slice(0, 4000),

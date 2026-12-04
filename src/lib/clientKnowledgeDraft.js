@@ -57,7 +57,9 @@ export const buildDraftRequest = ({ digest }) => ({
 });
 
 export const parseDraft = (rawText) => {
-  try { const value = JSON.parse(String(rawText || '').trim()); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; }
+  // Algunos modelos envuelven el JSON en un bloque ```json; se quita antes de leerlo.
+  const text = String(rawText || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { const value = JSON.parse(text); return value && typeof value === 'object' && !Array.isArray(value) ? value : null; }
   catch { return null; }
 };
 
