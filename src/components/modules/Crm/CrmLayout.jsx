@@ -68,8 +68,8 @@ const CrmLayout = () => {
   return (
     <div className="space-y-6">
       <PageHeader title="CRM comercial" subtitle="Bitácora SDR de Brain Studio: cada oportunidad con su siguiente paso.">
-        {/* Los tres secundarios con el mismo alto, borde y padding; en el celular reparten la fila y «Nueva oportunidad» queda debajo. */}
-        <div className="flex gap-2 sm:contents">
+        {/* Misma altura y borde para todos; «Alertas» y «Nueva oportunidad» solo con su ícono (Rodny, 4 de diciembre de 2026). */}
+        <div className="flex w-full gap-2 sm:w-auto">
           <Button variant="outline" onClick={copyRequestLink} className="flex h-10 min-w-0 flex-auto items-center justify-center gap-2 rounded-xl px-3 sm:flex-none sm:px-4" title={requestLink} aria-label="Copiar enlace del formulario" data-crm-copy-link>
             <Link2 className="h-4 w-4 shrink-0" /> <span className="truncate">Formulario</span>
           </Button>
@@ -77,14 +77,14 @@ const CrmLayout = () => {
             <MessageCircle className="h-4 w-4 shrink-0" /> <span className="truncate">Canales</span>
           </Button>
           {isAdmin && (
-            <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex h-10 min-w-0 flex-auto items-center justify-center gap-2 rounded-xl px-3 sm:flex-none sm:px-4" title="Alertas comerciales" data-crm-alert-settings-open>
-              <Bell className="h-4 w-4 shrink-0" /> <span className="truncate">Alertas</span>
+            <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-0" title="Alertas comerciales" aria-label="Alertas comerciales" data-crm-alert-settings-open>
+              <Bell className="h-4 w-4" />
             </Button>
           )}
+          <Button onClick={() => setCreating(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-0" title="Nueva oportunidad" aria-label="Nueva oportunidad" data-crm-new-lead>
+            <Plus className="h-5 w-5" />
+          </Button>
         </div>
-        <Button onClick={() => setCreating(true)} className="flex h-10 items-center gap-2 rounded-xl px-4">
-          <Plus className="h-4 w-4" /> Nueva oportunidad
-        </Button>
       </PageHeader>
 
       <Tabs value={tab} onValueChange={selectTab} className="w-full">

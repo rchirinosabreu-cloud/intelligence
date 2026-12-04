@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { AlertTriangle, CheckCircle2 } from '@/components/ui/icons';
+import { dialogMotion, dialogOverlayMotion } from '@/components/ui/dialog';
 
 const ConfirmDialogContext = createContext(null);
 
@@ -47,8 +48,8 @@ export const ConfirmDialogProvider = ({ children }) => {
         }}
       >
         <AlertDialog.Portal>
-          <AlertDialog.Overlay style={{ zIndex: request?.layer || 100 }} className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=open]:fade-in" />
-          <AlertDialog.Content style={{ zIndex: (request?.layer || 100) + 1 }} className="brain-popover-surface fixed left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg p-6 outline-none">
+          <AlertDialog.Overlay style={{ zIndex: request?.layer || 100 }} className={`fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] ${dialogOverlayMotion}`} />
+          <AlertDialog.Content style={{ zIndex: (request?.layer || 100) + 1 }} className={`brain-popover-surface fixed left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg p-6 outline-none ${dialogMotion}`}>
             <div className="flex items-start gap-4">
               {request?.showIcon && <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${request?.tone === 'danger' ? 'bg-destructive/10 text-destructive' : 'bg-brand-cyan-soft text-brand-cyan-deep dark:bg-brand-cyan/10 dark:text-brand-cyan'}`}>
                 <DialogIcon className="h-5 w-5" aria-hidden="true" />

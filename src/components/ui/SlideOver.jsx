@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
+import { dialogMotion, dialogOverlayMotion } from '@/components/ui/dialog';
 
 /**
  * SlideOver Component (historical name kept for its callers).
@@ -41,7 +42,7 @@ const SlideOver = ({
     return (
         <Dialog.Root open={open} onOpenChange={onOpenChange}>
             <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[100] animate-in fade-in duration-200" />
+                <Dialog.Overlay className={cn("fixed inset-0 bg-black/40 backdrop-blur-sm z-[100]", dialogOverlayMotion)} />
                 <Dialog.Content
                     ref={contentRef}
                     onOpenAutoFocus={(e) => e.preventDefault()}
@@ -57,7 +58,8 @@ const SlideOver = ({
                     }}
                     tabIndex={-1}
                     className={cn(
-                        "fixed left-1/2 top-1/2 z-[101] flex h-[min(90dvh,860px)] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl focus:outline-none overscroll-contain animate-in fade-in zoom-in-95 duration-200 dark:border-zinc-800 dark:bg-zinc-950",
+                        "fixed left-1/2 top-1/2 z-[101] flex h-[min(90dvh,860px)] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl focus:outline-none overscroll-contain dark:border-zinc-800 dark:bg-zinc-950",
+                        dialogMotion,
                         className
                     )}
                 >

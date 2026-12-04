@@ -1820,7 +1820,7 @@ const TaskSidePanel = ({ isOpen, onClose, onSuccess, clientsList, taskData = nul
         <Dialog open={isOpen} onOpenChange={(open) => !open && (isEdition ? handleClosePanel() : handlePassiveClose())}>
             <DialogContent
                 data-task-panel-content
-                className="left-0 top-0 h-[100dvh] w-screen max-h-none max-w-none translate-x-0 translate-y-0 rounded-none p-0 bg-zinc-50 dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 flex flex-col shadow-2xl z-[100] overflow-clip sm:left-[50%] sm:top-[50%] sm:h-[85vh] sm:w-[92vw] sm:max-h-[92dvh] sm:max-w-6xl sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-2xl"
+                className="left-0 top-0 h-[100dvh] w-screen max-h-none max-w-none translate-x-0 translate-y-0 max-sm:data-[state=open]:slide-in-from-left-0 max-sm:data-[state=open]:slide-in-from-top-0 max-sm:data-[state=closed]:slide-out-to-left-0 max-sm:data-[state=closed]:slide-out-to-top-0 rounded-none p-0 bg-zinc-50 dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 flex flex-col shadow-2xl z-[100] overflow-clip sm:left-[50%] sm:top-[50%] sm:h-[85vh] sm:w-[92vw] sm:max-h-[92dvh] sm:max-w-6xl sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-2xl"
                 onPointerDownOutside={(e) => {
                     const target = e.target;
                     const isToolbar = target && (target.closest('[data-task-format-toolbar]') || target.hasAttribute('data-task-format-toolbar'));

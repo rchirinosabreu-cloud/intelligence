@@ -19,12 +19,21 @@ const DialogPortal = DialogPrimitive.Portal
 
 const DialogClose = DialogPrimitive.Close
 
+/**
+ * Cómo aparece y se va toda ventana de la plataforma (Rodny, 4 de diciembre de 2026): se funde y crece un poco
+ * desde el centro, como «Nueva tarea». La ventana centrada usa -translate-x/y-1/2 y la animación reemplaza ese
+ * transform mientras corre, así que el desplazamiento inicial (-50% / -48%) es obligatorio: sin él la ventana
+ * entra desde abajo a la derecha. Cualquier ventana hecha a mano con Radix usa estas dos clases.
+ */
+export const dialogMotion = "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]"
+export const dialogOverlayMotion = "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+
 const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
       // Above the header (z-50) and the sidebar (z-[60]) on every viewport; specific dialogs may raise it further.
-      "fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm", dialogOverlayMotion,
       className
     )}
     {...props}
@@ -69,7 +78,8 @@ const DialogContent = React.forwardRef(({
       onFocusOutside={keepOpenForCalendar(onFocusOutside)}
       onInteractOutside={keepOpenForCalendar(onInteractOutside)}
       className={cn(
-        "fixed left-[50%] top-[50%] z-[71] grid max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto overscroll-contain border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-xl",
+        "fixed left-[50%] top-[50%] z-[71] grid max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto overscroll-contain border bg-background p-6 shadow-lg sm:rounded-xl",
+        dialogMotion,
         className
       )}
       {...props}

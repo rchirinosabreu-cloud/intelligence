@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Plus, Link as LinkIcon, Trash2, Loader2, ExternalLink } from '@/components/ui/icons';
 import * as Dialog from '@radix-ui/react-dialog';
+import { dialogMotion, dialogOverlayMotion } from '@/components/ui/dialog';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { toast } from 'react-hot-toast';
@@ -117,8 +118,8 @@ const KeyLinksWidget = ({ clientId }) => {
                     </Dialog.Trigger>
 
                     <Dialog.Portal>
-                        <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 animate-in fade-in duration-200" />
-                        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 p-6 rounded-2xl shadow-2xl z-50 animate-in zoom-in-95 duration-200">
+                        <Dialog.Overlay className={`fixed inset-0 bg-black/40 backdrop-blur-sm z-50 ${dialogOverlayMotion}`} />
+                        <Dialog.Content className={`fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 p-6 rounded-2xl shadow-2xl z-50 ${dialogMotion}`}>
                             <Dialog.Title className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
                                 Nuevo Enlace
                             </Dialog.Title>

@@ -6,6 +6,7 @@ import {
   User as UserIcon, ExternalLink,
 } from '@/components/ui/icons';
 import * as Dialog from '@radix-ui/react-dialog';
+import { dialogMotion, dialogOverlayMotion } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -400,8 +401,8 @@ const Clients = () => {
 
       <Dialog.Root open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm animate-in fade-in duration-200" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[71] max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200 dark:border-white/10 dark:bg-zinc-900">
+          <Dialog.Overlay className={`fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm ${dialogOverlayMotion}`} />
+          <Dialog.Content className={`fixed left-1/2 top-1/2 z-[71] max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-900 ${dialogMotion}`}>
             <Dialog.Title className="mb-4 text-xl font-semibold text-zinc-900 dark:text-white">{originalBrand ? 'Crear nuevo cliente' : `Crear cliente en ${agencyName}`}</Dialog.Title>
             <Dialog.Description className="sr-only">Nombre, dirección del espacio y ficha del cliente.</Dialog.Description>
             <form onSubmit={handleCreateClient} className="space-y-4">
