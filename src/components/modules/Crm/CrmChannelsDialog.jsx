@@ -97,6 +97,14 @@ const CrmChannelsDialog = ({ open, onOpenChange, canManage = false }) => {
             />
           </ul>
         )}
+        {/* La app de Meta es la misma de las redes de los clientes: si en Meta se marca una sola página, la cuenta
+            pierde el acceso a las demás y los espacios de los clientes dejan de verlas (4 de diciembre de 2026). */}
+        {canManage && data?.configured && (
+          <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-crm-meta-all-pages>
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>Al conectar, en Meta elige <strong>todas las páginas actuales y futuras</strong>. Si marcas solo una, los espacios de los clientes dejan de ver sus páginas. Aquí eliges después cuál usa el CRM.</span>
+          </p>
+        )}
         {!canManage && <p className="text-xs text-zinc-500 dark:text-zinc-400">Solo administradores y project managers conectan o cambian la página.</p>}
       </DialogContent>
     </Dialog>
