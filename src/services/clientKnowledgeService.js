@@ -72,7 +72,8 @@ export function clientKnowledgeService({ db = prisma } = {}) {
             for (const [key, entry] of Object.entries(knowledge.sections)) {
                 const old = before[key];
                 const same = old && old.text === entry.text && old.status === entry.status && (old.source || null) === entry.source;
-                sections[key] = same ? old : { ...entry, updatedAt: now, updatedByName: who };
+                const keepPrivate = old?.restrictedTo && entry.status === KNOWLEDGE_STATUS.DRAFT ? { restrictedTo: old.restrictedTo } : {};
+                sections[key] = same ? old : { ...entry, ...keepPrivate, updatedAt: now, updatedByName: who };
             }
             const data = { sections, strategyFrom: knowledge.strategyFrom, strategyUntil: knowledge.strategyUntil, updatedById: actorId(user) };
             if (!existing) {
@@ -96,7 +97,9 @@ export function clientKnowledgeService({ db = prisma } = {}) {
             const existing = await db.clientKnowledge.findUnique({ where: { clientId: client.id } });
             const sections = asSections(existing?.sections);
             if (!sections[key]?.text) throw failure('Esa sección está vacía.');
-            const next = { ...sections, [key]: { ...sections[key], status: KNOWLEDGE_STATUS.APPROVED, approvedAt: new Date().toISOString(), approvedByName: user?.name || null } };
+            if (sections[key].restrictedTo && sections[key].restrictedTo !== actorId(user)) throw failure('Este borrador usa correos o documentos privados: solo quien lo pidió puede aprobarlo.', 403);
+            const { restrictedTo: _private, ...entry } = sections[key];
+            const next = { ...sections, [key]: { ...entry, status: KNOWLEDGE_STATUS.APPROVED, approvedAt: new Date().toISOString(), approvedByName: user?.name || null } };
             const result = await db.clientKnowledge.updateMany({ where: { id: existing.id, revision: existing.revision }, data: { sections: next, updatedById: actorId(user), revision: { increment: 1 } } });
             if (result.count !== 1) throw failure('Alguien cambió este conocimiento a la vez. Recarga e inténtalo de nuevo.', 409);
             return read(client);
