@@ -15,13 +15,21 @@ const day = (value) => (value ? new Date(value).toISOString().slice(0, 10) : nul
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const asSections = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 const running = new Set();
+// Los textos de un JSON (entregables, alcance, narrativa de un informe), sin llaves ni identificadores.
+const strings = (value, out = []) => {
+    if (typeof value === 'string') { if (value.trim() && !/^[0-9a-f-]{20,}$/i.test(value.trim())) out.push(value.trim()); }
+    else if (Array.isArray(value)) value.forEach((item) => strings(item, out));
+    else if (value && typeof value === 'object') Object.values(value).forEach((item) => strings(item, out));
+    return out;
+};
 
 export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, searchMemory = searchBriaMemory, searchAgency = searchAgencyMemory, logger = console } = {}) {
-    const safely = async (label, work, fallback = []) => {
-        try { return await work(); } catch (error) { logger.warn?.(`[Conocimiento] No se pudo leer ${label}:`, error?.message || error); return fallback; }
-    };
-
-    async function gather(client, user) {
+    async function gather(client, user, state = { failed: 0 }) {
+        // Una lectura que falla no frena el borrador, pero queda contada: el llenado inicial no da por revisado a un
+        // cliente si alguna fuente no se pudo leer.
+        const safely = async (label, work, fallback = []) => {
+            try { return await work(); } catch (error) { state.failed += 1; logger.warn?.(`[Conocimiento] No se pudo leer ${label}:`, error?.message || error); return fallback; }
+        };
         const sources = [];
         const brand = client.brand;
         if (brand && (brand.tagline || brand.voice || brand.usageNotes)) {
@@ -54,11 +62,25 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
             sources.push({ kind: 'parrilla', label: `Parrilla de ${MONTHS[plan.month - 1]} de ${plan.year}`, text: [objectives && `Objetivos: ${objectives.slice(0, 500)}`, ...pieces].filter(Boolean).join('\n') });
         }
 
+        // Lo que el equipo ya anotó del cliente, los servicios contratados y los análisis de resultados (Rodny, 4 de
+        // diciembre de 2026: «con todo lo que tienes, con los análisis que tienes»).
+        const notes = await safely('las observaciones', () => db.clientObservation.findMany({ where: { clientId: client.id }, orderBy: { createdAt: 'desc' }, take: 15, select: { text: true, sourceLabel: true, createdAt: true } }));
+        if (notes.length) sources.push({ kind: 'observacion', label: 'Observaciones del equipo', date: day(notes[0].createdAt), text: notes.map((row) => `- ${day(row.createdAt)}${row.sourceLabel ? ` (${row.sourceLabel})` : ''}: ${row.text}`).join('\n') });
+        const contracts = await safely('los contratos', () => db.clientContract.findMany({ where: { clientId: client.id }, orderBy: { startDate: 'desc' }, take: 4, select: { serviceType: true, status: true, startDate: true, endDate: true, deliverables: true, scopeDetails: true, notes: true } }));
+        for (const row of contracts) {
+            sources.push({ kind: 'servicio', label: `Servicio ${row.serviceType} (${row.status})`, date: row.startDate, text: [`Desde ${row.startDate}${row.endDate ? ` hasta ${row.endDate}` : ''}`, `Entregables: ${strings(row.deliverables).join('; ')}`, row.scopeDetails && `Alcance: ${strings(row.scopeDetails).join('; ')}`, row.notes && `Notas: ${row.notes}`].filter(Boolean).join('\n') });
+        }
+        const reports = await safely('los informes de resultados', () => db.metricReport.findMany({ where: { clientId: client.id }, orderBy: { endDate: 'desc' }, take: 2, select: { startDate: true, endDate: true, narrative: true } }));
+        for (const row of reports) {
+            const text = strings(row.narrative).join('\n');
+            if (text) sources.push({ kind: 'analisis', label: `Análisis de resultados ${day(row.startDate)} a ${day(row.endDate)}`, date: day(row.endDate), text });
+        }
+
         // Correos y documentos importados de la agencia: solo los que puede leer quien pide el borrador (hoy, los
         // dueños de `BRIA_RESEARCH_OWNER_IDS`). Una sección que los cite queda privada para esa persona hasta que la
         // apruebe (Rodny, 4 de diciembre de 2026: «con toda la información que tengas»; revisión del PR 1502).
         const seenDocs = new Set();
-        for (const query of [client.name, `${client.name} propuesta estrategia campaña`, `${client.name} productos precios`]) {
+        for (const query of (user?.userId || user?.id) ? [client.name, `${client.name} propuesta estrategia campaña`, `${client.name} productos precios`] : []) {
             const rows = await safely('los documentos', () => searchAgency(user, query));
             for (const row of rows || []) {
                 if (seenDocs.has(row.id) || seenDocs.size >= 10) continue;
@@ -70,7 +92,7 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
     }
 
     return {
-        async draft(clientId, user) {
+        async draft(clientId, user, { approve = false } = {}) {
             const model = typeof brain === 'function' ? brain() : brain;
             if (!model) throw failure('El borrador de Bria no está disponible en esta instalación.', 503);
             const client = await db.client.findUnique({
@@ -85,17 +107,26 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
                 const current = asSections(existing?.sections);
                 const approved = Object.fromEntries(Object.entries(current).filter(([, entry]) => entry?.text && entry.status !== KNOWLEDGE_STATUS.DRAFT));
                 const locked = Object.entries(current).filter(([, entry]) => entry?.text && !sectionVisibleTo(entry, user, { isManager: isManagerRole(user?.role) })).map(([key]) => key);
-                const sources = await gather(client, user);
-                if (!sources.length) return { written: [], sources: 0, message: 'No encontré reuniones, parrillas, documentos ni ficha de marca de este cliente para armar un borrador.' };
+                const reads = { failed: 0 };
+                const sources = await gather(client, user, reads);
+                if (!sources.length) {
+                    // Constancia de que ya se revisó: el llenado inicial no vuelve a gastar en este cliente.
+                    if (approve && !existing && !reads.failed) await db.clientKnowledge.create({ data: { clientId: client.id, sections: {}, createdById: user?.userId || user?.id || null, updatedById: user?.userId || user?.id || null } });
+                    return { written: [], sources: 0, message: 'No encontré reuniones, parrillas, documentos ni ficha de marca de este cliente para armar un borrador.' };
+                }
                 const digest = buildDraftDigest({ client, sources, approved, locked });
                 const answer = await model.plan({ ...buildDraftRequest({ digest }), useCase: KNOWLEDGE_DRAFT_USE_CASE, clientId: client.id });
                 const { sections, rejected } = validateDraft(parseDraft(answer.text), digest);
                 const now = new Date().toISOString();
                 const written = Object.keys(sections);
-                if (written.length) {
+                if (written.length || (approve && !existing)) {
                     const next = { ...current };
                     for (const [key, { private: isPrivate, ...entry }] of Object.entries(sections)) {
-                        next[key] = { ...entry, status: KNOWLEDGE_STATUS.DRAFT, updatedAt: now, updatedByName: 'Bria', ...(isPrivate ? { restrictedTo: user?.userId || user?.id || null } : {}) };
+                        // `approve`: el llenado inicial queda aprobado de una vez (Rodny: «no quiero borradores… igual todo eso
+                        // lo puedo editar yo»); el botón de borrador sigue dejando BORRADOR.
+                        next[key] = approve
+                            ? { ...entry, status: KNOWLEDGE_STATUS.APPROVED, updatedAt: now, updatedByName: 'Bria' }
+                            : { ...entry, status: KNOWLEDGE_STATUS.DRAFT, updatedAt: now, updatedByName: 'Bria', ...(isPrivate ? { restrictedTo: user?.userId || user?.id || null } : {}) };
                     }
                     if (!existing) {
                         await db.clientKnowledge.create({ data: { clientId: client.id, sections: next, createdById: user?.userId || user?.id || null, updatedById: user?.userId || user?.id || null } });

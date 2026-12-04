@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Pencil, Plus, Trash2 } from '@/components/ui/icons';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import Select from '@/components/ui/Select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -24,7 +23,7 @@ const fromKnowledge = (knowledge) => ({
     strategyUntil: knowledge?.strategyUntil || '',
     sections: Object.fromEntries(KNOWLEDGE_SECTIONS.map(({ key }) => {
         const entry = knowledge?.sections?.[key];
-        return [key, { text: entry?.text || '', status: entry?.status || KNOWLEDGE_STATUS.APPROVED, source: entry?.source || '' }];
+        return [key, { text: entry?.text || '', status: KNOWLEDGE_STATUS.APPROVED, source: entry?.source || '' }];
     }))
 });
 const EMPTY_PRODUCT = { name: '', price: '', category: '', url: '', description: '', active: true };
@@ -87,15 +86,7 @@ export default function KnowledgeEditorDialog({ open, onClose, data }) {
                                         )}
                                         <textarea aria-label={section.label} className={`${field} min-h-28`} maxLength={KNOWLEDGE_LIMITS.sectionChars} value={entry.text} onChange={(e) => setSection(section.key, { text: e.target.value })} placeholder={section.hint} />
                                         {entry.text.trim() && (
-                                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_10rem]">
-                                                <Label text="Fuente (opcional)"><input className={field} value={entry.source} onChange={(e) => setSection(section.key, { source: e.target.value })} placeholder="Reunión de arranque, brief 2026…" /></Label>
-                                                <Label text="Estado">
-                                                    <Select className={field} value={entry.status} onChange={(e) => setSection(section.key, { status: e.target.value })}>
-                                                        <option value={KNOWLEDGE_STATUS.APPROVED}>Aprobado</option>
-                                                        <option value={KNOWLEDGE_STATUS.DRAFT}>Borrador</option>
-                                                    </Select>
-                                                </Label>
-                                            </div>
+                                            <Label text="Fuente (opcional)"><input className={field} value={entry.source} onChange={(e) => setSection(section.key, { source: e.target.value })} placeholder="Reunión de arranque, brief 2026…" /></Label>
                                         )}
                                     </fieldset>
                                 );
