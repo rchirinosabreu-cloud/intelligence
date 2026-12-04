@@ -17,7 +17,7 @@ const MAX_SOURCES = 40;
  * Las fuentes en el orden en que el modelo las ve. Cada una: { kind, label, date, text }.
  * `kind` es reunion | parrilla | documento | marca | instrucciones | criterio.
  */
-export function buildDraftDigest({ client, sources = [], approved = {} }) {
+export function buildDraftDigest({ client, sources = [], approved = {}, locked = [] }) {
   const usable = sources.filter((source) => String(source?.text || '').trim()).slice(0, MAX_SOURCES);
   const refs = new Map();
   const lines = [`# Cliente: ${client.name}`];
@@ -32,7 +32,8 @@ export function buildDraftDigest({ client, sources = [], approved = {} }) {
     refs.set(ref, source);
     lines.push('', `[${ref}] ${source.kind} · ${clip(source.label, 140)}${source.date ? ` · ${source.date}` : ''}`, clip(source.text, SOURCE_TEXT));
   });
-  return { text: lines.join('\n'), refs, skip: new Set(approvedKeys.map((section) => section.key)) };
+  // `locked`: secciones que quien pide no ve (el borrador privado de otra persona). No se le muestran ni se pisan.
+  return { text: lines.join('\n'), refs, skip: new Set([...approvedKeys.map((section) => section.key), ...locked]) };
 }
 
 const string = { type: 'string' };
@@ -78,7 +79,7 @@ export function validateDraft(raw, digest) {
     if (!cited.length || digest.skip.has(section.key)) { rejected += 1; continue; }
     const kinds = [...new Set(cited.map((source) => KIND_LABEL[source.kind] || source.kind))];
     const named = cited.slice(0, 3).map((source) => clip(source.label, 60));
-    sections[section.key] = { text, source: clip(`Bria, desde ${kinds.join(', ')}: ${named.join('; ')}${cited.length > 3 ? ` y ${cited.length - 3} más` : ''}`, KNOWLEDGE_LIMITS.sourceChars) };
+    sections[section.key] = { text, private: cited.some((source) => source.restricted), source: clip(`Bria, desde ${kinds.join(', ')}: ${named.join('; ')}${cited.length > 3 ? ` y ${cited.length - 3} más` : ''}`, KNOWLEDGE_LIMITS.sourceChars) };
   }
   return { sections, rejected };
 }

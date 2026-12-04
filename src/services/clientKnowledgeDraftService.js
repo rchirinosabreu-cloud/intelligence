@@ -1,11 +1,13 @@
 import prisma from '../lib/prisma.js';
-import { KNOWLEDGE_STATUS } from '../lib/clientKnowledge.js';
+import { KNOWLEDGE_STATUS, sectionVisibleTo } from '../lib/clientKnowledge.js';
+import { isManagerRole } from '../config/security.js';
 import { buildDraftDigest, buildDraftRequest, parseDraft, validateDraft, KNOWLEDGE_DRAFT_USE_CASE } from '../lib/clientKnowledgeDraft.js';
 import { searchBriaMemory } from './briaMemoryService.js';
 import { getPmBrain } from './briaPmBrain.js';
+import { searchAgencyMemory } from './briaLivingService.js';
 
 // El borrador de Bria para el conocimiento de un cliente (ver `src/lib/clientKnowledgeDraft.js`). Lee lo que ya existe
-// del cliente (reuniones de Fireflies, parrillas de los últimos meses, ficha de marca, instrucciones y criterios editoriales), le pide el borrador al modelo fuerte de Claude y lo guarda
+// del cliente (reuniones de Fireflies, parrillas de los últimos meses, correos y documentos que quien pide puede leer, ficha de marca, instrucciones y criterios editoriales), le pide el borrador al modelo fuerte de Claude y lo guarda
 // en BORRADOR solo en las secciones vacías o que ya estaban en borrador. No toca el catálogo.
 
 const failure = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -14,12 +16,12 @@ const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 const asSections = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 const running = new Set();
 
-export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, searchMemory = searchBriaMemory, logger = console } = {}) {
+export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, searchMemory = searchBriaMemory, searchAgency = searchAgencyMemory, logger = console } = {}) {
     const safely = async (label, work, fallback = []) => {
         try { return await work(); } catch (error) { logger.warn?.(`[Conocimiento] No se pudo leer ${label}:`, error?.message || error); return fallback; }
     };
 
-    async function gather(client) {
+    async function gather(client, user) {
         const sources = [];
         const brand = client.brand;
         if (brand && (brand.tagline || brand.voice || brand.usageNotes)) {
@@ -52,9 +54,18 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
             sources.push({ kind: 'parrilla', label: `Parrilla de ${MONTHS[plan.month - 1]} de ${plan.year}`, text: [objectives && `Objetivos: ${objectives.slice(0, 500)}`, ...pieces].filter(Boolean).join('\n') });
         }
 
-        // Los documentos y correos importados de la agencia NO entran: su lectura está restringida a sus dueños
-        // (`BRIA_RESEARCH_OWNER_IDS`) y esta ficha la ve todo el módulo de Clientes. Mezclarlos aquí publicaría lo que
-        // el resto del equipo no puede abrir (revisión del PR 1502). Para usarlos hace falta una revisión del dueño.
+        // Correos y documentos importados de la agencia: solo los que puede leer quien pide el borrador (hoy, los
+        // dueños de `BRIA_RESEARCH_OWNER_IDS`). Una sección que los cite queda privada para esa persona hasta que la
+        // apruebe (Rodny, 4 de diciembre de 2026: «con toda la información que tengas»; revisión del PR 1502).
+        const seenDocs = new Set();
+        for (const query of [client.name, `${client.name} propuesta estrategia campaña`, `${client.name} productos precios`]) {
+            const rows = await safely('los documentos', () => searchAgency(user, query));
+            for (const row of rows || []) {
+                if (seenDocs.has(row.id) || seenDocs.size >= 10) continue;
+                seenDocs.add(row.id);
+                sources.push({ kind: 'documento', label: row.title || 'Documento', date: row.date, text: row.excerpt, restricted: true });
+            }
+        }
         return sources;
     }
 
@@ -73,16 +84,19 @@ export function clientKnowledgeDraftService({ db = prisma, brain = getPmBrain, s
                 const existing = await db.clientKnowledge.findUnique({ where: { clientId: client.id } });
                 const current = asSections(existing?.sections);
                 const approved = Object.fromEntries(Object.entries(current).filter(([, entry]) => entry?.text && entry.status !== KNOWLEDGE_STATUS.DRAFT));
-                const sources = await gather(client);
-                if (!sources.length) return { written: [], sources: 0, message: 'No encontré reuniones, parrillas ni ficha de marca de este cliente para armar un borrador.' };
-                const digest = buildDraftDigest({ client, sources, approved });
+                const locked = Object.entries(current).filter(([, entry]) => entry?.text && !sectionVisibleTo(entry, user, { isManager: isManagerRole(user?.role) })).map(([key]) => key);
+                const sources = await gather(client, user);
+                if (!sources.length) return { written: [], sources: 0, message: 'No encontré reuniones, parrillas, documentos ni ficha de marca de este cliente para armar un borrador.' };
+                const digest = buildDraftDigest({ client, sources, approved, locked });
                 const answer = await model.plan({ ...buildDraftRequest({ digest }), useCase: KNOWLEDGE_DRAFT_USE_CASE, clientId: client.id });
                 const { sections, rejected } = validateDraft(parseDraft(answer.text), digest);
                 const now = new Date().toISOString();
                 const written = Object.keys(sections);
                 if (written.length) {
                     const next = { ...current };
-                    for (const [key, entry] of Object.entries(sections)) next[key] = { ...entry, status: KNOWLEDGE_STATUS.DRAFT, updatedAt: now, updatedByName: 'Bria' };
+                    for (const [key, { private: isPrivate, ...entry }] of Object.entries(sections)) {
+                        next[key] = { ...entry, status: KNOWLEDGE_STATUS.DRAFT, updatedAt: now, updatedByName: 'Bria', ...(isPrivate ? { restrictedTo: user?.userId || user?.id || null } : {}) };
+                    }
                     if (!existing) {
                         await db.clientKnowledge.create({ data: { clientId: client.id, sections: next, createdById: user?.userId || user?.id || null, updatedById: user?.userId || user?.id || null } });
                     } else {

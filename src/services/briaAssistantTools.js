@@ -23,7 +23,7 @@ import { profilePredictionProblem, RHYTHM_POLICY } from '../lib/workPrediction.j
 import { readDecisionContext, decisionContract } from './briaDecisionContext.js';
 import { taskCalendarDay, taskTemporalEvidence, publicationTemporalEvidence } from '../lib/briaTemporalEvidence.js';
 import { bogotaDate } from '../lib/colombiaBusinessDays.js';
-import { KNOWLEDGE_SECTIONS, KNOWLEDGE_STATUS, strategyState } from '../lib/clientKnowledge.js';
+import { KNOWLEDGE_SECTIONS, KNOWLEDGE_STATUS, sectionVisibleTo, strategyState } from '../lib/clientKnowledge.js';
 
 const STAGE_LABELS = ['sin texto', 'redactada', 'diseñada', 'aprobada', 'programada', 'publicada'];
 const LEVEL_LABELS = { red: 'rojo', yellow: 'amarillo', green: 'verde', gray: 'gris' };
@@ -732,8 +732,8 @@ const conocimientoDeCliente = {
       db.clientProduct?.findMany({ where: { clientId: id }, orderBy: [{ active: 'desc' }, { name: 'asc' }], take: 300 }) ?? []
     ]);
     const sections = knowledge?.sections && typeof knowledge.sections === 'object' ? knowledge.sections : {};
-    const seesDrafts = isManagerRole(user?.role);
-    const conocimiento = KNOWLEDGE_SECTIONS.filter((section) => text(sections[section.key]?.text) && (seesDrafts || sections[section.key].status !== KNOWLEDGE_STATUS.DRAFT)).map((section) => ({
+    const isManager = isManagerRole(user?.role);
+    const conocimiento = KNOWLEDGE_SECTIONS.filter((section) => text(sections[section.key]?.text) && sectionVisibleTo(sections[section.key], user, { isManager })).map((section) => ({
       seccion: section.label,
       estado: sections[section.key].status === KNOWLEDGE_STATUS.DRAFT ? 'BORRADOR sin aprobar' : 'aprobado',
       texto: text(sections[section.key].text).slice(0, 4000),
