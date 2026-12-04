@@ -41,6 +41,13 @@ const CrmLayout = () => {
   const { data: alertDays } = useCrmFollowUpAlertDays();
 
   useEffect(() => { writeCrmFilters(window.sessionStorage, currentUser, filters); }, [filters, currentUser]);
+  // El aviso de regreso se usa una sola vez: se quita de la dirección para que el CRM no vuelva a abrir la ventana.
+  useEffect(() => {
+    if (searchParams.get('canales') !== '1') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('canales');
+    setSearchParams(next, { replace: true, state: location.state });
+  }, [searchParams, setSearchParams, location.state]);
 
   const requestLink = `${window.location.origin}/solicitud`;
   const copyRequestLink = async () => {
