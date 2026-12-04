@@ -68,22 +68,21 @@ const CrmLayout = () => {
   return (
     <div className="space-y-6">
       <PageHeader title="CRM comercial" subtitle="Bitácora SDR de Brain Studio: cada oportunidad con su siguiente paso.">
-        {/* En el celular los dos secundarios van en una fila y «Nueva oportunidad» queda a lo ancho debajo. */}
+        {/* Los tres secundarios con el mismo alto, borde y padding; en el celular reparten la fila y «Nueva oportunidad» queda debajo. */}
         <div className="flex gap-2 sm:contents">
-          <Button variant="outline" onClick={copyRequestLink} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl sm:flex-none" title={requestLink} data-crm-copy-link>
-            <Link2 className="h-4 w-4 shrink-0" /> <span className="truncate"><span className="sm:hidden">Copiar formulario</span><span className="hidden sm:inline">Copiar enlace del formulario</span></span>
+          <Button variant="outline" onClick={copyRequestLink} className="flex h-10 min-w-0 flex-auto items-center justify-center gap-2 rounded-xl px-3 sm:flex-none sm:px-4" title={requestLink} aria-label="Copiar enlace del formulario" data-crm-copy-link>
+            <Link2 className="h-4 w-4 shrink-0" /> <span className="truncate">Formulario</span>
           </Button>
-          {/* En el celular, Canales y Alertas van solo con su ícono para que «Copiar formulario» se lea completo. */}
-          <Button variant="outline" onClick={() => setChannelsOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl p-0 sm:h-auto sm:w-auto sm:px-4" aria-label="Canales" title="Canales del CRM" data-crm-channels-open>
-            <MessageCircle className="h-4 w-4" /> <span className="hidden sm:inline">Canales</span>
+          <Button variant="outline" onClick={() => setChannelsOpen(true)} className="flex h-10 min-w-0 flex-auto items-center justify-center gap-2 rounded-xl px-3 sm:flex-none sm:px-4" title="Canales del CRM" data-crm-channels-open>
+            <MessageCircle className="h-4 w-4 shrink-0" /> <span className="truncate">Canales</span>
           </Button>
           {isAdmin && (
-            <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl p-0 sm:h-auto sm:w-auto sm:px-4" aria-label="Alertas" title="Alertas comerciales" data-crm-alert-settings-open>
-              <Bell className="h-4 w-4" /> <span className="hidden sm:inline">Alertas</span>
+            <Button variant="outline" onClick={() => setAlertSettingsOpen(true)} className="flex h-10 min-w-0 flex-auto items-center justify-center gap-2 rounded-xl px-3 sm:flex-none sm:px-4" title="Alertas comerciales" data-crm-alert-settings-open>
+              <Bell className="h-4 w-4 shrink-0" /> <span className="truncate">Alertas</span>
             </Button>
           )}
         </div>
-        <Button onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-xl">
+        <Button onClick={() => setCreating(true)} className="flex h-10 items-center gap-2 rounded-xl px-4">
           <Plus className="h-4 w-4" /> Nueva oportunidad
         </Button>
       </PageHeader>
