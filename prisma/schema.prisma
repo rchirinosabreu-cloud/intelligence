@@ -3772,12 +3772,62 @@ model CrmWhatsAppContact {
   consentReminderAt DateTime? @db.Timestamptz()
   /// Lo que Bria averiguó: servicio, empresa, ciudad, plazo, presupuesto, resumen.
   brief          Json?
+  /// Canal de la conversación (4 de diciembre de 2026): WHATSAPP, INSTAGRAM o MESSENGER. En Instagram y Messenger
+  /// `waId` guarda el identificador que Meta le da a la persona en esa página, con prefijo «ig:» o «fb:».
+  channel        String               @default("WHATSAPP")
+  /// La página de Facebook o la cuenta de Instagram que recibió el mensaje.
+  accountId      String?
+  /// El usuario de Instagram (sin @), si Meta lo entrega.
+  username       String?
   createdAt      DateTime             @default(now()) @db.Timestamptz()
   updatedAt      DateTime             @default(now()) @updatedAt @db.Timestamptz()
   messages       CrmWhatsAppMessage[]
 
   @@index([phoneKey], map: "CrmWhatsAppContact_phone_idx")
   @@index([leadId], map: "CrmWhatsAppContact_lead_idx")
+}
+
+/// La página de Facebook (y su Instagram) conectada al CRM para recibir y responder mensajes directos y formularios de
+/// anuncios (4 de diciembre de 2026). Una instalación tiene a lo sumo una activa; desconectar la apaga, no la borra.
+/// El token de la página va cifrado con la llave de la instalación.
+model CrmMetaChannel {
+  id                String    @id @default(uuid())
+  pageId            String    @unique
+  pageName          String
+  instagramId       String?
+  instagramUsername String?
+  encryptedToken    String
+  active            Boolean   @default(true)
+  connectedById     String?
+  connectedAt       DateTime  @default(now()) @db.Timestamptz()
+  subscribedFields  String[]  @default([])
+  lastError         String?
+  lastEventAt       DateTime? @db.Timestamptz()
+  createdAt         DateTime  @default(now()) @db.Timestamptz()
+  updatedAt         DateTime  @default(now()) @updatedAt @db.Timestamptz()
+
+  @@index([instagramId], map: "CrmMetaChannel_instagram_idx")
+}
+
+/// El permiso de Meta recién concedido mientras quien conecta elige la página: cifrado con una llave que solo existe
+/// en su navegador, se usa una vez y vence en 10 minutos (como MetaPageAuthorization).
+model CrmMetaAuthorization {
+  id          String   @id
+  actorId     String
+  sealedGrant String
+  expiresAt   DateTime @db.Timestamptz()
+
+  @@index([expiresAt], map: "CrmMetaAuthorization_expiresAt_idx")
+}
+
+/// Un formulario de anuncio de Meta que ya entró al CRM: Meta puede repetir el aviso y la oportunidad no se duplica.
+model CrmMetaLeadgen {
+  leadgenId  String   @id
+  leadId     String?
+  pageId     String?
+  formId     String?
+  adId       String?
+  receivedAt DateTime @default(now()) @db.Timestamptz()
 }
 
 model CrmWhatsAppMessage {

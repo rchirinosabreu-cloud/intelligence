@@ -61,6 +61,25 @@ Rodny: «¿no es posible usar IA para hablar con el cliente, recabar informació
 - **En la ficha:** «Lo que Bria averiguó», quién atiende y el botón **Tomar conversación** / **Devolver a Bria** (`POST /api/crm/leads/:id/whatsapp/bria` con `{ active }`). Responder desde la ficha también toma la conversación. El panel muestra la *negrita* de WhatsApp.
 - Política de datos 2.30: Anthropic como encargado también para esto.
 
+## Instagram, Messenger y formularios de anuncios (4 de diciembre de 2026)
+
+Rodny: «¿podemos conectar el CRM a Facebook e IG de una vez?». Los mensajes directos de Instagram y de Messenger (la página de Facebook) entran **al mismo motor** que WhatsApp, y los formularios de los anuncios de Meta crean la oportunidad.
+
+- **Conectar** (autoservicio, cada agencia la suya): CRM → **Canales** → «Conectar con Facebook» (administradores y project managers). Entra con Facebook Login for Business (configuración `META_CRM_LOGIN_CONFIG_ID`), vuelve a `/crm/meta/callback`, se elige la página y se guarda su token cifrado (`CrmMetaChannel`). Al conectar, la página se suscribe a `messages`, `messaging_postbacks`, `messaging_referrals`, `message_echoes` y `leadgen`; si Meta no deja `leadgen` (falta el permiso de formularios), quedan solo los mensajes y la ventana lo dice. Una sola página activa por instalación.
+- **Recibir**: `POST /api/meta/webhook`, público a propósito; la cerradura es la firma `X-Hub-Signature-256` con `META_APP_SECRET` (la app es la misma de WhatsApp y de publicación). El GET verifica con `META_WEBHOOK_VERIFY_TOKEN` o, si no existe, `META_WHATSAPP_VERIFY_TOKEN`. Se responde 200 antes de trabajar. Reglas puras en `src/lib/crmChannels.js`; servicio en `src/services/crmMetaChannelService.js`.
+- **Mensajes directos**: `whatsappProspectService.receive` con `channel` `INSTAGRAM` o `MESSENGER`. El contacto (`CrmWhatsAppContact`, `channel`, `accountId`, `username`) se guarda con `waId` = `ig:<IGSID>` o `fb:<PSID>`. Origen de la oportunidad Instagram o Facebook, nombre y usuario del perfil (Meta los da con el token de la página), sin número. Misma bienvenida con «Acepto» / «No acepto» (respuestas rápidas), misma Bria, mismo paso al equipo y misma ventana de 24 horas (fuera de ella, Instagram y Messenger no dejan escribir). Lo que la persona manda seguido se junta en un turno, como en WhatsApp. Lo que alguien del equipo responde desde la bandeja de Meta llega como eco, queda en la conversación como «Equipo (desde Instagram)» y toma la conversación; lo que manda Intelligence vuelve como eco con el id de la app y no se repite. Bria escribe sin formato de WhatsApp en estos canales (`plainForMeta`) y en trozos de 1.000 (Instagram) o 2.000 (Messenger) caracteres.
+- **Formularios de anuncios**: el aviso `leadgen` trae el id; se lee el formulario con el token de la página (`field_data`, anuncio, campaña, plataforma) y se crea la oportunidad (origen Instagram si se llenó allí, si no Facebook; detalle «Formulario del anuncio: …»), con una nota con todas las respuestas, responsable `CRM_INTAKE_OWNER` y aviso en la campana. Si ya hay una oportunidad abierta con el mismo correo, la nota va a esa. `CrmMetaLeadgen` evita duplicados cuando Meta repite el aviso. El formulario de Meta ya pide aceptar la política de privacidad del anunciante: debe enlazar `/privacidad`.
+- **Gestión**: responder desde la ficha queda como gestión «Mensaje por Instagram o Messenger» (`MENSAJE_REDES`). La migración `0014-crm-meta-channels.sql` retira la lista fija de tipos de gestión que algunas bases antiguas tenían.
+- **Política de datos 2.31.**
+
+### Configuración en Meta (app BrainStudio Metrics), una vez por instalación
+
+1. **Facebook Login for Business → Configuraciones → Crear**: token de acceso de usuario, con los permisos `pages_show_list`, `pages_manage_metadata`, `pages_messaging`, `pages_read_engagement`, `business_management`, `instagram_basic`, `instagram_manage_messages` y, para los formularios, `leads_retrieval` y `pages_manage_ads`. Su identificador va en Railway como `META_CRM_LOGIN_CONFIG_ID`. Requiere además `META_PUBLISH_APP_ID` y `META_PUBLISH_APP_SECRET` (los de la app), `JWT_SECRET` y `ENCRYPTION_KEY`.
+2. **URI de redireccionamiento de OAuth válidos**: `https://labs.brainstudioagencia.com/crm/meta/callback` (o el dominio de la agencia; `META_CRM_OAUTH_REDIRECT_URI` la fija si hace falta).
+3. **Webhooks**: objeto **Page** y objeto **Instagram**, URL `https://labs.brainstudioagencia.com/api/meta/webhook`, el mismo token de verificación. Page: `messages`, `messaging_postbacks`, `messaging_referrals`, `message_echoes`, `leadgen`. Instagram: `messages`, `messaging_postbacks`, `messaging_referral`.
+4. **En Instagram**: Configuración → Mensajes → Herramientas conectadas → **Permitir el acceso a los mensajes**.
+5. **Acceso**: mientras Meta no apruebe, solo funciona con personas que tengan rol en la app (administrador, desarrollador o evaluador). Para prospectos reales hace falta el **acceso avanzado** a esos permisos: **negocio verificado** y **revisión de la app** con video de demostración.
+
 ## Lo que falta (etapas siguientes)
 
 - Plantillas aprobadas para escribir después de 24 horas y seguimiento automático.
@@ -68,4 +87,4 @@ Rodny: «¿no es posible usar IA para hablar con el cliente, recabar informació
 - Bandeja de conversaciones (todas en una vista) y asignación por turnos.
 - Unir el anuncio con su campaña en las cifras de Meta (`AdMetaCampaign`).
 - Verificar el negocio en Meta (hoy sin verificar: límite de conversaciones iniciadas por la agencia).
-- Formularios de Lead Ads, Instagram, Messenger, LinkedIn.
+- LinkedIn. Instagram, Messenger y formularios de anuncios ya entran (4 de diciembre de 2026), pendientes de la revisión de Meta.

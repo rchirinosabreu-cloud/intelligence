@@ -43,8 +43,8 @@ export const parseReferral = (raw) => {
 };
 
 /** El «detalle del origen» de la oportunidad: el anuncio si vino de uno, o que escribió directo. */
-export const originDetailFor = (referral) => {
-  if (!referral) return 'Escribió directo al WhatsApp';
+export const originDetailFor = (referral, channelLabel = 'WhatsApp') => {
+  if (!referral) return channelLabel === 'WhatsApp' ? 'Escribió directo al WhatsApp' : `Escribió directo por ${channelLabel}`;
   const kind = referral.sourceType === 'post' ? 'Publicación' : 'Anuncio';
   const name = referral.headline || (referral.sourceId ? `id ${referral.sourceId}` : null);
   return name ? `${kind}: ${name}`.slice(0, 250) : `${kind} de Meta`;
@@ -91,12 +91,12 @@ export const consentAnswer = (message) => {
 };
 
 /** La primera respuesta, apenas escribe. Dice quién responde, que una persona sigue, y pide la autorización de datos. */
-export const welcomeText = ({ name = null, privacyUrl = null, agencyName = AGENCY_ENTITY } = {}) => {
+export const welcomeText = ({ name = null, privacyUrl = null, agencyName = AGENCY_ENTITY, channel = 'WHATSAPP' } = {}) => {
   const hello = firstName(name) ? `¡Hola, ${firstName(name)}!` : '¡Hola!';
   return [
     `${hello} Gracias por escribir a ${agencyName}. Soy Bria, la asistente de la agencia.`,
     'Ya le avisé a nuestro equipo comercial y una persona te responde muy pronto. Mientras tanto, cuéntanos qué necesitas para tu marca y para cuándo.',
-    'Para atenderte guardamos tu nombre, tu número y esta conversación según nuestra política de datos. ¿Nos autorizas?',
+    `Para atenderte guardamos tu nombre, ${channel === 'WHATSAPP' ? 'tu número' : 'tu usuario'} y esta conversación según nuestra política de datos. ¿Nos autorizas?`,
     privacyUrl ? `Política de datos: ${privacyUrl}` : null
   ].filter(Boolean).join('\n\n');
 };

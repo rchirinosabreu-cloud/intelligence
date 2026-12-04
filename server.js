@@ -126,7 +126,7 @@ app.use('/api', apiRateLimiter);
 app.use(express.json({
   limit: '5mb',
   verify: (req, _res, buffer) => {
-    if (req.originalUrl?.startsWith('/api/minutes/fireflies/webhook') || req.originalUrl?.startsWith('/api/whatsapp/webhook')) req.rawBody = buffer;
+    if (req.originalUrl?.startsWith('/api/minutes/fireflies/webhook') || req.originalUrl?.startsWith('/api/whatsapp/webhook') || req.originalUrl?.startsWith('/api/meta/webhook')) req.rawBody = buffer;
   }
 }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));

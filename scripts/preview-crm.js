@@ -125,7 +125,14 @@ export async function createCrmPreview({ port = 3100, cartera = false, now = nul
     prospects: async () => ({
       conversationForLead: async (leadId) => (leadId === 'lead-rous'
         ? { contacts: [{ id: 'c1', phone: '+57 310 000 0004', profileName: 'Rous Ruiz', lastInboundAt: minutesAgo(40), canReply: true, authorizationPending: false, dataAuthorizedAt: minutesAgo(41), botPausedAt: rousBria.pausedAt, botPausedReason: rousBria.reason, brief: { serviceInterest: 'Gestión de redes sociales', company: 'Centro de estética Rous', sector: 'Belleza y estética', city: 'Cartagena', timeline: 'Enero', budget: 'Unos $2.000.000 al mes', summary: 'Quiere manejo de redes para su centro de estética desde enero, con unos 2 millones al mes.' }, windowClosesAt: new Date(minutesAgo(40).getTime() + (24 * 60 - 15) * 60 * 1000) }], messages: waMessages, maxLength: 4096, briaAvailable: true }
-        : { contacts: [], messages: [], maxLength: 4096, briaAvailable: true }),
+        : leadId === 'lead-bonsai'
+          // Un mensaje directo de Instagram (4 de diciembre de 2026): mismo panel, con el usuario en vez del número.
+          ? { contacts: [{ id: 'c2', channel: 'INSTAGRAM', channelLabel: 'Instagram', username: 'bonsaicafe', phone: null, profileName: 'Bonsai Café', lastInboundAt: minutesAgo(12), canReply: true, authorizationPending: false, dataAuthorizedAt: minutesAgo(11), botPausedAt: null, brief: null, windowClosesAt: new Date(minutesAgo(12).getTime() + (24 * 60 - 15) * 60 * 1000) }],
+            messages: [
+              { id: 'ig-1', direction: 'IN', author: 'CONTACT', type: 'text', text: 'Hola! vi su reel, ¿manejan pauta para cafeterías?', referral: { sourceType: 'ad', headline: 'Reels que venden' }, occurredAt: minutesAgo(12) },
+              { id: 'ig-2', direction: 'OUT', author: 'BRIA', authorName: 'Bria', type: 'text', text: 'Sí, claro. ¿Tu cafetería ya tiene redes activas o empezarían de cero? Así te oriento mejor.', status: 'SENT', occurredAt: minutesAgo(11) }
+            ], maxLength: 4096, briaAvailable: true }
+          : { contacts: [], messages: [], maxLength: 4096, briaAvailable: true }),
       setBria: async (leadId, payload) => {
         Object.assign(rousBria, payload.active ? { pausedAt: null, reason: null } : { pausedAt: new Date(), reason: 'Francys Pérez tomó la conversación.' });
         return { contact: { id: 'c1' } };
@@ -139,7 +146,13 @@ export async function createCrmPreview({ port = 3100, cartera = false, now = nul
     }),
     sendMessage: async () => async () => null
   };
-  api.use('/api/crm', createCrmRouter({ db, whatsapp }));
+  // La página de Facebook conectada, de ejemplo: nada sale a Meta.
+  const metaChannel = async () => ({
+    status: async () => ({ configured: true, webhookReady: true, channel: { pageId: '55', pageName: 'Brain Studio', instagram: { id: '1784', username: 'brainstudioagencia' }, connectedAt: minutesAgo(60 * 24), subscribedFields: ['messages', 'messaging_postbacks', 'messaging_referrals', 'message_echoes'], formsActive: false, lastError: null } }),
+    start: async () => { throw Object.assign(new Error('En esta muestra local no se conecta con Facebook.'), { status: 400 }); },
+    disconnect: async () => ({ channel: null })
+  });
+  api.use('/api/crm', createCrmRouter({ db, whatsapp, metaChannel }));
   // La banda de avisos importantes, con el servicio real sobre la misma memoria. El reloj se puede adelantar
   // (POST /api/__preview/clock?minutes=5) para ver salir el siguiente aviso sin esperar los cinco minutos.
   const notices = createImportantNoticeMemory(db, crmDemoUser.id, { cartera, now });

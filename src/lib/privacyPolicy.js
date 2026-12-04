@@ -74,4 +74,7 @@
 // 2.30 (26 de noviembre de 2026): solo con esa autorización, Bria conversa con quien escribe por WhatsApp con un modelo
 // de Anthropic contratado por API (recibe la conversación y el catálogo de servicios), anota el brief en la oportunidad
 // y pasa la conversación al equipo comercial.
-export const PRIVACY_POLICY_VERSION = '2.30 · 2026-11-26';
+// 2.31 (4 de diciembre de 2026): el CRM también recibe los mensajes directos de Instagram y de Messenger de la página
+// de la agencia (mismo saludo, misma autorización y mismo Bria que en WhatsApp, con el nombre y usuario del perfil en
+// lugar del número) y los formularios de sus anuncios de Meta (lo que la persona llenó y el anuncio de origen).
+export const PRIVACY_POLICY_VERSION = '2.31 · 2026-12-04';

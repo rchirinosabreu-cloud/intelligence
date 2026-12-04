@@ -82,3 +82,36 @@ test('the CRM router exposes the phase-1 endpoints and maps validation errors to
     server.close();
   }
 });
+
+test('la página de Facebook del CRM: cualquiera del CRM ve el estado; conectar y desconectar, solo administradores y PM', async () => {
+  const { createCrmRouter } = await import('../src/routes/api/crm.js');
+  const calls = [];
+  const metaChannel = async () => ({
+    status: async () => ({ configured: true, channel: null }),
+    start: async ({ actorId, origin }) => { calls.push(['start', actorId, origin]); return { url: 'https://www.facebook.com/dialog' }; },
+    exchange: async () => ({ pages: [] }),
+    link: async () => ({ channel: { pageId: '55' } }),
+    disconnect: async () => { calls.push(['disconnect']); return { channel: null }; }
+  });
+  let role = 'EDITOR';
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => { req.user = { userId: 'u1', role }; next(); });
+  app.use('/api/crm', createCrmRouter({ service: {}, db: {}, metaChannel }));
+  const server = app.listen(0);
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}/api/crm`;
+  try {
+    assert.equal((await fetch(`${base}/meta-channel`)).status, 200);
+    assert.equal((await fetch(`${base}/meta-channel/start`, { method: 'POST' })).status, 403);
+    assert.equal((await fetch(`${base}/meta-channel`, { method: 'DELETE' })).status, 403);
+    role = 'ADMIN';
+    const started = await fetch(`${base}/meta-channel/start`, { method: 'POST', headers: { origin: 'https://labs.brainstudioagencia.com' } });
+    assert.equal((await started.json()).url, 'https://www.facebook.com/dialog');
+    assert.equal((await fetch(`${base}/meta-channel/link`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 201);
+    assert.equal((await fetch(`${base}/meta-channel`, { method: 'DELETE' })).status, 200);
+    assert.deepEqual(calls, [['start', 'u1', 'https://labs.brainstudioagencia.com'], ['disconnect']]);
+  } finally {
+    server.close();
+  }
+});

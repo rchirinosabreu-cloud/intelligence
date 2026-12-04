@@ -33,6 +33,7 @@ import { createBriaWaitingRouter } from './api/briaWaiting.js';
 import { createBriaVoiceRouter } from './api/briaVoice.js';
 import { createBriaMailRouter } from './api/briaMail.js';
 import { createWhatsAppWebhookRouter, createBriaWhatsAppRouter } from './api/whatsapp.js';
+import { createMetaWebhookRouter } from './api/metaWebhook.js';
 import { createVaultRouter } from './api/vault.js';
 // La cerradura de un pendiente privado: el tablero ya no manda su contenido, y estas
 // rutas —comentarios, adjuntos y la propia tarea— tampoco se lo dan a quien no puede
@@ -145,6 +146,8 @@ router.post('/minutes/fireflies/webhook', async (req, res) => {
 // Bria en WhatsApp (20 de octubre de 2026): público a propósito, como el de Fireflies; la cerradura es la firma
 // de Meta con el secreto de la app sobre los bytes originales. El GET es la verificación al registrar el webhook.
 router.use('/whatsapp', createWhatsAppWebhookRouter());
+// El CRM con Instagram, Messenger y formularios de anuncios (4 de diciembre de 2026): misma cerradura que WhatsApp.
+router.use('/meta', createMetaWebhookRouter());
 
 router.post('/activity/google-calendar/webhook', async (req, res) => {
     try {

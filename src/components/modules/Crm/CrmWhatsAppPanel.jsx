@@ -10,6 +10,7 @@ import { agencyTimeZone } from '@/lib/agencyTime';
 
 // La conversación de WhatsApp de un prospecto (26 de noviembre de 2026): lo que escribió, la bienvenida de Bria y lo
 // que respondió el equipo, con su estado de entrega. Se responde aquí mismo dentro de las 24 horas que deja Meta.
+// Desde el 4 de diciembre de 2026 también las de Instagram y Messenger: el mismo panel con el nombre del canal.
 
 const formatClock = value => new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: agencyTimeZone() }).format(value);
 const formatTime = value => (value ? formatClock(new Date(value)) : '');
@@ -39,7 +40,7 @@ export const withBold = text => String(text || '').split(/(\*[^*\n]+\*)/g).map((
   /^\*[^*\n]+\*$/.test(part) ? <strong key={index} className="font-semibold">{part.slice(1, -1)}</strong> : part
 ));
 
-const Bubble = ({ message }) => {
+const Bubble = ({ message, bold = true }) => {
   const mine = message.direction === 'OUT';
   return (
     <li className={cn('flex', mine ? 'justify-end' : 'justify-start')} data-wa-message={message.direction}>
@@ -55,7 +56,7 @@ const Bubble = ({ message }) => {
           </p>
         )}
         {authorLabel(message) && <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">{authorLabel(message)}</p>}
-        <p className="whitespace-pre-wrap break-words">{withBold(message.text)}</p>
+        <p className="whitespace-pre-wrap break-words">{bold ? withBold(message.text) : message.text}</p>
         <p className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-zinc-400" title={formatDateTime(message.occurredAt)}>
           {formatTime(message.occurredAt)}
           {mine && <DeliveryStatus status={message.status} />}
@@ -152,6 +153,8 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
   const messages = data?.messages || [];
   const contact = data?.contacts?.[0] || null;
   const canReply = useWindowOpen(contact);
+  const channel = contact?.channelLabel || 'WhatsApp';
+  const isWhatsApp = !contact || contact.channel === 'WHATSAPP' || !contact.channel;
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -192,12 +195,13 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
     const value = text.trim();
     if (!value || !canReply) return;
     send.mutate({ id: leadId, text: value }, {
-      onSuccess: () => { setText(''); toast.success('Mensaje enviado por WhatsApp.'); },
+      onSuccess: () => { setText(''); toast.success(`Mensaje enviado por ${channel}.`); },
       onError: failure => toast.error(failure.message)
     });
   };
 
-  const who = contact ? [contact.profileName, contact.phone].filter(Boolean).join(' · ') : '';
+  const handle = contact?.username ? `@${contact.username}` : null;
+  const who = contact ? [contact.profileName, contact.phone || handle].filter(Boolean).join(' · ') : '';
 
   const consent = contact && (contact.authorizationPending ? (
     <p className="mb-3 flex items-start gap-2 rounded-xl bg-status-attention/15 px-3 py-2 text-xs text-status-attention-fg" data-wa-consent="pending">
@@ -210,21 +214,21 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
   ));
 
   const list = messages.length === 0 ? (
-    <p className="rounded-xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">Todavía no hay mensajes de WhatsApp con esta persona.</p>
+    <p className="rounded-xl bg-zinc-50 px-4 py-6 text-center text-sm text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">Todavía no hay mensajes de {channel} con esta persona.</p>
   ) : (
     <ol
       ref={expanded ? undefined : scrollRef}
       className={cn('space-y-2 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900/60', !expanded && 'max-h-[60vh] overflow-y-auto overscroll-contain sm:max-h-[26rem]')}
-      aria-label="Mensajes de WhatsApp"
+      aria-label={`Mensajes de ${channel}`}
     >
-      {messages.map(message => <Bubble key={message.id} message={message} />)}
+      {messages.map(message => <Bubble key={message.id} message={message} bold={isWhatsApp} />)}
     </ol>
   );
 
   const composer = contact && (canReply ? (
     <div className={cn(expanded ? 'border-t border-zinc-200 bg-white px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950' : 'mt-3')}>
       <form onSubmit={submit} className="flex items-end gap-2">
-        <label htmlFor={`wa-reply-${leadId}`} className="sr-only">Responder por WhatsApp</label>
+        <label htmlFor={`wa-reply-${leadId}`} className="sr-only">Responder por {channel}</label>
         <textarea
           id={`wa-reply-${leadId}`}
           value={text}
@@ -246,7 +250,9 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
   ) : (
     <p className={cn('flex items-start gap-2 bg-status-attention/15 px-3 py-2.5 text-sm text-status-attention-fg', expanded ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'mt-3 rounded-xl')} data-wa-window="closed">
       <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-      Pasaron más de 24 horas desde su último mensaje. WhatsApp solo deja escribirle con una plantilla aprobada; mientras tanto, llámala o escríbele por otro medio.
+      {isWhatsApp
+        ? 'Pasaron más de 24 horas desde su último mensaje. WhatsApp solo deja escribirle con una plantilla aprobada; mientras tanto, llámala o escríbele por otro medio.'
+        : `Pasaron más de 24 horas desde su último mensaje. ${channel} solo deja responder dentro de ese plazo: cuando vuelva a escribir se abre otra vez; mientras tanto, búscala por otro medio.`}
     </p>
   ));
 
@@ -264,15 +270,15 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
   if (expanded) {
     // Va en un portal: la ficha entra con una animación que usa `transform`, y eso encerraría el `fixed` en la ficha.
     return createPortal(
-      <section role="dialog" aria-modal="true" aria-label="Conversación de WhatsApp" className="fixed inset-x-0 top-0 z-[80] flex h-[100dvh] flex-col bg-white dark:bg-zinc-950" data-crm-whatsapp data-wa-expanded
+      <section role="dialog" aria-modal="true" aria-label={`Conversación de ${channel}`} className="fixed inset-x-0 top-0 z-[80] flex h-[100dvh] flex-col bg-white dark:bg-zinc-950" data-crm-whatsapp data-wa-expanded
         style={viewport ? { height: `${viewport.height}px`, top: `${viewport.top}px` } : undefined}>
         <header className="flex items-center gap-2 border-b border-zinc-200 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 dark:border-zinc-800">
           <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={() => setExpanded(false)} aria-label="Volver a la oportunidad">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50">{contact?.profileName || 'Conversación de WhatsApp'}</p>
-            {contact?.phone && <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{contact.phone}</p>}
+            <p className="truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50">{contact?.profileName || handle || `Conversación de ${channel}`}</p>
+            {(contact?.phone || handle) && <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{contact.phone || `${channel} · ${handle}`}</p>}
           </div>
         </header>
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{body}</div>
@@ -287,7 +293,7 @@ const CrmWhatsAppPanel = ({ leadId, origin }) => {
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-            <MessageCircle className="h-4 w-4 shrink-0 text-brand-cyan-deep dark:text-brand-cyan" /> Conversación de WhatsApp
+            <MessageCircle className="h-4 w-4 shrink-0 text-brand-cyan-deep dark:text-brand-cyan" /> Conversación de {channel}
           </h2>
           {who && <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">{who}</p>}
         </div>

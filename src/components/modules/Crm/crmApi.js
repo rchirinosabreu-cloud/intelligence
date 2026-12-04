@@ -32,7 +32,8 @@ export const crmKeys = {
   followUps: filters => ['crm', 'followups', activeCrmFilters(filters)],
   metrics: filters => ['crm', 'metrics', activeCrmFilters(filters)],
   followUpAlertDays: ['crm', 'follow-up-alerts'],
-  whatsapp: id => ['crm', 'whatsapp', id]
+  whatsapp: id => ['crm', 'whatsapp', id],
+  metaChannel: ['crm', 'meta-channel']
 };
 
 // Los días de las alertas comerciales (26 de octubre de 2026): los lee quien usa el CRM, los cambia un administrador.
@@ -79,4 +80,8 @@ export const useArchiveLeads = options => useCrmMutation(({ ids }) => crmRequest
 export const useSaveFollowUpAlertDays = options => useCrmMutation(payload => crmRequest('/follow-up-alerts', { method: 'PUT', body: payload }), options);
 export const useCreateQuotationDraft =options => useCrmMutation(({ id }) => crmRequest(`/leads/${id}/quotations`, { method: 'POST' }), options);
 export const useSendWhatsApp = options => useCrmMutation(({ id, text }) => crmRequest(`/leads/${id}/whatsapp`, { method: 'POST', body: { text } }), options);
+// La página de Facebook y su Instagram conectados al CRM (4 de diciembre de 2026).
+export const useCrmMetaChannel = (options = {}) => useQuery({ queryKey: crmKeys.metaChannel, queryFn: () => crmRequest('/meta-channel'), staleTime: 30_000, ...options });
+export const useStartMetaChannel = options => useMutation({ mutationFn: () => crmRequest('/meta-channel/start', { method: 'POST' }), ...options });
+export const useDisconnectMetaChannel = options => useCrmMutation(() => crmRequest('/meta-channel', { method: 'DELETE' }), options);
 export const useSetWhatsAppBria = options => useCrmMutation(({ id, active }) => crmRequest(`/leads/${id}/whatsapp/bria`, { method: 'POST', body: { active } }), options);
