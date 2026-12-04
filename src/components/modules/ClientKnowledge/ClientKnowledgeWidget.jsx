@@ -8,7 +8,7 @@ import KnowledgeEditorDialog from './KnowledgeEditorDialog';
 
 // Conocimiento del cliente en su espacio (4 de diciembre de 2026, Rodny: «sería ideal en un widget en la sección
 // del espacio del cliente»). Muestra cada sección plegada, con su estado, y el catálogo; lo mismo que lee Bria.
-// Va arriba de Pendientes, con su mismo ancho, y sin borradores: Bria llena la ficha de cada cliente y la deja aprobada,
+// Va en la primera fila, a lo ancho y estirada hasta el borde de Identidad de marca, y sin borradores: Bria llena la ficha de cada cliente y la deja aprobada,
 // y el equipo la corrige con el lápiz (Rodny, 4 de diciembre de 2026). En pantallas anchas las secciones van en dos columnas.
 
 const today = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
@@ -23,7 +23,7 @@ function Row({ open, onToggle, title, badge, preview, children, id }) {
                 {badge}
                 <ChevronDown className={cn('h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} aria-hidden="true" />
             </button>
-            {!open && preview && <div className="-mt-1 pb-2.5"><p className="brain-type-help line-clamp-2">{preview}</p></div>}
+            {!open && preview && <div className="-mt-1 pb-2.5"><p className="brain-type-help line-clamp-2 lg:line-clamp-3">{preview}</p></div>}
             <div id={id} hidden={!open} className="pb-3">{open && children}</div>
         </li>
     );
@@ -41,7 +41,7 @@ const ClientKnowledgeWidget = ({ client }) => {
     const toggle = (key) => setOpenKey((current) => (current === key ? null : key));
 
     return (
-        <Card className="w-full p-6" data-knowledge-widget="">
+        <Card className="w-full p-6 lg:flex-1" data-knowledge-widget="">
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h3 className="brain-type-section flex items-center gap-2 text-zinc-900 dark:text-white">
                     <BookOpen className="h-4 w-4 text-zinc-500 dark:text-zinc-400" aria-hidden="true" /> Conocimiento del cliente

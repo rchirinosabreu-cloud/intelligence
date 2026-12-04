@@ -83,7 +83,8 @@ test('la ruta vive en Clientes, la migración es aditiva y el widget está en el
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\."ClientKnowledge"/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\."ClientProduct"/);
   assert.doesNotMatch(sql, /^\s*(DROP|DELETE|UPDATE|ALTER|INSERT)\b/im);
-  assert.match(read('../src/components/modules/ClientDetail.jsx'), /<ClientKnowledgeWidget client=\{client\} \/>\s*\{showTasks && <ClientTasksWidget/, 'va arriba de Pendientes, en su misma columna');
+  assert.match(read('../src/components/modules/ClientDetail.jsx'), /<ClientKnowledgeWidget client=\{client\} \/>\s*<\/div>\s*<div className="lg:col-span-1 lg:self-start[^"]*">\s*<SocialAccountsWidget[^>]*\/>\s*<DigitalIdentityWidget client=\{client\} \/>/, 'primera fila: conocimiento junto a Redes e Identidad');
+  assert.match(read('../src/components/modules/ClientDetail.jsx'), /<ClientTasksWidget clientId=\{client\.id\} \/>\s*<\/div>\}\s*<div[^>]*>\s*<KeyLinksWidget/, 'segunda fila: Pendientes y Enlaces clave');
   assert.doesNotMatch(read('../src/components/modules/ClientKnowledge/ClientKnowledgeWidget.jsx'), /Armar borrador|Completar con Bria|Aprobar tal como está/, 'sin borradores en el widget');
   assert.match(read('../src/lib/briaQuick.js'), /'conocimiento_de_cliente'/);
 });
