@@ -181,3 +181,19 @@ test('"Corregir con Bria" shows the proposal and only changes the piece when the
   assert.match(detail, /canFix=\{item\.status !== 'PUBLICADO'\}/);
   assert.match(panel, /addEventListener\(REVIEW_REFRESH_EVENT/);
 });
+
+test('the plan editor is laid out as widgets and Bria is a small one above the publication', async () => {
+  const detail = await read('src/components/modules/ContentPlanDetail.jsx');
+  const panel = await read('src/components/modules/ContentPlan/BriaContentPlanReview.jsx');
+  const { planProgress } = await import('../src/components/modules/ContentPlan/planProgressGroups.js');
+  assert.match(detail, /data-plan-widgets/);
+  assert.match(detail, /\{briaSlot\}\s+<section aria-label="Publicación"/, 'Bria sits right above the publication widget');
+  assert.match(detail, /<BriaContentPlanReview compact /);
+  assert.match(panel, /Revisar con Bria/);
+  assert.match(panel, /compact \? \(\s+<Dialog open onOpenChange=\{setIsExpanded\}>/, 'the full review opens in a window');
+  assert.doesNotMatch(detail, /h-9 w-1 shrink-0 rounded-full/, 'the piece card has a full border, not a left stroke');
+  {
+    const counts = Object.fromEntries(planProgress([{ status: 'PUBLICADO' }, { status: 'APROBADO' }, { status: 'RARO' }]).map((group) => [group.key, group.count]));
+    assert.deepEqual(counts, { published: 1, scheduled: 0, production: 1, review: 0, returned: 0, draft: 1 });
+  }
+});
