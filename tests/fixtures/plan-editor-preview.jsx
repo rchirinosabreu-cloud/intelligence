@@ -296,6 +296,8 @@ axios.defaults.adapter = async (config) => {
       evidence: [], meta: { state: 'CURRENT', reviewedAt: new Date().toISOString(), cached: true }
     });
   }
+  // Al elegir una pieza la pantalla pregunta en qué parrilla vive: en la muestra, siempre en esta.
+  if (url.endsWith('/location')) return ok({ id: url.split('/').at(-2), planId: plan.id, plan });
   if (url.includes('/api/content/plans')) return ok(plan);
   if (url.includes('/api/team')) return ok([member]);
   if (url.includes('/api/clients')) return ok([client]);

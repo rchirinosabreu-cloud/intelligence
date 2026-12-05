@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Download, Loader2 } from '@/components/ui/icons';
+import { ChevronLeft, ChevronRight, Download, Loader2 } from '@/components/ui/icons';
+import { Button } from '@/components/ui/button';
 import { acquirePrivateMedia, cachedPrivateMedia, forgetPrivateMedia, savePrivateMedia } from '@/lib/privateMediaCache';
 import { clearMediaTicket, getMediaTicket, mediaStreamUrl } from '@/lib/mediaPlayback';
 
@@ -13,7 +14,7 @@ import { clearMediaTicket, getMediaTicket, mediaStreamUrl } from '@/lib/mediaPla
 // 2. no está: se reproduce POR PEDAZOS con un pase en la dirección. La tarjeta solo pide el primer cuadro;
 //    el video se baja cuando la persona le da a reproducir, y en ese momento se guarda para la próxima vez;
 // 3. si el pase o la reproducción por pedazos fallan, vuelve al camino de siempre: bajarlo entero con la sesión.
-export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable = false, open, onOpenChange, triggerRef, onDownload, downloading, downloadError, bare = false }) {
+export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable = false, open, onOpenChange, triggerRef, onDownload, downloading, downloadError, bare = false, onStep, place }) {
   const [attempt, setAttempt] = useState(0);
   const [wholeFile, setWholeFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -93,7 +94,7 @@ export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable
       : 'El navegador no pudo mostrar esta imagen. Puedes reintentar o descargarla.' });
   };
   const feedback = error ? <div role="alert" className="flex min-h-36 flex-col items-center justify-center gap-3 p-5 text-center text-sm text-destructive">
-    <p>{error}</p><button type="button" onClick={() => { if (sourceUrl) forgetPrivateMedia(sourceUrl); setAttempt(value => value + 1); }} className="min-h-11 rounded-xl border border-zinc-300 px-3 font-medium hover:bg-zinc-200 dark:border-zinc-600 dark:hover:bg-zinc-800">Reintentar vista previa</button>
+    <p>{error}</p><Button type="button" variant="outline" size="lg" onClick={() => { if (sourceUrl) forgetPrivateMedia(sourceUrl); setAttempt(value => value + 1); }} className="px-3">Reintentar vista previa</Button>
   </div> : loading ? <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-100 p-4 text-center text-sm text-zinc-600 dark:bg-zinc-950 dark:text-zinc-300">
     <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />{isVideo ? 'Cargando vídeo…' : 'Cargando imagen…'}
   </div> : null;
@@ -108,6 +109,7 @@ export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable
     {open && <Dialog open onOpenChange={value => { if (!value) close(); }}>
       <DialogContent data-final-media-viewer closeLabel="Cerrar vista previa" overlayClassName="z-[120]" className="z-[121] flex max-w-5xl flex-col overflow-hidden rounded-xl p-4"
         onDragStart={event => event.stopPropagation()}
+        onKeyDown={event => { if (!onStep || event.target.closest?.('video')) return; if (event.key === 'ArrowLeft') onStep(-1); if (event.key === 'ArrowRight') onStep(1); }}
         onCloseAutoFocus={event => { event.preventDefault(); triggerRef.current?.focus(); }}>
         <DialogTitle className="pr-12 text-base leading-6 break-words">{name}</DialogTitle>
         <DialogDescription className="sr-only">Vista completa del archivo, conservando sus proporciones originales.</DialogDescription>
@@ -117,10 +119,16 @@ export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable
               onLoadedMetadata={event => { ready(); const video = event.currentTarget; if (Number.isFinite(position.current) && position.current > 0 && Number.isFinite(video.duration)) video.currentTime = Math.min(position.current, video.duration); }} />
             : <img key={url} src={url} alt={name} draggable={false} className="h-auto max-h-[calc(100dvh-13rem)] w-auto max-w-full object-contain" onLoad={ready} onError={failed} />)}
           {feedback}
+          {/* Con varios archivos se pasa de uno a otro sin cerrar el visor (Rodny, 5 de diciembre de 2026). */}
+          {onStep && <>
+            <Button type="button" variant="outline" size="icon" onClick={() => onStep(-1)} aria-label="Ver el archivo anterior" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full"><ChevronLeft className="h-4 w-4" /></Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => onStep(1)} aria-label="Ver el archivo siguiente" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full"><ChevronRight className="h-4 w-4" /></Button>
+            {place && <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-white">{place}</span>}
+          </>}
         </div>
-        {onDownload && <button type="button" onClick={onDownload} disabled={downloading} aria-label={`Descargar ${name} desde el visor`} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-zinc-200 px-3 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
+        {onDownload && <Button type="button" variant="outline" size="lg" onClick={onDownload} disabled={downloading} aria-label={`Descargar ${name} desde el visor`} className="gap-2 self-start px-3">
           {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Descargar
-        </button>}
+        </Button>}
         {downloadError && <p role="alert" className="text-sm text-destructive">{downloadError}</p>}
       </DialogContent>
     </Dialog>}

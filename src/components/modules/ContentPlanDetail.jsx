@@ -12,7 +12,7 @@ import { driveLinkProblem } from '@/lib/driveLinks';
 import { MultiLinkInput } from '@/components/modules/ContentPlan/PieceMedia';
 import PieceFinalWidget from '@/components/modules/ContentPlan/PieceFinalWidget';
 import { WEEKDAY_LABELS, buildMonthGrid, buildCycleGrid, groupItemsByDay } from '@/lib/contentPlanCalendar';
-import { defaultPieceDay, cycleRangeLabel } from '@/lib/publicationPeriod';
+import { defaultPieceDay } from '@/lib/publicationPeriod';
 import { bogotaDayKey } from '@/lib/dashboardTips';
 import { APPROVAL_STATES, approvalState, canRequestRevision, itemsNeedingRevisionRequest } from '@/lib/contentApproval';
 import { describeMetaMedia, publishMomentLabel, queueOwnedStatusProblem } from '@/lib/socialPublishing';
@@ -39,6 +39,7 @@ import { pieceAccountLabel } from '@/lib/socialPublishing';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import BriaContentPlanReview from '@/components/modules/ContentPlan/BriaContentPlanReview';
 import { planReadinessProblem } from '@/lib/planReadiness';
+import PlanMisplacedNotice from '@/components/modules/ContentPlan/PlanMisplacedNotice';
 import PlanProgress, { WIDGET } from '@/components/modules/ContentPlan/PlanProgress';
 import PieceTextHistory from '@/components/modules/ContentPlan/PieceTextHistory';
 import PieceBriaFindings, { PieceFindingMark, findingsByItem } from '@/components/modules/ContentPlan/PieceBriaFindings';
@@ -1053,7 +1054,7 @@ const ContentPlanDetail = () => {
 
   // Piezas cuya fecha es de otra parrilla según el día de corte (20 de noviembre de 2026): se llevan todas de una vez.
   const realignMutation = useMutation({
-    mutationFn: async () => (await axios.post(`${getApiBaseUrl()}/api/content/plans/${currentPlanId}/realign`, {}, {
+    mutationFn: async (itemIds) => (await axios.post(`${getApiBaseUrl()}/api/content/plans/${currentPlanId}/realign`, itemIds ? { itemIds } : {}, {
       headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` }
     })).data,
     onSuccess: (data) => {
@@ -1502,10 +1503,6 @@ const ContentPlanDetail = () => {
   // Las que el cliente ya aprobó y todavía no le hemos devuelto para que mire el material.
   const piecesToReview = itemsNeedingRevisionRequest(plan.items || []);
 
-  const misplaced = plan.misplacedItems || [];
-  const misplacedTargets = [...new Map(misplaced.map(row => [`${row.to.year}-${row.to.month}`, row.to])).values()]
-    .map(to => `${String(to.label || '').toLowerCase()} ${to.year}${to.mixed ? ` (${cycleRangeLabel(to)})` : ''}`).join(' y ');
-
   // Abrir una pieza desde un hallazgo es lo mismo que abrirla desde el calendario: seleccionarla y volver al editor.
   const briaPanel = <BriaContentPlanReview compact planId={currentPlanId} planUpdatedAt={plan.updatedAt} onFindings={setBriaFindings}
     onOpenItem={(id) => { scrolledForRef.current = null; selectPiece(id, { view: 'editor' }); }} />;
@@ -1604,25 +1601,7 @@ const ContentPlanDetail = () => {
         </div>
       )}
 
-      {misplaced.length > 0 && !plan.suspendedReason && (
-        <div role="status" data-plan-misplaced
-          className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-brand-cyan/40 bg-brand-cyan/10 p-4 text-sm text-zinc-800 dark:text-zinc-100">
-          <div className="min-w-0">
-            <p className="font-semibold">
-              {misplaced.length === 1 ? 'Una pieza tiene fecha de otra parrilla' : `${misplaced.length} piezas tienen fecha de otra parrilla`}
-            </p>
-            <p className="mt-1">
-              {plan.cycle?.mixed ? `Esta parrilla va del ${cycleRangeLabel(plan.cycle)}. ` : ''}
-              Por el día de corte del contrato {misplaced.length === 1 ? 'pertenece' : 'pertenecen'} a {misplacedTargets}.
-            </p>
-          </div>
-          <button type="button" onClick={() => realignMutation.mutate()} disabled={realignMutation.isPending}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-cyan px-4 text-sm font-semibold text-zinc-900 transition-opacity hover:opacity-90 disabled:opacity-50">
-            {realignMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {misplaced.length === 1 ? 'Llevarla a su parrilla' : 'Llevarlas a su parrilla'}
-          </button>
-        </div>
-      )}
+      <PlanMisplacedNotice plan={plan} realign={realignMutation} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]" data-plan-widgets>
         <PlanProgress items={orderedPlanItems} />
