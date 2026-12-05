@@ -92,7 +92,6 @@
     "src/services/firefliesService.js",
     "src/services/metricReportPdf.js",
     "src/services/minuteAutomationService.js",
-    "src/services/claudeClient.js",
     "src/services/operationalEventService.js",
     "src/services/passwordResetEmailService.js",
     "src/services/pdfRenderer.js",
