@@ -722,6 +722,7 @@ model Client {
   // La ficha de marca (18 de noviembre de 2026): `src/lib/clientBrand.js`.
   brand               ClientBrand?
   knowledge           ClientKnowledge?
+  specialProjects     SpecialProject[]
   products            ClientProduct[]
   integrationsV2      AgencyIntegration[]
   announcements       ClientAnnouncement[]
@@ -1654,6 +1655,7 @@ model TeamMember {
   managedProjects    ProjectOperation[]
   crmLeads           CrmLead[]     @relation("CrmLeadOwner")
   adBudgets          AdBudget[]    @relation("AdBudgetResponsible")
+  specialProjects    SpecialProject[]
 }
 
 model OperationalEvent {
@@ -1838,6 +1840,8 @@ model Task {
   workCycles        TaskWorkCycle[]
   workSessions      TaskWorkSession[]
   participationArchives TaskParticipationArchive[]
+  // A qué proyecto especial pertenece, si pertenece a alguno (tabla aparte: `Task` no cambia).
+  specialProject    SpecialProjectTask?
 
   @@index([assigneeId, status, dueDate])
   @@index([assigneeId, focusDeadlineAt])
@@ -3931,4 +3935,78 @@ model TaskChangeEvent {
   actor      User?    @relation("TaskChangeActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([taskId, occurredAt])
+}
+
+// Proyectos Especiales (4 de diciembre de 2026): proyectos de mayor impacto que no caben en una parrilla mensual y
+// se siguen aparte. Las fechas van como AAAA-MM-DD. El semáforo no se guarda: lo calcula `src/lib/specialProjects.js`
+// con los hitos, los bloqueos y la fecha de hoy. Sin cliente y sin `clientLabel`, el proyecto es interno.
+// Tablas en `prisma/releases/0015-special-projects.sql`.
+model SpecialProject {
+  id          String                    @id @default(uuid())
+  name        String
+  clientId    String?
+  clientLabel String?
+  ownerId     String?
+  startDate   String
+  dueDate     String
+  status      String                    @default("ACTIVO")
+  description String?
+  finishedAt  DateTime?
+  createdById String?
+  updatedById String?
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+  client      Client?                   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  owner       TeamMember?               @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  milestones  SpecialProjectMilestone[]
+  blockers    SpecialProjectBlocker[]
+  tasks       SpecialProjectTask[]
+
+  @@index([status, dueDate])
+  @@index([clientId])
+  @@index([ownerId])
+}
+
+model SpecialProjectMilestone {
+  id          String         @id @default(uuid())
+  projectId   String
+  title       String
+  stage       String?
+  dueDate     String
+  deliverable Boolean        @default(false)
+  doneAt      DateTime?
+  doneById    String?
+  sortOrder   Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  project     SpecialProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, dueDate])
+}
+
+model SpecialProjectBlocker {
+  id            String         @id @default(uuid())
+  projectId     String
+  text          String
+  waitingOn     String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime       @default(now())
+  resolvedAt    DateTime?
+  resolvedById  String?
+  project       SpecialProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, resolvedAt])
+}
+
+// Una tarea de Gestión pertenece como mucho a un proyecto especial.
+model SpecialProjectTask {
+  taskId    String         @id
+  projectId String
+  addedById String?
+  createdAt DateTime       @default(now())
+  task      Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  project   SpecialProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
 }

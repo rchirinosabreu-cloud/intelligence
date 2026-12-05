@@ -1,10 +1,10 @@
 import { Bria3D, BriaLogo } from '@/components/bria/BriaBrand';
 import React, { useRef } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { LayoutDashboard, Brain, CheckSquare, Map, FileBarChart, Palette, LayoutGrid, FileText, FolderOpen, DollarSign, Wallet, Zap, Users, UserCheck, Activity, Target, Megaphone, X } from '@/components/ui/icons';
+import { LayoutDashboard, Brain, CheckSquare, Map, FileBarChart, Palette, LayoutGrid, FileText, FolderOpen, DollarSign, Wallet, Zap, Users, UserCheck, Activity, Target, Megaphone, Flag, X } from '@/components/ui/icons';
 import { getWelcomeModules, welcomeName } from '@/lib/welcomeContent';
 
-const icons = { LayoutDashboard, Brain, CheckSquare, Map, FileBarChart, Palette, LayoutGrid, FileText, FolderOpen, DollarSign, Wallet, Zap, Users, UserCheck, Activity, Target, Megaphone };
+const icons = { LayoutDashboard, Brain, CheckSquare, Map, FileBarChart, Palette, LayoutGrid, FileText, FolderOpen, DollarSign, Wallet, Zap, Users, UserCheck, Activity, Target, Megaphone, Flag };
 
 export default function WelcomeDialog({ user, open, onOpenChange, returnFocusRef, busy = false, error = '' }) {
   const titleRef = useRef(null);

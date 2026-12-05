@@ -37,6 +37,7 @@ Los números de sección conservan las referencias de las pruebas y de CI. Al re
 - [Gestión · tareas, historial y adjuntos (§5 y §11)](docs/reglas/tareas.md)
 - [Actividad y Google Calendar (§10)](docs/reglas/actividad.md)
 - [Dashboard, perfil, anuncios y avisos (§13)](docs/reglas/dashboard.md)
+- [Proyectos Especiales · tablero, cronograma y bloqueos](docs/reglas/proyectos.md)
 - [Equipo · reconocimientos y ritmo (§12 y §23)](docs/reglas/equipo.md)
 
 ### Bria
