@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle } from '@/components/ui/icons';
+import { Flag } from '@/components/ui/icons';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 
 // Los hallazgos de Bria, en la pieza misma (Rodny, 5 de diciembre de 2026: «que se pudiera ver en la pieza misma»). El
@@ -37,7 +37,7 @@ export const PieceFindingMark = ({ findings = [], className = '' }) => {
   return (
     <span data-piece-finding-mark={top} title={findings.map((finding) => finding.title).join(' · ')}
       className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[top] || TONE.INFO} ${className}`}>
-      <AlertTriangle aria-hidden="true" className="h-3 w-3 shrink-0" />
+      <Flag aria-hidden="true" className="h-3 w-3 shrink-0" />
       <span className="truncate">{text}</span>
     </span>
   );
