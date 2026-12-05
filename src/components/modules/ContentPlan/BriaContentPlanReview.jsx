@@ -60,7 +60,7 @@ const scrollAnimationDuration = 420;
 
 const authConfig = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
 
-const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem }) => {
+const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, focus = null }) => {
   // Cerrado por defecto (Rodny, 25 de septiembre de 2026): el panel se abre al
   // pulsarlo, o solo cuando hay algo que la persona tiene que ver (un fallo o
   // el resultado de un reintento suyo).
@@ -106,6 +106,24 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem }) => {
   );
   const findings = result?.review?.findings || [];
   const isPending = ['PENDING', 'RUNNING'].includes(result?.meta?.state);
+  // La parrilla muestra los hallazgos en cada pieza; `focus` es el hallazgo al que la pieza pide llegar.
+  const panelRef = useRef(null);
+  useEffect(() => { onFindings?.(result?.review?.findings || []); }, [result, onFindings]);
+  useEffect(() => {
+    if (!focus?.id) return undefined;
+    setIsExpanded(true);
+    const timer = window.setTimeout(() => {
+      const card = panelRef.current?.querySelector(`[data-finding-id="${focus.id}"]`) || panelRef.current;
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [focus]);
+  // Revisión automática: mientras espera, se mira cada minuto si Bria ya pasó.
+  useEffect(() => {
+    if (result?.meta?.state !== 'PENDING') return undefined;
+    const timer = window.setInterval(() => loadReview({ silent: true }), 60000);
+    return () => window.clearInterval(timer);
+  }, [loadReview, result?.meta?.state]);
   const coverageUi = getBriaReviewCoverageUi(result?.review, result?.meta);
 
   const updateRailControls = useCallback(() => {
@@ -256,6 +274,7 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem }) => {
 
   return (
     <section
+      ref={panelRef}
       aria-busy={isReviewing || result?.meta?.state === 'RUNNING'}
       className="overflow-hidden rounded-3xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950"
     >
@@ -329,7 +348,7 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem }) => {
               <span>
                 {result?.meta?.state === 'RUNNING'
                   ? 'Bria está actualizando la revisión compartida.'
-                  : 'Hay cambios pendientes de revisión. Pulsa «Revisar parrilla» cuando quieras que Bria los analice.'}
+                  : 'Hay cambios pendientes de revisión. Bria los revisa sola cuando la parrilla lleva unos minutos sin cambios; si la necesitas ya, pulsa «Revisar parrilla».'}
                 {coverageUi.progress && <span className="mt-1 block">{coverageUi.progress}</span>}
               </span>
             </div>
@@ -430,7 +449,7 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem }) => {
                       const sources = (finding.evidenceIds || []).map((id) => evidenceById.get(id)).filter(Boolean);
                       const verificationUi = getFindingVerificationUi(finding, result?.meta);
                       return (
-                        <article data-bria-finding-card key={finding.id || finding.fingerprint} className="relative flex w-[84vw] max-w-sm shrink-0 snap-start flex-col rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4 sm:w-[360px] dark:border-zinc-800 dark:bg-zinc-900">
+                        <article data-bria-finding-card data-finding-id={finding.id} key={finding.id || finding.fingerprint} className="relative flex w-[84vw] max-w-sm shrink-0 snap-start flex-col rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4 sm:w-[360px] dark:border-zinc-800 dark:bg-zinc-900">
                           <button type="button" disabled={actingId === finding.id} onClick={() => { setDismissFinding(finding); setDismissReason(dismissReasons[0]); setCustomReason(''); }} className="absolute right-3 top-3 min-h-11 rounded-xl px-2.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-60 dark:text-destructive dark:hover:bg-destructive/15">
                             Descartar
                           </button>

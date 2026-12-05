@@ -129,22 +129,38 @@ test('discard reason and explanation use block layout so vertical field spacing 
   assert.match(dialog, /space-y-5 p-6/);
 });
 
-test('the scheduled review cycle only archives stale findings and never scans the AI queue', async () => {
-  const { initBriaContentPlanReviewScheduler } = await import('../src/services/briaContentPlanReviewScheduler.js');
-  const calls = [];
-  const db = {
-    contentPlan: {
-      findMany: async () => { throw new Error('The scheduler must not scan reviews'); },
-      updateMany: async () => { calls.push('plans'); return { count: 1 }; }
-    },
-    contentPlanReviewFinding: {
-      updateMany: async () => { calls.push('findings'); return { count: 1 }; }
-    }
-  };
+test('the scheduled cycle reviews a plan on its own once it has been quiet, and only archives when switched off', async () => {
+  const { initBriaContentPlanReviewScheduler, automaticReviewSettings, BRIA_REVIEW_AUTO_QUIET_MS } = await import('../src/services/briaContentPlanReviewScheduler.js');
+  assert.deepEqual(automaticReviewSettings({}), { enabled: true, quietMs: BRIA_REVIEW_AUTO_QUIET_MS });
+  assert.deepEqual(automaticReviewSettings({ BRIA_REVIEW_AUTO: 'off', BRIA_REVIEW_AUTO_QUIET_MIN: '30' }), { enabled: false, quietMs: 30 * 60 * 1000 });
   const timer = () => ({ unref() {} });
-  const scheduler = initBriaContentPlanReviewScheduler({
-    db, setTimeoutFn: timer, setIntervalFn: timer, logger: { info() {}, error() {} }
+  const queries = [];
+  const db = (scan) => ({
+    contentPlan: {
+      findMany: async (query) => { if (!scan) throw new Error('Switched off, the scheduler must not scan reviews'); queries.push(query); return []; },
+      updateMany: async () => ({ count: 1 })
+    },
+    contentPlanReviewFinding: { updateMany: async () => ({ count: 1 }) }
   });
-  assert.deepEqual(await scheduler.run(), { findings: 1, plans: 1 });
-  assert.deepEqual(calls, ['findings', 'plans']);
+  const on = initBriaContentPlanReviewScheduler({ db: db(true), settings: { enabled: true, quietMs: 600000 }, setTimeoutFn: timer, setIntervalFn: timer, logger: { info() {}, error() {} } });
+  assert.deepEqual(await on.run(), []);
+  const after = Date.now();
+  const pending = queries[0].where.OR[0];
+  assert.equal(queries[0].take, 1, 'one plan per minute, so a backlog never bursts');
+  assert.ok(after - pending.briaReviewRequestedAt.lte.getTime() >= 600000, 'waits for the plan to be quiet');
+  assert.ok(pending.briaReviewRequestedAt.gte instanceof Date, 'an old backlog is not rescued on its own');
+  const off = initBriaContentPlanReviewScheduler({ db: db(false), settings: { enabled: false, quietMs: 600000 }, setTimeoutFn: timer, setIntervalFn: timer, logger: { info() {}, error() {} } });
+  assert.deepEqual(await off.run(), { findings: 1, plans: 1 });
+});
+
+test('the findings of Bria are shown on the piece itself: list, calendar and editor', async () => {
+  const detail = await read('src/components/modules/ContentPlanDetail.jsx');
+  const piece = await read('src/components/modules/ContentPlan/PieceBriaFindings.jsx');
+  const panel = await read('src/components/modules/ContentPlan/BriaContentPlanReview.jsx');
+  assert.equal((detail.match(/<PieceFindingMark /g) || []).length, 2, 'rail and calendar');
+  assert.match(detail, /<PieceBriaFindings findings=\{briaFindings\}/);
+  assert.match(detail, /onFindings=\{setBriaFindings\}/);
+  assert.match(piece, /\['OPEN', 'VERIFYING'\]/, 'only live findings reach the piece');
+  assert.match(piece, /min-h-11/, 'the way to the panel is a full-size target');
+  assert.match(panel, /data-finding-id=\{finding\.id\}/);
 });

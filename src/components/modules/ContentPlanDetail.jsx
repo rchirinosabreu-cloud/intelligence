@@ -1,5 +1,5 @@
 import Select from '@/components/ui/Select';
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -38,6 +38,7 @@ import SocialPublishingPanel from '@/components/modules/ContentPlan/SocialPublis
 import { pieceAccountLabel } from '@/lib/socialPublishing';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import BriaContentPlanReview from '@/components/modules/ContentPlan/BriaContentPlanReview';
+import PieceBriaFindings, { PieceFindingMark, findingsByItem } from '@/components/modules/ContentPlan/PieceBriaFindings';
 import PlanPeriodSelector from '@/components/modules/ContentPlan/PlanPeriodSelector';
 import PieceStatusBadge from '@/components/modules/ContentPlan/PieceStatusBadge';
 import { pieceStatusPresentation } from '@/components/modules/ContentPlan/pieceStatusPresentation';
@@ -193,7 +194,7 @@ const shortPieceDate = (value) => (value
  * había forma de ver el mes como mes. Ahora el mes vive aquí y a la derecha se edita una sola pieza.
  * El punto magenta marca lo que todavía no tiene pieza final, que es lo que suele frenar una entrega.
  */
-const PlanPieceRail = ({ items, selectedId, onSelect, onAdd, accounts = [] }) => (
+const PlanPieceRail = ({ items, selectedId, onSelect, onAdd, accounts = [], findings = null }) => (
   /* El tope de alto va **aquí**, no en el contenedor: un `h-full` no resuelve contra un `max-height`
      del padre, así que el carril crecía a su tamaño natural, la lista nunca activaba su scroll y
      «Nueva pieza» quedaba cortado abajo en pantallas bajas (Rodny, 29 de septiembre de 2026). */
@@ -230,6 +231,7 @@ const PlanPieceRail = ({ items, selectedId, onSelect, onAdd, accounts = [] }) =>
                 {item.format} · {shortPieceDate(item.publishDate)}
               </span>
               <PieceStatusBadge item={item} className="mt-1" />
+              <PieceFindingMark findings={findings?.get(item.id)} className="ml-1 mt-1" />
             </span>
           </button>
         );
@@ -256,7 +258,7 @@ const PlanPieceRail = ({ items, selectedId, onSelect, onAdd, accounts = [] }) =>
  * dos formas de mirar el mismo mes, no dos sitios distintos.
  */
 const CALENDAR_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const PlanCalendar = ({ items, year, month, cycle = null, onOpenPiece, onAdd, accounts = [] }) => {
+const PlanCalendar = ({ items, year, month, cycle = null, onOpenPiece, onAdd, accounts = [], findings = null }) => {
   // Una parrilla con día de corte pinta su período, del 15 de noviembre al 14 de diciembre, no el mes del calendario.
   const cycleWeeks = cycle?.mixed ? buildCycleGrid(cycle.start, cycle.end) : [];
   const weeks = cycleWeeks.length ? cycleWeeks : buildMonthGrid(year, month);
@@ -302,6 +304,7 @@ const PlanCalendar = ({ items, year, month, cycle = null, onOpenPiece, onAdd, ac
                       {piece.objective}
                     </span>
                     <PieceStatusBadge item={piece} className="max-w-full px-0 text-xs" />
+                    <PieceFindingMark findings={findings?.get(piece.id)} />
                   </button>
                 ))}
 
@@ -419,6 +422,8 @@ const ContentItemCard = ({
   isCoverBusy = false,
   onDriveLink,
   directUploadPercent,
+  briaFindings = [],
+  onOpenBriaReview,
   socialAccounts = [],
   onSchedulePublication,
   onCancelPublication,
@@ -515,6 +520,8 @@ const ContentItemCard = ({
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
+
+        <PieceBriaFindings findings={briaFindings} onOpenReview={onOpenBriaReview} />
 
         <div className="flex flex-wrap items-start gap-4">
           <div className="flex w-36 flex-col gap-1.5">
@@ -1023,6 +1030,10 @@ const ContentPlanDetail = () => {
   const [editingItemId, setEditingItemId] = useState(null);
   const [dispatchItemId, setDispatchItemId] = useState(null);
   const [showInternalNotes, setShowInternalNotes] = useState(false);
+  // Los hallazgos de Bria los carga su panel; aquí se reparten por pieza para verlos en la lista, el calendario y la ficha.
+  const [briaFindings, setBriaFindings] = useState([]);
+  const [briaFocus, setBriaFocus] = useState(null);
+  const findingsOfItems = useMemo(() => findingsByItem(briaFindings), [briaFindings]);
   const [newPlanInternalNote, setNewPlanInternalNote] = useState('');
   const [newlyCreatedItemId, setNewlyCreatedItemId] = useState(null);
   // `null` mientras no haya una subida directa en curso; un número entre 0 y 99 mientras la hay.
@@ -1769,6 +1780,8 @@ const ContentPlanDetail = () => {
         planId={currentPlanId}
         planUpdatedAt={plan.updatedAt}
         onOpenItem={(id) => { scrolledForRef.current = null; selectPiece(id, { view: 'editor' }); }}
+        onFindings={setBriaFindings}
+        focus={briaFocus}
       />
 
       {/* Internal Notes Panel */}
@@ -1867,6 +1880,7 @@ const ContentPlanDetail = () => {
             onOpenPiece={(id) => selectPiece(id, { view: 'editor' })}
             onAdd={handleAddItem}
             accounts={plan?.client?.socialAccounts || []}
+            findings={findingsOfItems}
           />
         ) : orderedPlanItems.length > 0 ? (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[312px_minmax(0,1fr)] lg:items-start">
@@ -1877,6 +1891,7 @@ const ContentPlanDetail = () => {
                 onSelect={selectPiece}
                 onAdd={handleAddItem}
                 accounts={plan?.client?.socialAccounts || []}
+                findings={findingsOfItems}
               />
             </div>
 
@@ -1905,6 +1920,8 @@ const ContentPlanDetail = () => {
                 isCoverBusy={coverMutation.isPending || coverRemoveMutation.isPending}
                 onDriveLink={setDriveLinkItemId}
                 directUploadPercent={finalAssetUploadMutation.variables?.itemId === selectedItem.id ? directUploadPercent : null}
+                briaFindings={findingsOfItems.get(selectedItem.id)}
+                onOpenBriaReview={(finding) => setBriaFocus({ id: finding.id, at: Date.now() })}
                 socialAccounts={plan?.client?.socialAccounts || []}
                 onSchedulePublication={(itemId, accountIds, extra = {}) => schedulePublicationMutation.mutate({ itemId, accountIds, tiktokOptions: extra.tiktokOptions || null })}
                 onChangeSocialPages={(itemId, pageIds) => socialPagesMutation.mutate({ itemId, pageIds })}
