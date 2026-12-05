@@ -431,7 +431,7 @@ const ContentItemCard = ({
   const latestTask = item.tasks?.[0];
 
   return (
-    <div ref={itemRef} id={`item-${item.id}`} data-piece-widgets className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:items-start">
+    <div ref={itemRef} id={`item-${item.id}`} data-piece-widgets className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       {/* La pieza por widgets, cada uno con un solo tema (Rodny, 5 de diciembre de 2026). */}
       <div className={`${WIDGET} xl:col-span-2 ${isEditing ? 'border-brand-cyan/40' : isDevuelto ? 'border-destructive/30' : ''}`}>
         <div className="flex flex-wrap items-center gap-3">
@@ -498,9 +498,9 @@ const ContentItemCard = ({
 
       <div className="flex min-w-0 flex-col gap-4">
         <PieceBriaFindings findings={briaFindings} planId={item.planId} canFix={item.status !== 'PUBLICADO'} />
-        <section aria-label="Textos" className={WIDGET}>
+        <section aria-label="Textos" className={`${WIDGET} flex flex-col xl:flex-1`}>
           <h4 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">Textos</h4>
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:flex-1">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor={`guion-${item.id}`} className={FIELD_LABEL}>Guion</label>
@@ -517,10 +517,10 @@ const ContentItemCard = ({
                   if (e.target.value !== item.copyText) onUpdate({ id: item.id, copyText: e.target.value });
                 }}
                 placeholder="Escribe el guion aquí…"
-                className="min-h-[260px] max-h-[320px] overflow-y-auto w-full rounded-xl border border-zinc-200 bg-white p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
+                className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 overflow-y-auto w-full rounded-xl border border-zinc-200 bg-white p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
               />
             ) : (
-              <div id={`guion-${item.id}`} className="min-h-[260px] max-h-[320px] min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
+              <div id={`guion-${item.id}`} className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
                 {item.copyText || <span className="italic text-zinc-400">Sin guion…</span>}
               </div>
             )}
@@ -541,10 +541,10 @@ const ContentItemCard = ({
                   if (e.target.value !== item.captionText) onUpdate({ id: item.id, captionText: e.target.value });
                 }}
                 placeholder="Escribe el texto que se va a publicar…"
-                className="min-h-[260px] max-h-[320px] overflow-y-auto w-full rounded-xl border-[1.5px] border-brand-cyan/30 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:bg-brand-cyan/5"
+                className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 overflow-y-auto w-full rounded-xl border-[1.5px] border-brand-cyan/30 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:bg-brand-cyan/5"
               />
             ) : (
-              <div id={`texto-${item.id}`} className="min-h-[260px] max-h-[320px] min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border-[1.5px] border-brand-cyan/20 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-brand-cyan/5 dark:text-zinc-300">
+              <div id={`texto-${item.id}`} className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border-[1.5px] border-brand-cyan/20 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-brand-cyan/5 dark:text-zinc-300">
                 {item.captionText || <span className="italic text-zinc-400">Sin texto de publicación…</span>}
               </div>
             )}
@@ -553,6 +553,31 @@ const ContentItemCard = ({
 
         <PieceTextHistory itemId={item.id} planId={item.planId} stamp={item.updatedAt} canRestore={item.status !== 'PUBLICADO'} />
         </section>
+        {/* La nota interna tiene su propia banda, a todo el ancho (Rodny, 25 de septiembre de 2026).
+            Estaba metida en la franja de la ficha con alto fijo, así que una nota larga se salía por
+            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. */}
+        <div>
+          <div className="rounded-3xl border border-brand-yellow/50 bg-brand-yellow/[0.08] p-5 dark:bg-brand-yellow/[0.08]">
+            <label htmlFor={`nota-${item.id}`} className="mb-2 block text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+              Nota interna
+            </label>
+            {isEditing ? (
+              <AutoResizeTextarea
+                id={`nota-${item.id}`}
+                defaultValue={item.internalNotes}
+                onBlur={(e) => {
+                  if (e.target.value !== item.internalNotes) onUpdate({ id: item.id, internalNotes: e.target.value });
+                }}
+                placeholder="Instrucciones para el equipo…"
+                className="min-h-[72px] max-h-[132px] w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3.5 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
+              />
+            ) : (
+              <p className="max-h-[132px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+                {item.internalNotes || <span className="text-zinc-400">Sin notas internas.</span>}
+              </p>
+            )}
+          </div>
+        </div>
         {item.comments && <div className={WIDGET}><FeedbackHistory comments={item.comments} /></div>}
       </div>
 
@@ -769,7 +794,7 @@ const ContentItemCard = ({
             />
           )}
         </section>
-        <section aria-label="Recursos de producción" className={`${WIDGET} grid grid-cols-1 gap-4`}>
+        <section aria-label="Recursos de producción" className={`${WIDGET} grid grid-cols-1 content-start gap-4 xl:flex-1`}>
           <div className="flex min-w-0 flex-col gap-2">
             <span className={FIELD_LABEL}>Referencias</span>
             <MultiLinkInput
@@ -790,31 +815,6 @@ const ContentItemCard = ({
             />
           </div>
         </section>
-        {/* La nota interna tiene su propia banda, a todo el ancho (Rodny, 25 de septiembre de 2026).
-            Estaba metida en la franja de la ficha con alto fijo, así que una nota larga se salía por
-            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. */}
-        <div>
-          <div className="rounded-3xl border border-brand-yellow/50 bg-brand-yellow/[0.08] p-5 dark:bg-brand-yellow/[0.08]">
-            <label htmlFor={`nota-${item.id}`} className="mb-2 block text-sm font-semibold text-zinc-700 dark:text-zinc-200">
-              Nota interna
-            </label>
-            {isEditing ? (
-              <AutoResizeTextarea
-                id={`nota-${item.id}`}
-                defaultValue={item.internalNotes}
-                onBlur={(e) => {
-                  if (e.target.value !== item.internalNotes) onUpdate({ id: item.id, internalNotes: e.target.value });
-                }}
-                placeholder="Instrucciones para el equipo…"
-                className="min-h-[72px] max-h-[132px] w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3.5 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
-              />
-            ) : (
-              <p className="max-h-[132px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-                {item.internalNotes || <span className="text-zinc-400">Sin notas internas.</span>}
-              </p>
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );
