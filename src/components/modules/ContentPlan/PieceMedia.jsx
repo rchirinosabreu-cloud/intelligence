@@ -173,12 +173,16 @@ export const CoverField = ({ item, isEditing, onUpload, onRemove, isBusy }) => {
   );
 };
 
+// Las acciones de una miniatura: 44 px al tacto, discretas con ratón (Rodny, 5 de diciembre de 2026: «los iconos de ver y
+// descargar son muy grandes aún»).
+const ASSET_ACTION = 'grid h-11 w-11 place-items-center rounded-lg bg-zinc-800/70 text-white backdrop-blur-sm transition hover:bg-zinc-900 sm:h-7 sm:w-7 sm:rounded-md dark:bg-zinc-950/70 dark:hover:bg-zinc-900';
+
 const FinalAssetTile = ({
   item, asset, isEditing, onDelete, isDeleting, position = null, total = 1,
   canDrag = false, isDragged = false, isDragActive = false, isSaving = false,
-  onDragStart, onDragOver, onDragEnd, onKeyMove, assetUrls, onOpenAsset
+  onDragStart, onDragOver, onDragEnd, onKeyMove, assetUrls, onOpenAsset,
+  mediaOpen = false, setMediaOpen = () => {}, onStep, place
 }) => {
-  const [mediaOpen, setMediaOpen] = useState(false);
   const eyeRef = useRef(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
@@ -237,7 +241,7 @@ const FinalAssetTile = ({
             allowFullScreen
             loading="lazy"
           />
-        ) : (isImage || isVideo) ? <FinalMediaPreview sourceUrl={sourceUrl} name={downloadName} isVideo={isVideo} streamable={!customUrls} open={mediaOpen} onOpenChange={setMediaOpen} triggerRef={eyeRef}
+        ) : (isImage || isVideo) ? <FinalMediaPreview sourceUrl={sourceUrl} name={downloadName} isVideo={isVideo} streamable={!customUrls} open={mediaOpen} onOpenChange={setMediaOpen} triggerRef={eyeRef} onStep={onStep} place={place}
           onDownload={downloadUrl ? download : undefined} downloading={downloading} downloadError={downloadError} /> : onOpenAsset ? (
           <button type="button" onClick={() => onOpenAsset(asset)} aria-label={`Ver ${asset.name || 'archivo'}`} className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-sm text-zinc-600 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/5">
             <FileText className="h-8 w-8" />{asset.mimeType === 'application/pdf' ? 'PDF' : 'Archivo'}
@@ -278,10 +282,10 @@ const FinalAssetTile = ({
 
       <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
         {(isImage || isVideo) && <button ref={eyeRef} type="button" onClick={() => setMediaOpen(true)} aria-label={`Ver ${downloadName}`} title="Ver completo"
-          className="grid h-11 w-11 place-items-center rounded-lg bg-zinc-800/80 text-white backdrop-blur-sm transition hover:bg-zinc-900 dark:bg-zinc-950/80 dark:hover:bg-zinc-900"><Eye className="h-4 w-4" /></button>}
+          className={ASSET_ACTION}><Eye className="h-3.5 w-3.5" /></button>}
         {/* La descarga nativa del blob usa su UUID. Este botón conserva el nombre subido. */}
         {downloadUrl && <button type="button" onClick={download} disabled={downloading} aria-label={`Descargar ${downloadName}`} title={`Descargar ${downloadName}`}
-          className="grid h-11 w-11 place-items-center rounded-lg bg-zinc-800/80 text-white backdrop-blur-sm transition hover:bg-zinc-900 disabled:opacity-50 dark:bg-zinc-950/80 dark:hover:bg-zinc-900">
+          className={`${ASSET_ACTION} disabled:opacity-50`}>
           {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
         </button>}
         {drive && (
@@ -350,6 +354,8 @@ export const FinalAssetGrid = ({ item, finalAssets, isEditing, reorderable = isE
   const [dragId, setDragId] = useState(null);
   const [preview, setPreview] = useState(null);
   const [saving, setSaving] = useState(null);
+  // Un solo visor abierto a la vez, para pasar de un archivo a otro con las flechas sin cerrarlo.
+  const [viewingId, setViewingId] = useState(null);
 
   const ids = finalAssets.map(asset => asset.id);
   const canReorder = reorderable && ids.length > 1 && typeof onReorder === 'function';
@@ -443,6 +449,8 @@ export const FinalAssetGrid = ({ item, finalAssets, isEditing, reorderable = isE
     >
       {shown.map((asset, position) => {
         const canDrag = canReorder && !saving;
+        const viewable = shown.filter(other => !driveAssetUrls(other) && /^(image|video)\//.test(other.mimeType || ''));
+        const at = viewable.findIndex(other => other.id === asset.id);
         return (
           <FinalAssetTile
             key={asset.id}
@@ -450,6 +458,10 @@ export const FinalAssetGrid = ({ item, finalAssets, isEditing, reorderable = isE
             asset={asset}
             assetUrls={assetUrls}
             onOpenAsset={onOpenAsset}
+            mediaOpen={viewingId === asset.id}
+            setMediaOpen={(value) => setViewingId(value ? asset.id : null)}
+            onStep={viewable.length > 1 && at >= 0 ? (direction) => setViewingId(viewable[(at + direction + viewable.length) % viewable.length].id) : undefined}
+            place={viewable.length > 1 && at >= 0 ? `${at + 1} de ${viewable.length}` : null}
             isEditing={isEditing}
             onDelete={onDelete}
             isDeleting={isDeleting}
