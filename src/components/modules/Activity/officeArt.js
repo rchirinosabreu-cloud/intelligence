@@ -31,6 +31,8 @@ import focoOscuroBase from '@/assets/activity-office/foco-oscuro.png';
 import focoOscuroFront from '@/assets/activity-office/foco-oscuro-frente.png';
 import produccionOscuroBase from '@/assets/activity-office/produccion-oscuro.png';
 import produccionOscuroFront from '@/assets/activity-office/produccion-oscuro-frente.png';
+import planoDia from '@/assets/activity-office/plano-dia.png';
+import planoNoche from '@/assets/activity-office/plano-noche.png';
 import layout from '@/assets/activity-office/puestos.json';
 
 export const officeLayout = layout;
@@ -44,10 +46,11 @@ export const officeArt = {
   fuera: { dia: { base: fueraDiaBase, front: fueraDiaFront }, noche: { base: fueraNocheBase, front: fueraNocheFront } },
 };
 
-// Dónde va cada sala en el plano completo (en píxeles del dibujo): un edificio de 600 × 360.
-export const OFFICE_PLAN = { width: 600, height: 360, rooms: {
-  central: { x: 0, y: 0 }, juntas: { x: 384, y: 0 }, foco: { x: 384, y: 120 },
-  produccion: { x: 0, y: 240 }, permiso: { x: 216, y: 240 }, fuera: { x: 384, y: 240 },
+// El plano completo (en píxeles del dibujo): un piso continuo de 960 × 540 con las salas abiertas a los pasillos,
+// la sala de estar y, a la derecha, el jardín. `plano-*.png` es el piso; cada sala se dibuja encima en su sitio.
+export const OFFICE_PLAN = { width: 960, height: 540, art: { dia: planoDia, noche: planoNoche }, rooms: {
+  central: { x: 36, y: 40 }, juntas: { x: 456, y: 40 }, foco: { x: 456, y: 206 },
+  produccion: { x: 36, y: 340 }, fuera: { x: 720, y: 0 }, permiso: { x: 720, y: 300 },
 } };
 
 /** Alto de una persona de pie, en píxeles del dibujo. */

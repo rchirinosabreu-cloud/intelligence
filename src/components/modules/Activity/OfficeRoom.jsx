@@ -28,10 +28,7 @@ function Person({ member, seat, room, scale, office, compact, active, isSelf, on
   const presence = activityPresence(member, office);
   const hasPixel = Object.hasOwn(pixelPoseSheets, member.pixelAvatarKey);
   const size = Math.max(22, Math.round((hasPixel ? OFFICE_AVATAR_HEIGHT : 30) * scale));
-  // Quien está detrás de un escritorio se para un poco más abajo: el mueble le tapa las piernas y su nombre va
-  // en el frente del escritorio, como una placa. Quien está de pie lleva el nombre a los pies.
   const left = `${(seat.x / room.width) * 100}%`, top = `${(seat.y / room.height) * 100}%`;
-  const labelTop = `${((seat.y + (seat.front ? 1 : 9)) / room.height) * 100}%`;
   const handlePointerEnter = () => { if (ref.current) onEnter(member, ref.current.getBoundingClientRect()); };
   const lit = office.night && member.place !== 'fuera' && member.place !== 'permiso';
   return <>
@@ -40,24 +37,23 @@ function Person({ member, seat, room, scale, office, compact, active, isSelf, on
     <button ref={ref} type="button" data-office-person={member.id} data-office-place={member.place}
       aria-label={`${member.name}: ${presence}`}
       onPointerEnter={handlePointerEnter} onPointerLeave={onLeave} onFocus={handlePointerEnter} onBlur={onLeave} onClick={handlePointerEnter}
-      className={cn('absolute rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring', !hasPixel && 'rounded-full', member.place === 'fuera' && !office.open && 'opacity-80')}
-      style={{ left, top, transform: 'translate(-50%, -100%)', zIndex: seat.front ? 30 + Math.round(seat.y / 4) : 10 }}>
+      className={cn('absolute rounded-md outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring', active && 'scale-110', !hasPixel && 'rounded-full', member.place === 'fuera' && !office.open && 'opacity-80')}
+      style={{ left, top, translate: '-50% -100%', transformOrigin: 'bottom', zIndex: seat.front ? 30 + Math.round(seat.y / 4) : 10 }}>
       <RunnerAvatar person={member} size={size} title="" />
     </button>
+    {/* El nombre flota sobre la cabeza en una píldora oscura, como en Gather. */}
     <span aria-hidden="true" data-office-label
-      className={cn('pointer-events-none absolute flex max-w-[9rem] items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-px text-xs font-medium shadow-sm transition-opacity',
-        isSelf ? 'border-brand-cyan bg-brand-cyan text-white' : 'border-zinc-200 bg-white/95 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-100',
+      className={cn('pointer-events-none absolute flex max-w-[9rem] items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-px text-xs font-medium shadow-sm transition-opacity',
+        isSelf ? 'bg-brand-cyan-deep text-white' : 'bg-zinc-900/90 text-white',
         compact && !active ? 'opacity-0' : 'opacity-100')}
-      style={{ left, top: labelTop, transform: 'translateX(-50%)', zIndex: active ? 95 : 60 }}>
+      style={{ left, top, transform: `translate(-50%, calc(-100% - ${size + 2}px))`, zIndex: active ? 95 : 60 }}>
       <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', isSelf ? 'bg-white' : presenceDot(presence))} />
       <span className="truncate">{isSelf ? 'Tú' : firstName(member.name)}</span>
     </span>
-    {active && <span aria-hidden="true" className="pointer-events-none absolute h-0 w-0 border-x-4 border-t-[6px] border-x-transparent border-t-brand-cyan"
-      style={{ left, top, transform: `translate(-50%, calc(-100% - ${size + 2}px))`, zIndex: 96 }} />}
   </>;
 }
 
-export default function OfficeRoom({ place, seated = [], extra = [], office, icon: Icon, activeId, selfId, onEnter, onLeave, className, style }) {
+export default function OfficeRoom({ place, seated = [], extra = [], office, icon: Icon, activeId, selfId, onEnter, onLeave, pillAbove = false, className, style }) {
   const room = officeLayout[place];
   const count = seated.length + extra.length;
   const rooms = officeArt[place];
@@ -86,7 +82,7 @@ export default function OfficeRoom({ place, seated = [], extra = [], office, ico
           active={activeId === member.id} isSelf={selfId === member.id} onEnter={onEnter} onLeave={onLeave} />
       ))}
       <img src={art.front} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{ zIndex: 20 }} />
-      <div className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[calc(100%-0.75rem)] items-center gap-1.5 rounded-full border border-zinc-200 bg-white/95 px-2 py-0.5 text-xs font-medium text-zinc-700 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200" style={{ zIndex: 70 }}>
+      <div className={cn('pointer-events-none absolute flex max-w-[calc(100%-0.75rem)] items-center gap-1.5 rounded-full border border-zinc-200 bg-white/95 px-2 py-0.5 text-xs font-medium text-zinc-700 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200', pillAbove ? 'bottom-full left-0 mb-2' : 'left-1.5 top-1.5')} style={{ zIndex: 70 }}>
         {Icon && <Icon className={cn('h-3.5 w-3.5 shrink-0', closedOffice ? 'text-brand-yellow-deep dark:text-brand-yellow' : 'text-zinc-400')} />}
         <span className="truncate">{name}</span>
         <span className="rounded-full bg-zinc-100 px-1.5 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{count}</span>

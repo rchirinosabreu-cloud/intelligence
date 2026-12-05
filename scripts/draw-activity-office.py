@@ -16,18 +16,18 @@ from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'activity-office')
 T = 24
-INK = (43, 34, 51, 255)
-WALL_CAP = (59, 51, 80, 255)
-WALL_CAP_LIGHT = (84, 74, 110, 255)
-WALL_FACE = (240, 229, 208, 255)
-WALL_FACE_SHADE = (224, 209, 184, 255)
-BASEBOARD = (176, 144, 112, 255)
+INK = (86, 82, 118, 255)
+WALL_CAP = (132, 134, 178, 255)
+WALL_CAP_LIGHT = (164, 166, 204, 255)
+WALL_FACE = (222, 224, 242, 255)
+WALL_FACE_SHADE = (208, 210, 234, 255)
+BASEBOARD = (182, 184, 216, 255)
 WOOD = [(222, 170, 112, 255), (214, 160, 102, 255), (228, 178, 122, 255)]
 WOOD_SEAM = (186, 132, 82, 255)
-DESK_TOP = (240, 214, 172, 255)
-DESK_TOP_LIGHT = (250, 230, 196, 255)
-DESK_FACE = (190, 146, 100, 255)
-DESK_FACE_DARK = (160, 118, 78, 255)
+DESK_TOP = (250, 250, 253, 255)
+DESK_TOP_LIGHT = (255, 255, 255, 255)
+DESK_FACE = (212, 216, 232, 255)
+DESK_FACE_DARK = (190, 194, 214, 255)
 CYAN = (0, 155, 191, 255)
 GREEN = (49, 170, 138, 255)
 MAGENTA = (168, 17, 140, 255)
@@ -50,7 +50,7 @@ def shade(color, factor):
 class Scene:
     def __init__(self, name, tiles_w, tiles_h, seed):
         self.name = name
-        self.w, self.h = tiles_w * T, tiles_h * T
+        self.w, self.h = int(tiles_w * T), int(tiles_h * T)
         self.base = Image.new('RGBA', (self.w, self.h), (0, 0, 0, 0))
         self.front = Image.new('RGBA', (self.w, self.h), (0, 0, 0, 0))
         self.lights = []      # (capa, función) que se pinta después de oscurecer: pantallas, lámparas, ventanas
@@ -69,8 +69,9 @@ class Scene:
     def rect(self, x, y, w, h, fill, outline=None):
         self.d.rectangle([x, y, x + w - 1, y + h - 1], fill=fill, outline=outline)
 
-    def box(self, x, y, w, h, fill, ink=INK):
-        """Rectángulo con contorno y esquinas recortadas, como los avatares."""
+    def box(self, x, y, w, h, fill, ink=None):
+        """Rectángulo con contorno suave (un tono más oscuro del relleno) y esquinas recortadas."""
+        ink = ink or shade(fill, 0.62)
         d = self.d
         d.rectangle([x + 1, y, x + w - 2, y + h - 1], fill=ink)
         d.rectangle([x, y + 1, x + w - 1, y + h - 2], fill=ink)
@@ -90,63 +91,43 @@ class Scene:
 
 # ---------- suelos y paredes ----------
 
-def floor_wood(s, x0, y0, x1, y1):
-    for row, y in enumerate(range(y0, y1, 8)):
-        tone = WOOD[row % 3]
-        s.rect(x0, y, x1 - x0, min(8, y1 - y), tone)
-        s.rect(x0, y, x1 - x0, 1, WOOD_SEAM if row else tone)
-        offset = (row * 19) % 40
-        for x in range(x0 + offset, x1, 40):
-            s.rect(x, y, 1, min(8, y1 - y), WOOD_SEAM)
-        for _ in range(max(1, (x1 - x0) // 60)):
-            gx = s.rng.randrange(x0, max(x0 + 1, x1 - 6))
-            s.rect(gx, y + 3 + s.rng.randrange(3), s.rng.randrange(3, 7), 1, shade(tone, 0.95))
+def floor_wood(s, x0, y0, x1, y1, a=(240, 244, 252, 255), b=(228, 234, 247, 255)):
+    """Baldosa clara en damero, como el piso de una oficina abierta."""
+    for y in range(y0, y1, 12):
+        for x in range(x0, x1, 12):
+            s.rect(x, y, min(12, x1 - x), min(12, y1 - y), a if ((x - x0) // 12 + (y - y0) // 12) % 2 == 0 else b)
 
 
 def floor_carpet(s, x0, y0, x1, y1, color):
     s.rect(x0, y0, x1 - x0, y1 - y0, color)
-    dark, light = shade(color, 0.93), shade(color, 1.06)
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            if (x + y * 3) % 7 == 0:
-                s.px(x, y, dark)
-            elif (x * 5 + y) % 11 == 0:
-                s.px(x, y, light)
+    light = shade(color, 1.04)
+    for y in range(y0 + 6, y1, 12):
+        s.rect(x0, y, x1 - x0, 1, light)
 
 
-def floor_concrete(s, x0, y0, x1, y1, color=(118, 122, 136, 255)):
+def floor_concrete(s, x0, y0, x1, y1, color=(214, 216, 226, 255)):
     s.rect(x0, y0, x1 - x0, y1 - y0, color)
     for y in range(y0, y1, T):
-        s.rect(x0, y, x1 - x0, 1, shade(color, 0.9))
+        s.rect(x0, y, x1 - x0, 1, shade(color, 0.95))
     for x in range(x0, x1, T):
-        s.rect(x, y0, 1, y1 - y0, shade(color, 0.9))
-    for _ in range((x1 - x0) * (y1 - y0) // 90):
-        s.px(s.rng.randrange(x0, x1), s.rng.randrange(y0, y1), shade(color, s.rng.choice([0.92, 1.07])))
+        s.rect(x, y0, 1, y1 - y0, shade(color, 0.95))
 
 
 def walls(s, face=WALL_FACE, top=30, door=None):
-    """Pared de fondo con zócalo, muros laterales y muro de abajo con puerta opcional (x, ancho)."""
+    """Sala abierta: pared de fondo con zócalo y dos muros bajos a los lados; el frente da al pasillo."""
     w, h = s.w, s.h
     s.rect(0, 0, w, top, face)
-    s.rect(0, top - 9, w, 5, WALL_FACE_SHADE if face == WALL_FACE else shade(face, 0.93))
-    s.rect(0, top - 4, w, 4, BASEBOARD)
-    s.rect(0, top - 4, w, 1, shade(BASEBOARD, 0.8))
-    s.rect(0, top, w, 2, (0, 0, 0, 40))
+    s.rect(0, top - 8, w, 4, shade(face, 0.95))
+    s.rect(0, top - 4, w, 4, shade(face, 0.86))
+    s.rect(0, top, w, 2, (0, 0, 0, 22))
     s.rect(0, 0, w, 5, WALL_CAP)
     s.rect(0, 4, w, 1, WALL_CAP_LIGHT)
-    for x in (0, w - 5):
-        s.rect(x, 0, 5, h, WALL_CAP)
-    s.rect(4, 5, 1, h - 10, WALL_CAP_LIGHT)
-    s.rect(w - 5, 5, 1, h - 10, WALL_CAP_LIGHT)
-    s.rect(0, h - 5, w, 5, WALL_CAP)
-    s.rect(5, h - 5, w - 10, 1, WALL_CAP_LIGHT)
-    if door:
-        dx, dw = door
-        s.rect(dx, h - 5, dw, 5, (150, 108, 70, 255))
-        s.rect(dx, h - 5, 1, 5, INK)
-        s.rect(dx + dw - 1, h - 5, 1, 5, INK)
-        s.rect(dx + 3, h - 12, dw - 6, 6, (88, 96, 112, 255))
-        s.rect(dx + 4, h - 11, dw - 8, 4, (110, 118, 134, 255))
+    for x in (0, w - 3):
+        s.rect(x, 0, 3, h, WALL_CAP)
+    s.rect(2, 5, 1, h - 5, WALL_CAP_LIGHT)
+    s.rect(w - 3, 5, 1, h - 5, WALL_CAP_LIGHT)
+    s.rect(0, h - 2, 3, 2, shade(WALL_CAP, 0.85))
+    s.rect(w - 3, h - 2, 3, 2, shade(WALL_CAP, 0.85))
 
 
 def window(s, x, y=8, w=30, h=14):
@@ -443,11 +424,11 @@ def partition(s, x, y, w, color):
 # ---------- exteriores ----------
 
 def grass(s, x0, y0, x1, y1):
-    base = (126, 196, 112, 255)
+    base = (168, 218, 150, 255)
     s.rect(x0, y0, x1 - x0, y1 - y0, base)
-    for _ in range((x1 - x0) * (y1 - y0) // 28):
+    for _ in range((x1 - x0) * (y1 - y0) // 60):
         x, y = s.rng.randrange(x0, x1), s.rng.randrange(y0, y1)
-        c = s.rng.choice([shade(base, 0.9), shade(base, 1.08), shade(base, 0.84)])
+        c = s.rng.choice([shade(base, 0.94), shade(base, 1.05)])
         s.px(x, y, c)
         if s.rng.random() < 0.4:
             s.px(x + 1, y - 1, c)
@@ -480,7 +461,7 @@ def tree(s, x, y, r=15):
 
 def bench(s, x, y, w=40):
     s.rect(x + 2, y + 14, w - 4, 2, (0, 0, 0, 50))
-    s.box(x, y, w, 8, (176, 124, 80, 255))
+    s.box(x, y, w, 8, (214, 170, 122, 255))
     s.rect(x + 1, y + 1, w - 2, 2, (204, 152, 104, 255))
     s.rect(x + 1, y + 4, w - 2, 1, INK)
     s.box(x + 1, y + 7, w - 2, 5, (190, 138, 92, 255))
@@ -552,15 +533,15 @@ def lounger(s, x, y, color):
 
 def room_central():
     s = Scene('central', 16, 10, 11)
-    floor_wood(s, 5, 30, s.w - 5, s.h - 5)
-    walls(s, door=(s.w // 2 - 14, 28))
+    floor_wood(s, 3, 30, s.w - 3, s.h)
+    walls(s)
     for x in (22, 110, 244, 332):
         window(s, x)
     whiteboard(s, 166, 7, 52, 17)
     clock(s, 70)
     frame_art(s, 290, 9, 16, 12, [CORAL, YELLOW, CYAN])
     bookshelf(s, 8, 4, 12, 26)
-    rug(s, 150, 208, 84, 20, (64, 150, 170, 255), (240, 229, 208, 255))
+    rug(s, 150, 208, 84, 20, (120, 196, 214, 255), WHITE)
     seats = []
     for row in range(3):
         y = 56 + row * 56
@@ -578,8 +559,8 @@ def room_central():
 
 def room_juntas():
     s = Scene('juntas', 9, 5, 22)
-    floor_carpet(s, 5, 30, s.w - 5, s.h - 5, (92, 132, 168, 255))
-    walls(s, face=(232, 236, 240, 255), door=(18, 26))
+    floor_carpet(s, 3, 30, s.w - 3, s.h, (178, 180, 232, 255))
+    walls(s)
     tv(s, s.w // 2 - 22)
     frame_art(s, 18, 9, 16, 12, [CYAN, GREEN, YELLOW])
     frame_art(s, s.w - 34, 9, 16, 12, [CORAL, MAGENTA, YELLOW])
@@ -598,8 +579,8 @@ def room_juntas():
 
 def room_foco():
     s = Scene('foco', 9, 5, 33)
-    floor_carpet(s, 5, 30, s.w - 5, s.h - 5, (70, 126, 118, 255))
-    walls(s, face=(226, 232, 226, 255), door=(s.w - 46, 26))
+    floor_carpet(s, 3, 30, s.w - 3, s.h, (196, 230, 218, 255))
+    walls(s)
     window(s, 20)
     window(s, s.w - 52)
     frame_art(s, s.w // 2 - 20, 8, 40, 14, [GREEN, CYAN, (226, 232, 226, 255), YELLOW, GREEN])
@@ -608,16 +589,16 @@ def room_foco():
         for col in range(3):
             x = 22 + col * 62
             y = 50 + row * 36
-            partition(s, x - 3, y - 14, 52, [(60, 98, 112, 255), (88, 78, 120, 255), (112, 84, 72, 255)][col])
-            desk(s, x, y, 46, lamp=True, color=(232, 222, 204, 255))
+            partition(s, x - 3, y - 14, 52, [(120, 170, 190, 255), (150, 146, 206, 255), (240, 170, 150, 255)][col])
+            desk(s, x, y, 46, lamp=True)
             seats.append({'x': x + 23, 'y': y + 8})
     return s, seats, []
 
 
 def room_produccion():
     s = Scene('produccion', 9, 5, 44)
-    floor_concrete(s, 5, 30, s.w - 5, s.h - 5)
-    walls(s, face=(70, 72, 90, 255), door=(18, 26))
+    floor_concrete(s, 3, 30, s.w - 3, s.h)
+    walls(s, face=(120, 124, 156, 255))
     # Ciclorama: el papel baja de la pared y sigue por el piso.
     cx, cw = 58, 100
     s.box(cx - 3, 5, cw + 6, 5, METAL)
@@ -646,70 +627,105 @@ def room_produccion():
 
 
 def room_permiso():
-    s = Scene('permiso', 7, 5, 55)
-    sand = (244, 224, 172, 255)
-    s.rect(0, 0, s.w, s.h, sand)
-    for _ in range(s.w * s.h // 26):
-        s.px(s.rng.randrange(s.w), s.rng.randrange(30, s.h), s.rng.choice([shade(sand, 0.93), shade(sand, 1.04), shade(sand, 0.88)]))
-    sea = (64, 178, 214, 255)
-    s.rect(0, 0, s.w, 24, sea)
-    s.rect(0, 0, s.w, 8, shade(sea, 0.86))
-    for y, off in ((11, 0), (17, 9)):
-        for x in range(off, s.w, 22):
-            s.rect(x, y, 9, 1, (190, 232, 244, 255))
-    for x in range(0, s.w, 6):
-        s.rect(x, 24 + (x // 6) % 2, 6, 3, WHITE)
-    s.rect(0, 27, s.w, 2, shade(sand, 0.9))
-    s.d.rectangle([0, 0, s.w - 1, s.h - 1], outline=shade(sand, 0.72))
-    umbrella(s, 40, 76, CORAL)
-    lounger(s, 50, 78, CYAN)
-    umbrella(s, 126, 70, YELLOW)
-    lounger(s, 96, 96, CORAL)
-    palm(s, 150, 112)
-    # Maleta y balón: se fue de viaje.
-    s.box(12, 98, 14, 12, MAGENTA)
-    s.rect(16, 95, 6, 3, INK)
-    s.rect(13, 103, 12, 1, shade(MAGENTA, 0.7))
-    s.d.ellipse([84, 44, 94, 54], fill=INK)
-    s.d.ellipse([85, 45, 93, 53], fill=WHITE)
-    s.d.pieslice([85, 45, 93, 53], 0, 120, fill=CORAL)
-    s.d.pieslice([85, 45, 93, 53], 180, 300, fill=CYAN)
-    seats = [{'x': 24, 'y': 70, 'front': True}, {'x': 76, 'y': 74, 'front': True}, {'x': 110, 'y': 60, 'front': True},
-             {'x': 36, 'y': 112, 'front': True}, {'x': 78, 'y': 114, 'front': True}, {'x': 122, 'y': 112, 'front': True}]
+    """Terraza de vacaciones al final del jardín: quien está de permiso descansa bajo una sombrilla."""
+    s = Scene('permiso', 10, 10, 55)
+    grass(s, 0, 0, s.w, s.h)
+    sand = (246, 230, 184, 255)
+    s.d.rounded_rectangle([14, 30, s.w - 15, s.h - 16], radius=26, fill=shade(sand, 0.9))
+    s.d.rounded_rectangle([15, 31, s.w - 16, s.h - 17], radius=25, fill=sand)
+    for _ in range(160):
+        s.px(s.rng.randrange(24, s.w - 24), s.rng.randrange(40, s.h - 26), shade(sand, s.rng.choice([0.94, 1.03])))
+    umbrella(s, 62, 112, CORAL)
+    lounger(s, 74, 116, CYAN)
+    umbrella(s, 170, 104, YELLOW)
+    lounger(s, 140, 178, CORAL)
+    palm(s, 204, 206)
+    tree(s, 22, 28, 11)
+    s.box(34, 180, 14, 12, MAGENTA)
+    s.rect(38, 177, 6, 3, INK)
+    s.d.ellipse([118, 74, 128, 84], fill=shade(WHITE, 0.6))
+    s.d.ellipse([119, 75, 127, 83], fill=WHITE)
+    s.d.pieslice([119, 75, 127, 83], 0, 120, fill=CORAL)
+    s.d.pieslice([119, 75, 127, 83], 180, 300, fill=CYAN)
+    flowers(s, 8, 120, CORAL)
+    flowers(s, 226, 60, YELLOW)
+    seats = [{'x': 40, 'y': 108, 'front': True}, {'x': 116, 'y': 122, 'front': True}, {'x': 150, 'y': 96, 'front': True},
+             {'x': 70, 'y': 172, 'front': True}, {'x': 118, 'y': 204, 'front': True}, {'x': 180, 'y': 160, 'front': True}]
     return s, seats, []
 
 
 def room_fuera():
-    s = Scene('fuera', 9, 5, 66)
+    """El jardín de la entrada: aquí está quien no está en la oficina."""
+    s = Scene('fuera', 10, 12.5, 66)
     grass(s, 0, 0, s.w, s.h)
-    path(s, 0, 70, s.w, 96)
-    path(s, 96, 0, 122, 70)
-    # La entrada de la oficina, arriba: de ahí sale el camino.
-    s.box(84, 0, 50, 14, WALL_CAP)
-    s.rect(98, 2, 22, 12, (150, 108, 70, 255))
-    s.rect(108, 2, 1, 12, INK)
-    s.rect(100, 4, 6, 5, (150, 214, 240, 255))
-    s.rect(111, 4, 6, 5, (150, 214, 240, 255))
-
-    def door(d):
-        d.rectangle([100, 4, 105, 8], fill=(255, 226, 150, 255))
-        d.rectangle([111, 4, 116, 8], fill=(255, 226, 150, 255))
-    s.light(door)
-    tree(s, 24, 46)
-    tree(s, 190, 50, 16)
-    tree(s, 60, 28, 11)
-    bench(s, 140, 50)
-    streetlamp(s, 80, 68)
-    streetlamp(s, 172, 116)
-    flowers(s, 12, 60, CORAL)
-    flowers(s, 150, 30, YELLOW)
-    flowers(s, 200, 104, MAGENTA)
-    flowers(s, 44, 106, WHITE)
-    s.d.rectangle([0, 0, s.w - 1, s.h - 1], outline=(86, 150, 84, 255))
-    seats = [{'x': 18 + i * 26, 'y': 92, 'front': True} for i in range(8)]
-    seats += [{'x': 30 + i * 28, 'y': 116, 'front': True} for i in range(5)]
-    seats += [{'x': 150, 'y': 64, 'front': True}, {'x': 170, 'y': 64, 'front': True}]
+    path(s, 0, 150, s.w, 178)
+    path(s, 150, 178, 178, s.h)
+    tree(s, 34, 60, 17)
+    tree(s, 206, 70, 16)
+    tree(s, 120, 40, 12)
+    tree(s, 60, 276, 14)
+    tree(s, 214, 250, 13)
+    bench(s, 60, 110)
+    bench(s, 150, 110)
+    streetlamp(s, 126, 148)
+    streetlamp(s, 200, 232)
+    flowers(s, 14, 104, CORAL)
+    flowers(s, 176, 34, YELLOW)
+    flowers(s, 100, 250, MAGENTA)
+    flowers(s, 20, 220, WHITE)
+    seats = [{'x': 24 + i * 32, 'y': 172, 'front': True} for i in range(7)]
+    seats += [{'x': 40 + i * 32, 'y': 214, 'front': True} for i in range(4)]
+    seats += [{'x': 80, 'y': 124, 'front': True}, {'x': 170, 'y': 124, 'front': True}, {'x': 30, 'y': 262, 'front': True}, {'x': 110, 'y': 286, 'front': True}]
     return s, seats, []
+
+
+def plan_background():
+    """El piso continuo de la oficina: pasillos, la sala de estar, la entrada y la pared de vidrio al jardín."""
+    s = Scene('plano', 40, 22.5, 77)
+    floor = (248, 238, 220, 255)
+    s.rect(0, 0, s.w, s.h, floor)
+    for y in range(0, s.h, 24):
+        s.rect(0, y, 720, 1, shade(floor, 0.97))
+    for x in range(0, 720, 24):
+        s.rect(x, 0, 1, s.h, shade(floor, 0.97))
+    grass(s, 720, 0, s.w, s.h)
+    # Borde del edificio y pared de vidrio con puerta al jardín.
+    s.rect(0, 0, 720, 4, WALL_CAP)
+    s.rect(0, 0, 4, s.h, WALL_CAP)
+    s.rect(0, s.h - 4, 720, 4, WALL_CAP)
+    s.rect(714, 0, 6, s.h, WALL_CAP)
+    for y in range(8, s.h - 8, 40):
+        s.rect(715, y, 4, 30, (190, 226, 244, 255))
+    s.rect(714, 150, 6, 30, floor)
+    s.rect(330, s.h - 4, 44, 4, (190, 226, 244, 255))
+    rug(s, 334, s.h - 22, 36, 14, (120, 196, 214, 255), WHITE)
+    # Sala de estar.
+    rug(s, 330, 368, 150, 96, (250, 214, 206, 255), WHITE)
+    sofa(s, 352, 350, 60, CORAL)
+    sofa(s, 420, 350, 44, (120, 196, 214, 255))
+    s.box(376, 404, 54, 22, DESK_TOP)
+    s.rect(377, 405, 52, 2, WHITE)
+    s.box(386, 409, 8, 6, YELLOW)
+    s.box(404, 410, 14, 9, METAL_LIGHT)
+    stool(s, 350, 420, YELLOW)
+    stool(s, 456, 420, GREEN)
+    plant(s, 322, 372, big=True)
+    plant(s, 492, 372, big=True)
+    # Mesa de ping-pong y cocina.
+    s.rect(548, 388, 92, 3, (0, 0, 0, 30))
+    s.box(544, 340, 100, 48, (84, 170, 140, 255))
+    s.rect(546, 363, 96, 1, WHITE)
+    s.rect(593, 338, 2, 52, WHITE)
+    s.rect(545, 341, 98, 1, WHITE)
+    s.rect(545, 386, 98, 1, WHITE)
+    coffee_counter(s, 548, 452, 60)
+    water_cooler(s, 630, 474)
+    plant(s, 690, 500, big=True)
+    plant(s, 20, 500, big=True)
+    plant(s, 438, 300)
+    bookshelf(s, 262, 476, 44, 26)
+    bench(s, 262, 300, 44)
+    return s
 
 
 # Salas que de noche y vacías se dibujan con la luz apagada.
@@ -783,14 +799,18 @@ def main():
     with open(os.path.join(OUT, 'puestos.json'), 'w') as fh:
         json.dump(layout, fh, indent=1)
         fh.write('\n')
+    plan = plan_background()
+    save(plan.base, os.path.join(OUT, 'plano-dia.png'))
+    night = darken(plan.base.copy())
+    save(night, os.path.join(OUT, 'plano-noche.png'))
     if '--hoja' in sys.argv:
-        sheet = Image.new('RGBA', (600 * 2 + 30, 370 * 2), (30, 30, 40, 255))
-        for col, light in enumerate(['dia', 'noche']):
-            spots = {'central': (0, 0), 'juntas': (384, 0), 'foco': (384, 120), 'produccion': (0, 240), 'permiso': (216, 240), 'fuera': (384, 240)}
+        spots = {'central': (36, 40), 'juntas': (456, 40), 'foco': (456, 190), 'produccion': (36, 340), 'fuera': (720, 0), 'permiso': (720, 300)}
+        sheet = Image.new('RGBA', (960, 1090), (30, 30, 40, 255))
+        for row, light in enumerate(['dia', 'noche']):
+            sheet.alpha_composite(Image.open(os.path.join(OUT, f'plano-{light}.png')), (0, row * 550))
             for name, (x, y) in spots.items():
                 for suffix in ('', '-frente'):
-                    im = Image.open(os.path.join(OUT, f'{name}-{light}{suffix}.png'))
-                    sheet.alpha_composite(im, (x + col * 630, y))
+                    sheet.alpha_composite(Image.open(os.path.join(OUT, f'{name}-{light}{suffix}.png')), (x, y + row * 550))
         sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save('/tmp/look/office.png')
 
 

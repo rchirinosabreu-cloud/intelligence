@@ -15,8 +15,8 @@ import OfficeRoom, { presenceDot } from './OfficeRoom';
 import { OFFICE_PLAN, officeLayout } from './officeArt';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 
-// Oficina virtual (Rodny, 5 de diciembre de 2026: «algo como lo que hace gather»): un edificio en pixel art visto
-// desde arriba, con una sala por estado y cada persona en su puesto con su avatar de la liga. Fuera del horario
+// Oficina virtual (Rodny, 5 de diciembre de 2026: «algo como lo que hace gather»): un solo piso en pixel art visto
+// desde arriba, con pasillos y una sala abierta por estado y cada persona en su puesto con su avatar de la liga. Fuera del horario
 // (8:00 a 17:00, días hábiles) la gente está «Fuera de oficina» y quien tiene el cronómetro corriendo se queda en
 // la oficina, que de noche se dibuja a oscuras. Quién va en cada sala lo decide el servidor (`place`).
 
@@ -25,8 +25,6 @@ const getAuthHeaders = () => ({
 });
 
 const ROOM_ICONS = { central: Monitor, juntas: Lock, foco: Zap, produccion: Video, permiso: User, fuera: LogOut };
-/** Colores del muro que enmarca el edificio, de día y de noche (los mismos del dibujo). */
-const FRAME = { dia: '#3b3350', noche: '#1a1c47' };
 /** Desde este ancho el edificio se ve entero; por debajo las salas se apilan a todo el ancho. */
 const PLAN_MIN_WIDTH = 640;
 const SEATS = Object.fromEntries(Object.entries(officeLayout).map(([place, room]) => [place, room.seats]));
@@ -174,27 +172,28 @@ const ActivityMap = () => {
         </button>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <div ref={frameRef} data-office-frame={asPlan ? 'plano' : 'apilado'} className="overflow-hidden rounded-2xl p-1.5 shadow-sm sm:p-2" style={{ backgroundColor: FRAME[light] }}>
+      <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <div ref={frameRef} data-office-frame={asPlan ? 'plano' : 'apilado'} className={cn(asPlan && 'overflow-hidden rounded-2xl border border-zinc-200 shadow-sm dark:border-zinc-800')}>
           {frameWidth > 0 && (asPlan ? (
             <div className="relative w-full" style={{ aspectRatio: `${OFFICE_PLAN.width} / ${OFFICE_PLAN.height}` }}>
+              <img src={OFFICE_PLAN.art[light]} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none [image-rendering:pixelated]" />
               {OFFICE_PLACES.map(place => (
-                <OfficeRoom key={place} {...roomProps(place)} className="!absolute" style={{
+                <OfficeRoom key={place} {...roomProps(place)} pillAbove={place !== 'fuera' && place !== 'permiso'} className="!absolute" style={{
                   left: `${(OFFICE_PLAN.rooms[place].x / OFFICE_PLAN.width) * 100}%`, top: `${(OFFICE_PLAN.rooms[place].y / OFFICE_PLAN.height) * 100}%`,
                   width: `${(officeLayout[place].width / OFFICE_PLAN.width) * 100}%`,
                 }} />
               ))}
             </div>
           ) : (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-3">
               {/* Apiladas, las salas vacías no ocupan pantalla: solo la oficina central se queda siempre. */}
-              {OFFICE_PLACES.filter(place => place === 'central' || rooms[place].seated.length + rooms[place].extra.length > 0).map(place => <OfficeRoom key={place} {...roomProps(place)} className="w-full" />)}
+              {OFFICE_PLACES.filter(place => place === 'central' || rooms[place].seated.length + rooms[place].extra.length > 0).map(place => <OfficeRoom key={place} {...roomProps(place)} className="w-full overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800" />)}
             </div>
           ))}
         </div>
 
-        <aside data-office-people aria-label="Quién está en cada sala" className="rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 xl:max-h-[calc(100vh-13rem)] xl:overflow-y-auto">
-          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
+        <aside data-office-people aria-label="Quién está en cada sala" className="rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 2xl:max-h-[calc(100vh-13rem)] 2xl:overflow-y-auto">
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-1">
             {OFFICE_PLACES.map(place => {
               const people = [...rooms[place].seated.map(row => row.member), ...rooms[place].extra];
               if (!people.length) return null;
