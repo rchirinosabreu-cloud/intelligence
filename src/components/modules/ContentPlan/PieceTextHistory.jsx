@@ -51,7 +51,7 @@ const PieceTextHistory = ({ itemId, planId, stamp, canRestore = true }) => {
   };
 
   return (
-    <section data-piece-text-history aria-label="Historial de textos de la pieza" className="border-t border-zinc-100 px-6 py-4 dark:border-white/5">
+    <section data-piece-text-history aria-label="Historial de textos de la pieza" className="-mx-5 -mb-5 mt-4 border-t border-zinc-100 px-5 py-3 dark:border-white/5">
       <Button type="button" variant="ghost" aria-expanded={open} onClick={() => setOpen((value) => !value)} className={`${ACTION} -ml-3`}>
         {open ? 'Ocultar el historial de textos' : 'Ver el historial de textos'}
       </Button>

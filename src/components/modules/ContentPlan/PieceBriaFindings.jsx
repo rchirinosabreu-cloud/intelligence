@@ -125,7 +125,7 @@ const PieceBriaFindings = ({ findings = [], planId, canFix = true }) => {
   const critical = findings.some((finding) => finding.severity === 'CRITICAL');
   return (
     <section data-piece-findings aria-label="Lo que Bria encontró en esta pieza"
-      className={`rounded-2xl border p-4 ${critical ? 'border-destructive/30 bg-destructive/5' : 'border-amber-200 bg-amber-50/60 dark:border-amber-900/50 dark:bg-amber-950/20'}`}>
+      className={`rounded-3xl border p-5 ${critical ? 'border-destructive/30 bg-destructive/5' : 'border-amber-200 bg-amber-50/60 dark:border-amber-900/50 dark:bg-amber-950/20'}`}>
       <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">
         Bria encontró {findings.length === 1 ? 'algo' : `${findings.length} cosas`} en esta pieza
       </h4>
