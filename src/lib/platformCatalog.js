@@ -278,6 +278,7 @@ export const PLATFORM_OPERATIONS = {
   'GET /content/plans/:id': { que: 'Una parrilla con sus piezas.' },
   'GET /content/plans/:id/bria-review': { que: 'La revisión de Bria de una parrilla: puntaje y hallazgos.' },
   'POST /content/plans/:id/bria-review': { que: 'Pide revisar la parrilla de nuevo.' },
+  'POST /content/plans/:id/bria-review/findings/:findingId/fix': { que: 'Bria propone el texto corregido del campo que falla en un hallazgo (objetivo, guion o texto de la publicación). No cambia la pieza: devuelve el antes y el después para que una persona lo aplique editando la pieza.' },
   'PATCH /content/plans/:id/bria-review/findings/:findingId': { que: 'Marca un hallazgo como corregido o descartado.', campos: 'action (resolve|dismiss), reason' },
   'GET /content/plans/:clientSlug/:month-:year': { que: 'La parrilla de un cliente por slug y periodo.' },
   'POST /content/plans': { que: 'Crea una parrilla (mejor con crear_parrilla, que pide responsable y objetivo).', campos: 'clientId, month, year, strategicObjectives' },

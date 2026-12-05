@@ -41,6 +41,7 @@ import {
   updateContentPlanReviewFinding
 } from '../../services/briaContentPlanReviewService.js';
 import { runContentPlanReviewJob } from '../../services/briaContentPlanReviewScheduler.js';
+import { proposeFindingFix } from '../../services/briaFindingFixService.js';
 import { createClientCriteriaRouter } from './clientCriteria.js';
 import { createExternalPlansRouter } from './externalPlans.js';
 import { uploadMemoryStorage } from '../../lib/uploadStorage.js';
@@ -192,6 +193,20 @@ router.patch('/plans/:id/bria-review/findings/:findingId', async (req, res) => {
   } catch (error) {
     console.error('[API] Failed to update Bria finding:', error.response?.data || error.message || error);
     return res.status(400).json({ error: error.message || 'No fue posible actualizar el hallazgo.' });
+  }
+});
+
+// «Corregir con Bria»: propone el texto corregido del campo que falla. No cambia nada: aplicar es editar la pieza.
+router.post('/plans/:id/bria-review/findings/:findingId/fix', async (req, res) => {
+  try {
+    return res.json(await proposeFindingFix({ planId: req.params.id, findingId: req.params.findingId }));
+  } catch (error) {
+    console.error('[API] Bria finding fix failed:', error.response?.data || error.message || error);
+    const status = [404, 409, 422].includes(error.status) ? error.status : Number(error.status) >= 400 && Number(error.status) < 500 ? 409 : 502;
+    return res.status(status).json({
+      error: status === 502 ? 'Bria no pudo proponer la corrección en este momento. Inténtalo de nuevo.' : error.message,
+      code: error.code || 'BRIA_FIX_FAILED'
+    });
   }
 });
 

@@ -502,7 +502,7 @@ const ContentItemCard = ({
           </button>
         </div>
 
-        <PieceBriaFindings findings={briaFindings} onOpenReview={onOpenBriaReview} />
+        <PieceBriaFindings findings={briaFindings} onOpenReview={onOpenBriaReview} planId={item.planId} canFix={item.status !== 'PUBLICADO'} />
 
         <div className="flex flex-wrap items-start gap-4">
           <div className="flex w-36 flex-col gap-1.5">

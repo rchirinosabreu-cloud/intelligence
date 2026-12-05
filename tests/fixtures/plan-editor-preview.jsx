@@ -276,6 +276,11 @@ axios.defaults.adapter = async (config) => {
     return ok(item || {});
   }
   // La revisión de Bria de la muestra: un hallazgo crítico y uno de atención en la primera pieza, uno en la tercera.
+  if (/\/bria-review\/findings\/[^/]+\/fix$/.test(url)) {
+    const before = items[0]?.copyText || '';
+    return ok({ findingId: 'f1', itemId: items[0]?.id, field: 'copyText', before, note: 'Cambié la promoción por tres pasos del cuidado diario, que es lo que pide el objetivo.',
+      text: 'Tu piel se cuida todos los días, no solo cuando molesta.\n\n1. Limpia con un jabón suave en la mañana y en la noche.\n2. Hidrata apenas salgas de la ducha.\n3. Protector solar siempre, aunque esté nublado.\n\nAgenda tu valoración y arma tu rutina con un especialista.' });
+  }
   if (url.includes('/bria-review')) {
     const finding = (n, itemId, severity, field, title, detail, recommendation) => ({ id: `f${n}`, fingerprint: `f${n}`, itemId, status: 'OPEN', category: 'ESTRATEGIA', severity, field, title, detail, recommendation, evidenceIds: [] });
     return ok({

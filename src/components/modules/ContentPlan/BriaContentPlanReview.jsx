@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import BriaClientCriteria from './BriaClientCriteria';
+import { REVIEW_REFRESH_EVENT } from './PieceBriaFindings';
 import BriaScoreDetails from './BriaScoreDetails';
 import {
   Dialog,
@@ -106,6 +107,13 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, 
   );
   const findings = result?.review?.findings || [];
   const isPending = ['PENDING', 'RUNNING'].includes(result?.meta?.state);
+  // «Corregir con Bria» aplica el texto desde la pieza y avisa aquí para que el hallazgo pase a verificación a la vista.
+  useEffect(() => {
+    const refresh = () => loadReview({ silent: true });
+    window.addEventListener(REVIEW_REFRESH_EVENT, refresh);
+    return () => window.removeEventListener(REVIEW_REFRESH_EVENT, refresh);
+  }, [loadReview]);
+
   // La parrilla muestra los hallazgos en cada pieza; `focus` es el hallazgo al que la pieza pide llegar.
   const panelRef = useRef(null);
   useEffect(() => { onFindings?.(result?.review?.findings || []); }, [result, onFindings]);

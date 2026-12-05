@@ -164,3 +164,17 @@ test('the findings of Bria are shown on the piece itself: list, calendar and edi
   assert.match(piece, /min-h-11/, 'the way to the panel is a full-size target');
   assert.match(panel, /data-finding-id=\{finding\.id\}/);
 });
+
+test('"Corregir con Bria" shows the proposal and only changes the piece when the person applies it', async () => {
+  const piece = await read('src/components/modules/ContentPlan/PieceBriaFindings.jsx');
+  const panel = await read('src/components/modules/ContentPlan/BriaContentPlanReview.jsx');
+  const detail = await read('src/components/modules/ContentPlanDetail.jsx');
+  assert.match(piece, /bria-review\/findings\/\$\{finding\.id\}\/fix/);
+  const apply = piece.slice(piece.indexOf('const apply'), piece.indexOf('return (', piece.indexOf('const apply')));
+  assert.ok(apply.indexOf('/items/') < apply.indexOf("action: 'MARK_CORRECTED'"), 'the text changes first, then the finding goes to verification');
+  assert.match(apply, /expectedPlanId: planId/);
+  assert.doesNotMatch(piece.slice(piece.indexOf('const propose'), piece.indexOf('const apply')), /axios\.patch/, 'proposing changes nothing');
+  assert.match(piece, /FIXABLE = new Set\(\['objective', 'copyText', 'captionText'\]\)/, 'never a date or a format');
+  assert.match(detail, /canFix=\{item\.status !== 'PUBLICADO'\}/);
+  assert.match(panel, /addEventListener\(REVIEW_REFRESH_EVENT/);
+});
