@@ -139,6 +139,7 @@ export const PLATFORM_OPERATIONS = {
   'GET /manager/observer-signals': { que: 'Las señales que Observer detectó en las fuentes.' },
   'POST /manager/observer-signals/sync': { que: 'Vuelve a escanear las fuentes.' },
   'PATCH /manager/observer-signals/:id': { que: 'Resuelve, descarta o archiva una señal.', campos: 'status, note' },
+  'GET /manager/overview': { que: 'El panorama de la dirección (solo administración): lo urgente de hoy, qué delegar y a quién, qué está detenido y esperando a quién, las decisiones pendientes, el semáforo de las cuentas, la carga del equipo, el recorrido de un cliente nuevo (prospectos, propuesta enviada, contrato y anticipo, arranque, en marcha) y qué cuentas no tienen Meta conectado o no tienen parrilla del mes.' },
   'GET /manager/decisions': { que: 'Las decisiones de la semana en Manager: lo que propuso la lectura de la mañana y lo que detectó el Observer esta semana, por urgencia, con lo ya respondido y lo que Bria aprendió a no mostrar.' },
   'GET /manager/decisions/pulse': { que: 'Si hay decisiones de Manager esperando respuesta (solo sus huellas, para el aviso del menú).' },
   'POST /manager/decisions/respond': { que: 'Responde una decisión de Manager: me encargo, descartar (con motivo) o más tarde (mañana, en 3 días o la próxima semana).', campos: 'source (LECTURA u OBSERVER), id, respuesta (HACER, DESCARTAR, MAS_TARDE), motivo (ESPERA_CLIENTE, YA_RESUELTO, NO_PRIORIDAD, INFO_INCORRECTA, OTRO), nota, hasta (MANANA, TRES_DIAS, PROXIMA_SEMANA)' },

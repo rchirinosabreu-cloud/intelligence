@@ -16,6 +16,8 @@ import PageHeader from '@/components/ui/PageHeader';
 import BriaMemoryPanel from './BriaMemoryPanel';
 import BriaObserverInbox from './BriaObserverInbox';
 import ManagerDecisions from './ManagerDecisions';
+import ManagerOverview from './ManagerOverview';
+import { useAuth } from '@/context/AuthContext';
 import ManagerMeetingTasks from './ManagerMeetingTasks';
 import TeamRhythmPanel from './TeamRhythmPanel';
 import { useNavigationSelection } from '@/hooks/useNavigationSelection';
@@ -25,7 +27,9 @@ const PERIODS = [7, 30, 90];
 // «Decisiones» reúne la lectura de Bria y el Observer (Rodny, 10 de noviembre de 2026). La bandeja del Observer sigue
 // abriéndose por enlace (?tab=observer) como historial y auditoría, pero ya no es una pestaña.
 // «Reuniones» (13 de noviembre de 2026) es la bandeja de los compromisos que Bria armó de cada minuta de Fireflies.
-const TABS = ['decisiones', 'reuniones', 'ritmo', 'memory', 'observer'];
+// «Panorama» (5 de diciembre de 2026) es la vista de quien dirige la agencia: solo administración la ve. Manager sigue
+// abriendo en Decisiones.
+const TABS = ['panorama', 'decisiones', 'reuniones', 'ritmo', 'memory', 'observer'];
 const MANAGER_HEADING = { title: 'Manager', description: 'Lo que Bria necesita que decidas, los pendientes de las reuniones, el ritmo del equipo y lo que Bria sabe de la agencia.' };
 
 const formatDuration = (milliseconds) => {
@@ -125,13 +129,16 @@ const QualityItem = ({ value, label, goodWhenZero = true }) => {
 
 export default function ManagerTaskAnalytics() {
   const [navigation, updateNavigation] = useNavigationSelection();
-  const activeTab = TABS.includes(navigation.get('tab')) ? navigation.get('tab') : 'decisiones';
+  const { currentUser } = useAuth();
+  const seesOverview = String(currentUser?.role || '').toUpperCase() === 'ADMIN';
+  const requestedTab = TABS.includes(navigation.get('tab')) ? navigation.get('tab') : 'decisiones';
+  const activeTab = requestedTab === 'panorama' && !seesOverview ? 'decisiones' : requestedTab;
   const rhythmView = navigation.get('rhythmView') === 'history' ? 'history' : 'week';
   const periodDays = PERIODS.includes(Number(navigation.get('days'))) ? Number(navigation.get('days')) : 30;
   const setActiveTab = tab => updateNavigation({ tab });
   const setRhythmView = rhythmView => updateNavigation({ rhythmView });
   const setPeriodDays = days => updateNavigation({ days });
-  usePageLabel(activeTab === 'ritmo' ? 'Manager · Ritmo' : activeTab === 'decisiones' ? 'Manager · Decisiones' : activeTab === 'reuniones' ? 'Manager · Reuniones' : 'Manager');
+  usePageLabel(activeTab === 'panorama' ? 'Manager · Panorama' : activeTab === 'ritmo' ? 'Manager · Ritmo' : activeTab === 'decisiones' ? 'Manager · Decisiones' : activeTab === 'reuniones' ? 'Manager · Reuniones' : 'Manager');
   const [analytics, setAnalytics] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -185,6 +192,19 @@ export default function ManagerTaskAnalytics() {
         <PageHeader title={MANAGER_HEADING.title} subtitle={MANAGER_HEADING.description} />
 
         <nav aria-label="Modos de Bria" className="flex items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-zinc-200 dark:border-zinc-800">
+          {seesOverview && <button
+            data-bria-tab="panorama"
+            type="button"
+            onClick={() => setActiveTab('panorama')}
+            aria-current={activeTab === 'panorama' ? 'page' : undefined}
+            className={cn(
+              'inline-flex min-h-11 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold',
+              activeTab === 'panorama' ? 'border-brand-cyan text-zinc-950 dark:text-white' : 'border-transparent text-zinc-500 dark:text-zinc-400'
+            )}
+          >
+            <Target className="h-4 w-4" />
+            Panorama
+          </button>}
           <button
             data-bria-tab="decisiones"
             type="button"
@@ -239,7 +259,7 @@ export default function ManagerTaskAnalytics() {
           </button>
         </nav>
 
-        {activeTab === 'decisiones' ? <ManagerDecisions /> : activeTab === 'reuniones' ? <ManagerMeetingTasks /> : activeTab === 'memory' ? <BriaMemoryPanel /> : activeTab === 'observer' ? <><div className="inline-flex items-center gap-2 rounded-full bg-brand-cyan/10 px-3 py-1.5 text-xs font-medium text-brand-cyan-deep dark:text-brand-cyan"><Eye className="h-3.5 w-3.5" />Observa y explica; no ejecuta acciones</div><BriaObserverInbox /></> : <>
+        {activeTab === 'panorama' ? <ManagerOverview /> : activeTab === 'decisiones' ? <ManagerDecisions /> : activeTab === 'reuniones' ? <ManagerMeetingTasks /> : activeTab === 'memory' ? <BriaMemoryPanel /> : activeTab === 'observer' ? <><div className="inline-flex items-center gap-2 rounded-full bg-brand-cyan/10 px-3 py-1.5 text-xs font-medium text-brand-cyan-deep dark:text-brand-cyan"><Eye className="h-3.5 w-3.5" />Observa y explica; no ejecuta acciones</div><BriaObserverInbox /></> : <>
         <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900 w-fit" aria-label="Lectura de Ritmo">
           {[['week', 'Esta semana'], ['history', 'Historial']].map(([value, label]) => <button key={value} type="button" aria-pressed={rhythmView === value} onClick={() => setRhythmView(value)} className={cn('min-h-11 rounded-lg px-4 text-sm font-medium', rhythmView === value ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50' : 'text-zinc-600 dark:text-zinc-400')}>{label}</button>)}

@@ -7,6 +7,8 @@ import { createManagerDecisionService } from '../src/services/managerDecisionSer
 import { createMeetingTaskInboxService } from '../src/services/meetingTaskInboxService.js';
 import { visibleReadingDecisions } from '../src/lib/dailyReading.js';
 import { resolveDecisionRef, scorecard } from '../src/lib/decisionLog.js';
+import { buildCeoOverview } from '../src/lib/ceoOverview.js';
+import { ceoPreviewInput, CEO_PREVIEW_NOW } from '../tests/fixtures/ceoOverviewPreviewData.js';
 
 // Laboratorio local de Manager → Decisiones (10 de noviembre de 2026). Corre el servicio real sobre memoria: sin .env,
 // sin base de datos, sin producción. Con `MANAGER_PREVIEW_DATA=<ruta a un JSON>` usa una copia exportada en solo lectura
@@ -128,6 +130,12 @@ export async function createManagerPreview({ port = 3120 } = {}) {
 
   const api = express();
   api.use(express.json());
+  // Manager → Panorama (5 de diciembre de 2026): la regla real sobre una agencia inventada. `?vacio` la muestra sin novedades.
+  api.get('/api/manager/overview', (req, res) => {
+    const input = ceoPreviewInput();
+    const calm = { ...input, clients: input.clients.map((client) => ({ ...client, metrics: { ...client.metrics, level: 'green', reasons: [], awaitingApproval: 0, returnedTasks: 0, overdueTasks: 0 } })), session: null, decisions: [], projects: [], flow: {}, connectedClientIds: input.clients.map((client) => client.id) };
+    res.json({ ...buildCeoOverview((req.headers.referer || '').includes('vacio') ? calm : input), failures: [], generatedAt: CEO_PREVIEW_NOW });
+  });
   api.get('/api/manager/decisions', async (_req, res) => res.json(await service.board(viewer)));
   api.get('/api/manager/decisions/pulse', async (_req, res) => res.json({ keys: [...(await service.pulse(viewer)).keys, ...(await inbox.pulse(viewer)).keys] }));
   api.get('/api/manager/meeting-tasks', async (_req, res) => res.json(await inbox.list(viewer)));

@@ -16,7 +16,7 @@ const catalog = readFileSync('src/lib/platformCatalog.js', 'utf8');
 const controller = readFileSync('src/controllers/taskController.js', 'utf8');
 
 test('Manager tiene la pestaña Reuniones, con su etiqueta de regreso y su componente', () => {
-  assert.match(manager, /const TABS = \['decisiones', 'reuniones', 'ritmo', 'memory', 'observer'\]/);
+  assert.match(manager, /const TABS = \['panorama', 'decisiones', 'reuniones', 'ritmo', 'memory', 'observer'\]/);
   assert.match(manager, /data-bria-tab="reuniones"/);
   assert.match(manager, /Manager · Reuniones/);
   assert.match(manager, /activeTab === 'reuniones' \? <ManagerMeetingTasks \/>/);

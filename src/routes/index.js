@@ -19,6 +19,7 @@ import * as teamRhythmController from '../controllers/teamRhythmController.js';
 import * as briaMemoryController from '../controllers/briaMemoryController.js';
 import * as briaObserverController from '../controllers/briaObserverController.js';
 import * as managerDecisionController from '../controllers/managerDecisionController.js';
+import * as ceoOverviewController from '../controllers/ceoOverviewController.js';
 import * as meetingTaskInboxController from '../controllers/meetingTaskInboxController.js';
 import * as commercialRequestController from '../controllers/commercialRequestController.js';
 import { authenticateToken, requireManagerRole, requireModulePermission } from '../middlewares/authMiddleware.js';
@@ -287,6 +288,14 @@ router.patch(
     requireModulePermission('manager'),
     requireManagerRole,
     briaObserverController.transition
+);
+// El panorama de la dirección: lo urgente, qué delegar, qué está detenido y el recorrido de un cliente nuevo. Solo lee;
+// el servicio lo limita a administración.
+router.get(
+    '/manager/overview',
+    requireModulePermission('manager'),
+    requireManagerRole,
+    ceoOverviewController.overview
 );
 // El tablero de decisiones: lectura de la mañana + Observer, con respuestas que aprenden.
 router.get(
