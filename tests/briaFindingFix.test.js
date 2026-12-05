@@ -42,3 +42,41 @@ test('lo que no se puede corregir se rechaza antes de llamar al modelo', async (
   await assert.rejects(proposeFindingFix({ planId: 'p1', findingId: 'f1', db: db({ f: null }), ai, governance: null }), (error) => error.status === 404);
   assert.equal(buildFixRequest({ finding: finding(), item: item(), plan: {} }).responseSchema.required.join(), 'text,note');
 });
+
+test('every real change of a text keeps how it was, and quick retouches by hand count as one change', async () => {
+  const { versionsOfChange, recordTextVersions, SAME_EDIT_MS } = await import('../src/services/contentItemTextVersions.js');
+  const previous = { id: 'i1', objective: 'Educar', copyText: 'Promo', captionText: 'Hola' };
+  assert.deepEqual(versionsOfChange(previous, { copyText: 'Promo', status: 'APROBADO', publishDate: new Date() }), [], 'same text or other fields leave nothing');
+  assert.deepEqual(versionsOfChange(previous, { copyText: 'Cuidado diario', captionText: 'Hola' }, { actorId: 'u1', source: 'BRIA' }),
+    [{ itemId: 'i1', field: 'copyText', text: 'Promo', changedById: 'u1', source: 'BRIA' }]);
+  assert.equal(versionsOfChange(previous, { objective: 'Vender' }, { source: 'CUALQUIERA' })[0].source, 'MANUAL');
+
+  const rows = [];
+  const tx = { contentItemTextVersion: {
+    findFirst: async ({ where }) => rows.filter((row) => row.itemId === where.itemId && row.field === where.field).at(-1) || null,
+    create: async ({ data }) => { rows.push(data); return data; }
+  } };
+  const t0 = new Date('2026-12-05T15:00:00.000Z');
+  await recordTextVersions(tx, previous, { copyText: 'A' }, { actorId: 'u1', now: t0 });
+  await recordTextVersions(tx, { ...previous, copyText: 'A' }, { copyText: 'AB' }, { actorId: 'u1', now: new Date(t0.getTime() + 60000) });
+  assert.equal(rows.length, 1, 'a retouch a minute later is the same edit');
+  await recordTextVersions(tx, { ...previous, copyText: 'AB' }, { copyText: 'Bria' }, { actorId: 'u1', source: 'BRIA', now: new Date(t0.getTime() + 120000) });
+  await recordTextVersions(tx, { ...previous, copyText: 'Bria' }, { copyText: 'C' }, { actorId: 'u2', now: new Date(t0.getTime() + 180000) });
+  await recordTextVersions(tx, { ...previous, copyText: 'C' }, { copyText: 'D' }, { actorId: 'u2', now: new Date(t0.getTime() + 180000 + SAME_EDIT_MS) });
+  assert.deepEqual(rows.map((row) => `${row.source}:${row.text}`), ['MANUAL:Promo', 'BRIA:AB', 'MANUAL:Bria', 'MANUAL:C']);
+});
+
+test('the history of texts is part of the piece: saved in the same transaction, listed and restorable', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  const service = await read('src/services/contentService.js');
+  assert.match(service, /await recordTextVersions\(tx, previousItem, safeData, \{ actorId, source: textSource \}\);\n\s+const item = await tx\.contentItem\.update/);
+  assert.match(service, /const \{ expectedPlanId, textSource, \.\.\.normalizedData \} = data;/, 'the source never reaches the piece columns');
+  const sql = await read('prisma/releases/0016-content-item-text-versions.sql');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\."ContentItemTextVersion"/);
+  assert.doesNotMatch(sql, /\b(DROP|DELETE FROM|ALTER)\b|^UPDATE/m, 'only adds a table');
+  const history = await read('src/components/modules/ContentPlan/PieceTextHistory.jsx');
+  assert.match(history, /textSource: 'RESTAURADA'/);
+  assert.match(await read('src/components/modules/ContentPlan/PieceBriaFindings.jsx'), /textSource: 'BRIA'/);
+  assert.match(await read('src/components/modules/ContentPlanDetail.jsx'), /<PieceTextHistory itemId=\{item\.id\}/);
+});

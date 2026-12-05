@@ -286,6 +286,7 @@ export const PLATFORM_OPERATIONS = {
   'POST /content/plans/:id/share-token': { que: 'El enlace público de la parrilla (siempre el mismo).' },
   'POST /content/plans/:id/realign': { que: 'Lleva a su parrilla las piezas de esta parrilla cuya fecha pertenece a otra según el día de corte del contrato. Conserva la fecha de cada pieza; devuelve las movidas y las que no se pudieron mover, con su motivo.' },
   'POST /content/plans/:id/request-revision': { que: 'Pide al cliente volver a revisar las piezas aprobadas con material nuevo.' },
+  'GET /content/items/:id/text-versions': { que: 'El historial de textos de una pieza: cómo estaba el objetivo, el guion o el texto de la publicación antes de cada cambio, quién lo cambió, cuándo y si fue a mano, por una corrección de Bria o al restaurar una versión.' },
   'POST /content/items/:id/request-revision': { que: 'Pide al cliente volver a revisar una pieza.' },
   'GET /content/items': { que: 'Las piezas de contenido.', campos: 'planId (consulta)' },
   'POST /content/items/:id/final-assets': { que: 'Sube fotos o videos como pieza final de una pieza; quedan al final del carrusel.', archivo: 'las fotos o videos, hasta 10' },

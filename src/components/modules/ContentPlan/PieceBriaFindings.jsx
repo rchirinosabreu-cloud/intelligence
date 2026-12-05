@@ -17,7 +17,7 @@ const TONE = {
   WARNING: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-200',
   INFO: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200'
 };
-const FIELD = { objective: 'Objetivo', format: 'Formato', copyText: 'Guion o copy', captionText: 'Texto de la publicación', publishDate: 'Fecha' };
+export const FIELD = { objective: 'Objetivo', format: 'Formato', copyText: 'Guion o copy', captionText: 'Texto de la publicación', publishDate: 'Fecha' };
 
 /** Los hallazgos vigentes de cada pieza, del más grave al más leve. */
 export const findingsByItem = (findings = []) => {
@@ -72,7 +72,7 @@ const FindingFix = ({ finding, planId, canFix }) => {
     setState('proposed');
   }, 'Bria no pudo proponer la corrección en este intento. Puedes corregirlo a mano.');
   const apply = () => run('applying', async () => {
-    await axios.patch(`${base}/items/${proposal.itemId}`, { [proposal.field]: proposal.text, expectedPlanId: planId }, auth());
+    await axios.patch(`${base}/items/${proposal.itemId}`, { [proposal.field]: proposal.text, expectedPlanId: planId, textSource: 'BRIA' }, auth());
     await axios.patch(`${base}/plans/${planId}/bria-review/findings/${finding.id}`, { action: 'MARK_CORRECTED' }, auth());
     queryClient.invalidateQueries({ queryKey: ['content-plan'] });
     window.dispatchEvent(new Event(REVIEW_REFRESH_EVENT));

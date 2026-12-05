@@ -41,6 +41,7 @@ import {
   updateContentPlanReviewFinding
 } from '../../services/briaContentPlanReviewService.js';
 import { runContentPlanReviewJob } from '../../services/briaContentPlanReviewScheduler.js';
+import { listTextVersions } from '../../services/contentItemTextVersions.js';
 import { proposeFindingFix } from '../../services/briaFindingFixService.js';
 import { createClientCriteriaRouter } from './clientCriteria.js';
 import { createExternalPlansRouter } from './externalPlans.js';
@@ -342,6 +343,17 @@ router.patch('/items/:id', async (req, res) => {
     console.error('[API] Error updating content item:', error);
     if (Number(error.status) >= 400 && Number(error.status) < 500) return res.status(error.status).json({ error: error.message });
     return res.status(500).json({ error: 'Failed to update content item', details: error.message });
+  }
+});
+
+// Historial de textos de la pieza: cómo estaba el objetivo, el guion o el texto de publicación antes de cada cambio.
+router.get('/items/:id/text-versions', async (req, res) => {
+  try {
+    return res.json(await listTextVersions(req.params.id));
+  } catch (error) {
+    if (error.status === 404) return res.status(404).json({ error: error.message });
+    console.error('[API] Error listing text versions:', error);
+    return res.status(500).json({ error: 'No fue posible leer el historial de la pieza.' });
   }
 });
 

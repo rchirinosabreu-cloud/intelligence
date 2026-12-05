@@ -1142,6 +1142,7 @@ model ContentItem {
   plan               ContentPlan                @relation(fields: [planId], references: [id], onDelete: Cascade)
   tasks              Task[]
   briaReviewFindings ContentPlanReviewFinding[]
+  textVersions       ContentItemTextVersion[]
 
   @@index([planId, deletedAt, publishDate])
   @@index([status, publishDate])
@@ -4009,4 +4010,19 @@ model SpecialProjectTask {
   project   SpecialProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
+}
+
+/// Historial de textos de la pieza (Rodny, 5 de diciembre de 2026). `text` es el texto **anterior** del campo:
+/// el vigente vive en la pieza. `source`: MANUAL, BRIA (corrección de Bria aplicada) o RESTAURADA.
+model ContentItemTextVersion {
+  id          String      @id @default(uuid())
+  itemId      String
+  field       String
+  text        String
+  source      String      @default("MANUAL")
+  changedById String?
+  createdAt   DateTime    @default(now())
+  item        ContentItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, createdAt])
 }

@@ -276,6 +276,10 @@ axios.defaults.adapter = async (config) => {
     return ok(item || {});
   }
   // La revisión de Bria de la muestra: un hallazgo crítico y uno de atención en la primera pieza, uno en la tercera.
+  if (url.endsWith('/text-versions')) return ok([
+    { id: 'v2', itemId: items[0]?.id, field: 'copyText', source: 'BRIA', changedByName: 'Kamila Torres', createdAt: '2026-09-20T15:20:00.000Z', text: 'ESCENA 1 — Exterior\nVOZ: “Aprovecha la promoción de septiembre en ENDOVA.”\n\nCIERRE\nTEXTO: “Agenda hoy.”' },
+    { id: 'v1', itemId: items[0]?.id, field: 'captionText', source: 'MANUAL', changedByName: 'Kamila Torres', createdAt: '2026-09-18T21:05:00.000Z', text: 'Un espacio pensado para ti. ✨' }
+  ]);
   if (/\/bria-review\/findings\/[^/]+\/fix$/.test(url)) {
     const before = items[0]?.copyText || '';
     return ok({ findingId: 'f1', itemId: items[0]?.id, field: 'copyText', before, note: 'Cambié la promoción por tres pasos del cuidado diario, que es lo que pide el objetivo.',

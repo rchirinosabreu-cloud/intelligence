@@ -78,3 +78,7 @@
 ## Corregir con Bria (5 de diciembre de 2026)
 
 Rodny: «¿y corregir no podría hacer que Bria lo haga automáticamente?». En la ficha de la pieza, cada hallazgo de objetivo, guion o texto de publicación tiene «Corregir con Bria». Bria propone el campo completo ya corregido (`src/services/briaFindingFixService.js`), la persona ve cómo está y cómo quedaría, y solo al pulsar «Aplicar a la pieza» cambia el texto y el hallazgo pasa a verificación. Bria nunca cambia sola un texto que ve el cliente. No corrige fechas ni formatos (son decisiones de calendario), ni hallazgos de la parrilla entera, ni piezas ya publicadas.
+
+## Historial de textos de la pieza (5 de diciembre de 2026)
+
+Rodny: «necesitamos manejar un historial de versiones para saber cómo estaba antes». Cada cambio del objetivo, el guion o el texto de publicación guarda el texto anterior en `ContentItemTextVersion` (quién, cuándo y si fue a mano, por una corrección de Bria o al restaurar), dentro de la misma transacción que edita la pieza (`src/services/contentItemTextVersions.js`). Los retoques a mano de la misma persona al mismo campo en 10 minutos cuentan como un solo cambio. En la ficha, «Ver el historial de textos» los lista y «Restaurar esta versión» vuelve a ponerlos, dejando guardado el que estaba. El historial empieza el día en que se publica: lo anterior no se puede reconstruir.

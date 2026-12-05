@@ -39,6 +39,7 @@ import { pieceAccountLabel } from '@/lib/socialPublishing';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import BriaContentPlanReview from '@/components/modules/ContentPlan/BriaContentPlanReview';
 import { parsePlanInternalNotes, serializePlanInternalNotes } from '@/lib/planInternalNotes';
+import PieceTextHistory from '@/components/modules/ContentPlan/PieceTextHistory';
 import PieceBriaFindings, { PieceFindingMark, findingsByItem } from '@/components/modules/ContentPlan/PieceBriaFindings';
 import PlanPeriodSelector from '@/components/modules/ContentPlan/PlanPeriodSelector';
 import PieceStatusBadge from '@/components/modules/ContentPlan/PieceStatusBadge';
@@ -665,6 +666,7 @@ const ContentItemCard = ({
           </div>
         </div>
 
+        <PieceTextHistory itemId={item.id} planId={item.planId} stamp={item.updatedAt} canRestore={item.status !== 'PUBLICADO'} />
         <section aria-label="Recursos de producción" className="grid min-w-0 grid-cols-1 items-start gap-5 border-t border-zinc-100 px-6 py-5 dark:border-white/5 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-2">
             <span className={FIELD_LABEL}>Referencias</span>

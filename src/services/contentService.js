@@ -27,6 +27,7 @@ import { communityOf, movePublicationTasks } from './planOwnerService.js';
 import { itemsNeedingRevisionRequest, shouldRequestRevisionOnNewAsset, REVIEWABLE_ITEM_STATUSES, PUBLISHED_REVIEW_MESSAGE } from '../lib/contentApproval.js';
 import { mutateContentDelivery, discardContentDeliveryObjects, CONTENT_FINAL_ASSET_DIRECT_MAX_BYTES } from './contentDeliveryService.js';
 import { retireContentTasks } from './contentTaskRetirementService.js';
+import { recordTextVersions } from './contentItemTextVersions.js';
 
 /** Lo que la pantalla ve de una publicación programada: nunca el token, que ni siquiera vive en esa fila. */
 const publicationSelect = {
@@ -741,7 +742,7 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
     const plan = (await prisma.contentItem.findUnique({ where: { id }, select: { plan: { select: { clientId: true, year: true, month: true, client: { select: { name: true } } } } } }))?.plan;
     await assertPlanNotSuspended(plan);
   }
-  const { expectedPlanId, ...normalizedData } = data;
+  const { expectedPlanId, textSource, ...normalizedData } = data;
 
   // Ensure publishDate is handled correctly
   if (Object.prototype.hasOwnProperty.call(normalizedData, 'publishDate')) {
@@ -786,12 +787,9 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
     const previousItem = await tx.contentItem.findUnique({
       where: { id },
       select: {
-        id: true,
-        deletedAt: true,
+        id: true, deletedAt: true, planId: true, status: true,
         plan: { select: { deletedAt: true } },
-        planId: true,
-        status: true,
-        objective: true,
+        objective: true, copyText: true, captionText: true,
         format: true,
         publishDate: true,
         tasks: {
@@ -826,11 +824,8 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
         || Object.prototype.hasOwnProperty.call(safeData, 'format')
     });
 
-    const item = await tx.contentItem.update({
-      where: { id },
-      data: safeData,
-      select: itemSelect
-    });
+    await recordTextVersions(tx, previousItem, safeData, { actorId, source: textSource });
+    const item = await tx.contentItem.update({ where: { id }, data: safeData, select: itemSelect });
 
     for (const { id: taskId, data: taskData } of linkedTaskUpdates) {
       const before = await prepareTaskRecognition(tx, taskId);
