@@ -1,9 +1,10 @@
 import { Clock, Trash2, Video } from '@/components/ui/icons';
 import TeamAvatar from '@/components/ui/TeamAvatar';
+import RunnerAvatar from '@/components/league/RunnerAvatar';
 import { cn } from '@/lib/utils';
 import { formatActivityEventSchedule } from './calendarPresentation';
 
-const MemberActivityCard = ({ isOpen, member, isAdmin, onDeleteEvent, cardRef, cardPosition, handlePointerEnter, handlePointerLeave }) => {
+const MemberActivityCard = ({ isOpen, member, presence, isAdmin, onDeleteEvent, cardRef, cardPosition, handlePointerEnter, handlePointerLeave }) => {
   if (!member) return null;
   const { currentEvent, currentTask } = member;
   return (
@@ -13,8 +14,13 @@ const MemberActivityCard = ({ isOpen, member, isAdmin, onDeleteEvent, cardRef, c
       onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}
       role="dialog" aria-label={`Detalles de ${member.name}`}>
       <div className="flex items-center gap-2.5">
-        <TeamAvatar member={member} size={32} showTitle={false} className="h-8 w-8 shrink-0" />
-        <h4 className="min-w-0 text-sm font-semibold leading-5">{member.name}</h4>
+        {member.pixelAvatarKey
+          ? <span className="flex h-10 w-8 shrink-0 items-end justify-center overflow-hidden"><RunnerAvatar person={member} size={38} title="" /></span>
+          : <TeamAvatar member={member} size={32} showTitle={false} className="h-8 w-8 shrink-0" />}
+        <div className="min-w-0">
+          <h4 className="text-sm font-semibold leading-5">{member.name}</h4>
+          {presence && <p className="text-xs text-zinc-500 dark:text-zinc-400">{presence}</p>}
+        </div>
       </div>
       {currentEvent ? (
         <div className="mt-3 space-y-2">
@@ -41,7 +47,7 @@ const MemberActivityCard = ({ isOpen, member, isAdmin, onDeleteEvent, cardRef, c
           <p className="text-xs text-zinc-500 dark:text-zinc-400">{currentTask.clientName || 'Agencia'}</p>
           <h5 className="text-sm font-medium leading-5">{currentTask.title}</h5>
         </div>
-      ) : <p className="mt-3 text-xs text-zinc-600 dark:text-zinc-300">Disponible en oficina</p>}
+      ) : (!presence && <p className="mt-3 text-xs text-zinc-600 dark:text-zinc-300">Disponible en oficina</p>)}
     </aside>
   );
 };

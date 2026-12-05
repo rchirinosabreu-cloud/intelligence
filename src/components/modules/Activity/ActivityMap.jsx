@@ -1,125 +1,35 @@
-import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
+import React, { useState, useRef, useLayoutEffect, useMemo } from 'react';
 import FestiveDecor from '@/components/festive/FestiveDecor';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Coffee, Video, Zap, Lock, Monitor, User, Trash2 } from '@/components/ui/icons';
+import { Video, Zap, Lock, Monitor, User, Moon, RefreshCw, LogOut } from '@/components/ui/icons';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
-import TeamAvatar from '@/components/ui/TeamAvatar';
+import RunnerAvatar from '@/components/league/RunnerAvatar';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@/context/AuthContext';
 import { getFloatingCardPosition } from '@/lib/floatingCardPosition';
+import { OFFICE_PLACES, activityPresence, officeHoursLabel, officeRoomName, officeState, seatOffice } from '@/lib/activityOffice';
 import MemberActivityCard from './MemberActivityCard';
+import OfficeRoom, { presenceDot } from './OfficeRoom';
+import { OFFICE_PLAN, officeLayout } from './officeArt';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
+
+// Oficina virtual (Rodny, 5 de diciembre de 2026: «algo como lo que hace gather»): un edificio en pixel art visto
+// desde arriba, con una sala por estado y cada persona en su puesto con su avatar de la liga. Fuera del horario
+// (8:00 a 17:00, días hábiles) la gente está «Fuera de oficina» y quien tiene el cronómetro corriendo se queda en
+// la oficina, que de noche se dibuja a oscuras. Quién va en cada sala lo decide el servidor (`place`).
 
 const getAuthHeaders = () => ({
   Authorization: `Bearer ${localStorage.getItem('authToken')}`
 });
 
-const Zone = ({ id, name, icon: Icon, children, className, isActive }) => (
-  <div className={cn(
-    "relative flex flex-col min-h-[180px] p-10 transition-all duration-700 rounded-[32px] border-2 border-dashed overflow-visible",
-    isActive ? "border-fuchsia-500 bg-fuchsia-500/5 shadow-[0_0_40px_rgba(217,70,239,0.1)]" : "border-zinc-200/40 dark:border-zinc-800/40 bg-white/40 dark:bg-zinc-900/40",
-    className
-  )}>
-    <div className="absolute -top-4 left-6 z-20">
-      <div className="bg-white dark:bg-zinc-900 px-4 py-1.5 rounded-full border border-zinc-200/60 dark:border-zinc-800/60 shadow-sm flex items-center gap-2">
-        <Icon className={cn("w-3.5 h-3.5", isActive ? "text-fuchsia-500" : "text-zinc-400")} />
-        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-          {name}
-        </span>
-      </div>
-    </div>
-    <div className="relative flex-1 flex flex-wrap items-center justify-center gap-4">
-      {children}
-    </div>
-    {id === 'estudio' && isActive && (
-      <motion.div
-        animate={{ opacity: [0.3, 0.6, 0.3] }}
-        transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute inset-0 shadow-[inset_0_0_60px_rgba(217,70,239,0.2)] pointer-events-none rounded-[32px]"
-      />
-    )}
-  </div>
-);
-
-const MemberAvatar = ({ member, hoveredMemberId, setHoveredMemberId, onDeleteEvent, onRectUpdate, handlePointerLeave }) => {
-  const isEnfocado = member.status === 'ENFOCADO';
-  const isAusente = member.status === 'AUSENTE';
-  const avatarRef = useRef(null);
-
-  const handlePointerEnter = () => {
-    if (avatarRef.current) {
-        onRectUpdate(member, avatarRef.current.getBoundingClientRect());
-    }
-    setHoveredMemberId(member.id);
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'LIBRE': return 'border-green-500';
-      case 'ENFOCADO': return 'border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.5)]';
-      case 'OCUPADO': return 'border-orange-500';
-      case 'REUNION': return 'border-zinc-400';
-      case 'PRODUCCION': return 'border-fuchsia-500';
-      case 'AUSENTE': return 'border-red-900';
-      default: return 'border-zinc-200';
-    }
-  };
-
-  return (
-    <motion.button
-      ref={avatarRef}
-      type="button"
-      layoutId={`member-${member.id}`}
-      initial={{ opacity: 0, scale: 0.8 }}
-      animate={{
-        opacity: isAusente ? 0.6 : 1,
-        scale: 1,
-        y: [0, -4, 0]
-      }}
-      exit={{ opacity: 0, scale: 0.8 }}
-      transition={{
-        type: "spring",
-        stiffness: 150,
-        damping: 20,
-        y: {
-          duration: 3 + Math.random() * 2,
-          repeat: Infinity,
-          ease: "easeInOut"
-        }
-      }}
-      onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
-      onFocus={handlePointerEnter}
-      onClick={handlePointerEnter}
-      onBlur={handlePointerLeave}
-      className={cn(
-        "relative outline-none focus:outline-none focus:ring-0 transition-all",
-        hoveredMemberId === member.id ? "z-[100] scale-110" : "z-30"
-      )}
-    >
-      <div className="relative pointer-events-none">
-        {isEnfocado && (
-           <motion.div
-            animate={{ scale: [1, 1.3, 1], opacity: [0.1, 0.3, 0.1] }}
-            transition={{ duration: 4, repeat: Infinity }}
-            className="absolute -inset-6 bg-purple-500/20 rounded-full blur-2xl"
-           />
-        )}
-        <TeamAvatar
-          member={member}
-          showTitle={false}
-          className={cn(
-            "w-14 h-14 border-[3px] transition-all duration-700 ease-in-out bg-white dark:bg-zinc-900",
-            getStatusColor(member.status)
-          )}
-        />
-      </div>
-    </motion.button>
-  );
-};
+const ROOM_ICONS = { central: Monitor, juntas: Lock, foco: Zap, produccion: Video, permiso: User, fuera: LogOut };
+/** Colores del muro que enmarca el edificio, de día y de noche (los mismos del dibujo). */
+const FRAME = { dia: '#3b3350', noche: '#1a1c47' };
+/** Desde este ancho el edificio se ve entero; por debajo las salas se apilan a todo el ancho. */
+const PLAN_MIN_WIDTH = 640;
+const SEATS = Object.fromEntries(Object.entries(officeLayout).map(([place, room]) => [place, room.seats]));
 
 const ActivityMap = () => {
   const confirm = useConfirmDialog();
@@ -128,20 +38,34 @@ const ActivityMap = () => {
   const queryClient = useQueryClient();
 
   const [hoveredMemberId, setHoveredMemberId] = useState(null);
-  const [hoveredData, setHoveredData] = useState(null); // Working data for calculation
-  const [activeCardData, setActiveCardData] = useState(null); // Data currently being rendered
+  const [hoveredData, setHoveredData] = useState(null);
+  const [activeCardData, setActiveCardData] = useState(null);
   const [isCardOpen, setIsCardOpen] = useState(false);
   const cardRef = useRef(null);
   const closeTimerRef = useRef(null);
+  const frameRef = useRef(null);
+  const [frameWidth, setFrameWidth] = useState(0);
 
-  const { data: teamStatus = [], isLoading, refetch } = useQuery({
+  const polling = localStorage.getItem('authToken') ? () => (document.hidden ? false : 30000) : false;
+  const { data: teamStatus = [], isLoading, isFetching, refetch } = useQuery({
     queryKey: ['team-activity-status'],
     queryFn: async () => {
       const res = await fetch(`${getApiBaseUrl()}/api/activity/status`, { headers: getAuthHeaders() });
       if (!res.ok) throw new Error('Failed to fetch status');
       return res.json();
     },
-    refetchInterval: localStorage.getItem("authToken") ? () => (document.hidden ? false : 30000) : false,
+    refetchInterval: polling,
+    refetchIntervalInBackground: false,
+  });
+  // El horario lo dice el servidor (puede estar configurado); mientras llega vale el de siempre, 8:00 a 17:00.
+  const { data: office = officeState() } = useQuery({
+    queryKey: ['activity-office'],
+    queryFn: async () => {
+      const res = await fetch(`${getApiBaseUrl()}/api/activity/office`, { headers: getAuthHeaders() });
+      if (!res.ok) throw new Error('Failed to fetch office hours');
+      return res.json();
+    },
+    refetchInterval: polling,
     refetchIntervalInBackground: false,
   });
 
@@ -155,6 +79,10 @@ const ActivityMap = () => {
       queryClient.invalidateQueries(['team-activity-status']);
       queryClient.invalidateQueries(['operational-events']);
       toast.success('Evento eliminado');
+    },
+    onError: (error) => {
+      console.error('[Actividad] No se pudo eliminar el evento:', error);
+      toast.error('No se pudo eliminar el evento');
     }
   });
 
@@ -167,196 +95,166 @@ const ActivityMap = () => {
     if (accepted) deleteMutation.mutate(id);
   };
 
+  const keepCardOpen = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
   const handlePointerLeave = () => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    keepCardOpen();
     closeTimerRef.current = setTimeout(() => {
-        setIsCardOpen(false);
-        setHoveredMemberId(null);
-        closeTimerRef.current = null;
+      setIsCardOpen(false);
+      setHoveredMemberId(null);
+      closeTimerRef.current = null;
     }, 300);
   };
 
   const handleRectUpdate = (member, rect) => {
-    // Immediate position calculation to break the loop and prevent jumps
-    const cardWidth = 320; // Estimated or standard width
-    const cardHeight = 200; // Estimated or standard height
-
-    const position = getFloatingCardPosition(
-      rect,
-      { width: cardWidth, height: cardHeight },
-      { width: window.innerWidth, height: window.innerHeight }
-    );
-
+    const position = getFloatingCardPosition(rect, { width: 288, height: 200 }, { width: window.innerWidth, height: window.innerHeight });
+    setHoveredMemberId(member.id);
     setHoveredData({ member, rect });
     setActiveCardData({ member, position });
     setIsCardOpen(true);
-
-    if (closeTimerRef.current) {
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-    }
+    keepCardOpen();
   };
 
-  // Keep activeCardData stable during exit
+  // Con la tarjeta ya pintada se conoce su alto real: se recoloca para que no se salga de la ventana.
   useLayoutEffect(() => {
-    if (!isCardOpen) {
-      // We keep activeCardData as is so the exit animation has valid coordinates
-      return;
-    }
-
-    if (hoveredData?.rect && cardRef.current) {
-      const cardRect = cardRef.current.getBoundingClientRect();
-      const position = getFloatingCardPosition(
-        hoveredData.rect,
-        { width: cardRect.width, height: cardRect.height },
-        { width: window.innerWidth, height: window.innerHeight }
-      );
-
-      setActiveCardData({
-          member: hoveredData.member,
-          position
-      });
-    }
+    if (!isCardOpen || !hoveredData?.rect || !cardRef.current) return;
+    const cardRect = cardRef.current.getBoundingClientRect();
+    const position = getFloatingCardPosition(hoveredData.rect, { width: cardRect.width, height: cardRect.height }, { width: window.innerWidth, height: window.innerHeight });
+    setActiveCardData({ member: hoveredData.member, position });
   }, [isCardOpen, hoveredData]);
+
+  useLayoutEffect(() => {
+    const node = frameRef.current;
+    if (!node) return undefined;
+    setFrameWidth(node.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => setFrameWidth(entry.contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isLoading]);
+
+  const rooms = useMemo(() => seatOffice(teamStatus, SEATS), [teamStatus]);
+  const selfId = useMemo(() => teamStatus.find(member => member.name && member.name === currentUser?.name)?.id || null, [teamStatus, currentUser?.name]);
 
   if (isLoading) {
     return (
-      <div className="w-full h-[600px] flex items-center justify-center bg-white dark:bg-zinc-900 rounded-[40px] border border-zinc-200">
-        <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+      <div className="flex h-96 w-full items-center justify-center rounded-3xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-cyan border-t-transparent" />
       </div>
     );
   }
 
-  const membersByZone = {
-    permiso: teamStatus.filter(m => m.status === 'AUSENTE'),
-    bunker: teamStatus.filter(m => m.status === 'REUNION'),
-    foco: teamStatus.filter(m => m.status === 'ENFOCADO'),
-    estudio: teamStatus.filter(m => m.status === 'PRODUCCION'),
-    nave: teamStatus.filter(m => m.status === 'OCUPADO' || m.status === 'LIBRE'),
-    cafe: teamStatus.filter(m => m.currentEvent?.type === 'BREAK' || m.currentEvent?.title?.toLowerCase().includes('café')),
-  };
-
-  const cafeIds = membersByZone.cafe.map(m => m.id);
-  membersByZone.nave = membersByZone.nave.filter(m => !cafeIds.includes(m.id));
-  const isProductionActive = membersByZone.estudio.length > 0;
+  const light = office.night ? 'noche' : 'dia';
+  const asPlan = frameWidth >= PLAN_MIN_WIDTH;
+  const afterHours = office.open ? 0 : rooms.central.seated.length + rooms.central.extra.length;
+  const roomProps = (place) => ({
+    place, office, icon: place === 'central' && !office.open ? Moon : ROOM_ICONS[place], seated: rooms[place].seated, extra: rooms[place].extra,
+    activeId: hoveredMemberId, selfId, onEnter: handleRectUpdate, onLeave: handlePointerLeave,
+  });
 
   return (
-    <div className="relative w-full p-12 md:p-16 min-h-[1000px] bg-[#fdfdfd] dark:bg-zinc-950 rounded-[40px] border border-zinc-200/50 dark:border-zinc-800/50 shadow-2xl overflow-visible">
+    <div className="relative" data-activity-office={office.open ? 'abierta' : 'cerrada'}>
       <FestiveDecor kind="guirnalda" position="arriba" /><FestiveDecor kind="rama" position="abajo-izquierda" className="bottom-0.5 left-0.5 sm:bottom-0.5 sm:left-0.5" /><FestiveDecor kind="rama" position="arriba-derecha" className="right-0.5 top-0.5 sm:right-0.5 sm:top-0.5" />
-      <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.08] pointer-events-none rounded-[40px] overflow-hidden"
-           style={{ backgroundImage: 'radial-gradient(circle, currentColor 1.5px, transparent 1.5px)', backgroundSize: '40px 40px' }}
-      />
-      <div className="relative z-10 flex flex-col gap-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 items-start">
-          <Zone id="permiso" name="Zona de Permiso" icon={User} className="h-[280px] bg-red-50/10 dark:bg-red-900/5">
-            {membersByZone.permiso.map(m => (
-              <MemberAvatar key={m.id} member={m} hoveredMemberId={hoveredMemberId} setHoveredMemberId={setHoveredMemberId} onDeleteEvent={handleDeleteEvent} onRectUpdate={handleRectUpdate} handlePointerLeave={handlePointerLeave} />
-            ))}
-          </Zone>
-          <Zone id="bunker" name="Sala de Juntas" icon={Lock} className="h-[280px] bg-zinc-50/50 dark:bg-zinc-900/50">
-            {membersByZone.bunker.map(m => (
-              <MemberAvatar key={m.id} member={m} hoveredMemberId={hoveredMemberId} setHoveredMemberId={setHoveredMemberId} onDeleteEvent={handleDeleteEvent} onRectUpdate={handleRectUpdate} handlePointerLeave={handlePointerLeave} />
-            ))}
-          </Zone>
-          <Zone id="foco" name="Zona de Foco" icon={Zap} className="h-[280px] bg-purple-50/10 dark:bg-purple-900/5">
-            {membersByZone.foco.map(m => (
-              <MemberAvatar key={m.id} member={m} hoveredMemberId={hoveredMemberId} setHoveredMemberId={setHoveredMemberId} onDeleteEvent={handleDeleteEvent} onRectUpdate={handleRectUpdate} handlePointerLeave={handlePointerLeave} />
-            ))}
-          </Zone>
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-[28%_40%_28%] gap-10 items-stretch justify-center">
-          <Zone id="estudio" name="Producción" icon={Video} className="h-[500px]" isActive={isProductionActive}>
-            {membersByZone.estudio.map(m => (
-              <MemberAvatar key={m.id} member={m} hoveredMemberId={hoveredMemberId} setHoveredMemberId={setHoveredMemberId} onDeleteEvent={handleDeleteEvent} onRectUpdate={handleRectUpdate} handlePointerLeave={handlePointerLeave} />
-            ))}
-          </Zone>
-          <Zone id="nave" name="Oficina Central" icon={Monitor} className="h-[500px] bg-indigo-50/5 dark:bg-indigo-900/5">
-             <div className="absolute inset-0 p-10 grid grid-cols-4 grid-rows-3 gap-8 opacity-[0.02] pointer-events-none">
-              {[...Array(12)].map((_, i) => (
-                <div key={i} className="border-2 border-zinc-200 dark:border-zinc-800 rounded-2xl" />
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p data-office-hours className="flex min-h-9 items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+          <span className={cn('h-2 w-2 shrink-0 rounded-full', office.open ? 'bg-brand-green' : 'bg-zinc-400')} />
+          <span><span className="font-semibold">Oficina</span> {officeHoursLabel(office).replace(/^./, letter => letter.toLowerCase())}</span>
+        </p>
+        {afterHours > 0 && <p data-office-after-hours className="flex min-h-9 items-center gap-2 rounded-full border border-brand-yellow/50 bg-brand-yellow/10 px-3 text-sm text-zinc-700 dark:text-zinc-200">
+          <Moon className="h-4 w-4 shrink-0 text-brand-yellow-deep dark:text-brand-yellow" />
+          {afterHours === 1 ? '1 persona trabajando fuera de horario' : `${afterHours} personas trabajando fuera de horario`}
+        </p>}
+        <button type="button" onClick={() => refetch()} aria-label="Actualizar la oficina" title="Actualizar"
+          className="ml-auto flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring dark:border-zinc-800 dark:bg-zinc-900 dark:hover:text-zinc-100">
+          <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
+        </button>
+      </div>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <div ref={frameRef} data-office-frame={asPlan ? 'plano' : 'apilado'} className="overflow-hidden rounded-2xl p-1.5 shadow-sm sm:p-2" style={{ backgroundColor: FRAME[light] }}>
+          {frameWidth > 0 && (asPlan ? (
+            <div className="relative w-full" style={{ aspectRatio: `${OFFICE_PLAN.width} / ${OFFICE_PLAN.height}` }}>
+              {OFFICE_PLACES.map(place => (
+                <OfficeRoom key={place} {...roomProps(place)} className="!absolute" style={{
+                  left: `${(OFFICE_PLAN.rooms[place].x / OFFICE_PLAN.width) * 100}%`, top: `${(OFFICE_PLAN.rooms[place].y / OFFICE_PLAN.height) * 100}%`,
+                  width: `${(officeLayout[place].width / OFFICE_PLAN.width) * 100}%`,
+                }} />
               ))}
             </div>
-            <div className="relative z-10 grid grid-cols-4 gap-8">
-              {membersByZone.nave.map(m => (
-                <MemberAvatar key={m.id} member={m} hoveredMemberId={hoveredMemberId} setHoveredMemberId={setHoveredMemberId} onDeleteEvent={handleDeleteEvent} onRectUpdate={handleRectUpdate} handlePointerLeave={handlePointerLeave} />
-              ))}
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {/* Apiladas, las salas vacías no ocupan pantalla: solo la oficina central se queda siempre. */}
+              {OFFICE_PLACES.filter(place => place === 'central' || rooms[place].seated.length + rooms[place].extra.length > 0).map(place => <OfficeRoom key={place} {...roomProps(place)} className="w-full" />)}
             </div>
-          </Zone>
-          <Zone id="cafe" name="Cafecito Time" icon={Coffee} className="h-[500px] bg-orange-50/10 dark:bg-orange-900/5">
-            {membersByZone.cafe.map(m => (
-              <MemberAvatar key={m.id} member={m} hoveredMemberId={hoveredMemberId} setHoveredMemberId={setHoveredMemberId} onDeleteEvent={handleDeleteEvent} onRectUpdate={handleRectUpdate} handlePointerLeave={handlePointerLeave} />
-            ))}
-          </Zone>
+          ))}
         </div>
+
+        <aside data-office-people aria-label="Quién está en cada sala" className="rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 xl:max-h-[calc(100vh-13rem)] xl:overflow-y-auto">
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
+            {OFFICE_PLACES.map(place => {
+              const people = [...rooms[place].seated.map(row => row.member), ...rooms[place].extra];
+              if (!people.length) return null;
+              const Icon = place === 'central' && !office.open ? Moon : ROOM_ICONS[place];
+              return (
+                <div key={place} className="min-w-0">
+                  <h3 className="brain-type-label flex items-center gap-1.5 px-1">
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{officeRoomName(place, office)}</span>
+                    <span className="ml-auto">{people.length}</span>
+                  </h3>
+                  <ul className="mt-1">
+                    {people.map(member => {
+                      const presence = activityPresence(member, office);
+                      // Fuera de oficina no se muestra la tarea que quedó «en curso»: nadie la está trabajando.
+                      const doing = (place === 'fuera' ? null : member.currentEvent?.title || member.currentTask?.title) || presence;
+                      return (
+                        <li key={member.id}>
+                          <button type="button" data-office-row={member.id}
+                            onPointerEnter={() => setHoveredMemberId(member.id)} onPointerLeave={() => setHoveredMemberId(null)}
+                            onFocus={() => setHoveredMemberId(member.id)} onBlur={() => setHoveredMemberId(null)}
+                            className={cn('flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-left hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring dark:hover:bg-zinc-800/60', hoveredMemberId === member.id && 'bg-zinc-50 dark:bg-zinc-800/60')}>
+                            <span className="flex h-9 w-8 shrink-0 items-end justify-center overflow-hidden"><RunnerAvatar person={member} size={member.pixelAvatarKey ? 34 : 28} title="" /></span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', presenceDot(presence))} />
+                                <span className="truncate">{member.name}{member.id === selfId ? ' (tú)' : ''}</span>
+                              </span>
+                              <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{doing}</span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </aside>
       </div>
 
       {activeCardData && createPortal(
-        <AnimatePresence>
-          {isCardOpen && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.1, ease: "easeOut" }}
-              style={{
-                position: 'fixed',
-                left: 0,
-                top: 0,
-                width: '100%',
-                height: '100%',
-                zIndex: 2147483647,
-                pointerEvents: 'none'
-              }}
-            >
-              <MemberActivityCard
-                isOpen={true}
-                member={activeCardData.member}
-                isAdmin={isAdmin}
-                onDeleteEvent={handleDeleteEvent}
-                cardRef={cardRef}
-                cardPosition={activeCardData.position}
-                handlePointerEnter={() => {
-                  if (closeTimerRef.current) {
-                      clearTimeout(closeTimerRef.current);
-                      closeTimerRef.current = null;
-                  }
-                  setIsCardOpen(true);
-                }}
-                handlePointerLeave={() => {
-                  closeTimerRef.current = setTimeout(() => {
-                    setIsCardOpen(false);
-                    closeTimerRef.current = null;
-                  }, 300);
-                }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>,
+        isCardOpen ? (
+          <div style={{ position: 'fixed', left: 0, top: 0, width: '100%', height: '100%', zIndex: 2147483647, pointerEvents: 'none' }}>
+            <MemberActivityCard
+              isOpen={true}
+              member={activeCardData.member.place === 'fuera' ? { ...activeCardData.member, currentTask: null } : activeCardData.member}
+              presence={activityPresence(activeCardData.member, office)}
+              isAdmin={isAdmin}
+              onDeleteEvent={handleDeleteEvent}
+              cardRef={cardRef}
+              cardPosition={activeCardData.position}
+              handlePointerEnter={() => { keepCardOpen(); setIsCardOpen(true); }}
+              handlePointerLeave={handlePointerLeave}
+            />
+          </div>
+        ) : null,
         document.body
       )}
-
-      <div className="absolute bottom-10 left-10 flex items-center gap-6 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md px-6 py-3 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50 shadow-lg z-50">
-        {[
-          { color: 'bg-green-500', label: 'Libre' },
-          { color: 'bg-purple-500', label: 'Foco' },
-          { color: 'bg-orange-500', label: 'Ocupado' },
-          { color: 'bg-zinc-400', label: 'Reunión' },
-          { color: 'bg-fuchsia-500', label: 'Producción' },
-          { color: 'bg-red-900', label: 'Permiso' },
-        ].map((item, idx) => (
-          <div key={idx} className="flex items-center gap-2">
-            <div className={cn("w-2 h-2 rounded-full", item.color)} />
-            <span className="text-xs font-medium text-zinc-500">{item.label}</span>
-          </div>
-        ))}
-      </div>
-      <div className="absolute bottom-10 right-10 flex flex-col gap-3 z-50">
-        <div className="flex gap-3 justify-end">
-          <button onClick={() => refetch()} className="p-3.5 bg-white/80 dark:bg-zinc-900/80 hover:bg-white border border-zinc-200 rounded-2xl transition-all shadow-sm">
-            <Zap className="w-4 h-4 text-indigo-600" />
-          </button>
-        </div>
-      </div>
     </div>
   );
 };

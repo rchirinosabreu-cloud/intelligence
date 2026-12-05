@@ -1,5 +1,18 @@
 # Actividad y Google Calendar (§10)
 
+## Oficina virtual (Rodny, 5 de diciembre de 2026)
+
+«Quiero que revoluciones el módulo de actividad y me construyas algo como lo que hace gather.io… el horario de Brain Studio es de 8am a 5pm… vamos a cambiar "cafecito time" por fuera de oficina… si alguien está trabajando fuera de horario, en caso de ser la noche, puede crearse como una oficina donde se vea».
+
+- **El mapa es un edificio en pixel art visto desde arriba**, con una sala por estado: Oficina central (cada persona conserva su escritorio, en orden alfabético del equipo), Sala de juntas, Zona de foco, Producción, De permiso y Fuera de oficina. Al lado va la lista de quién está en cada sala, como el panel de personas de Gather. Las personas son los avatares de la liga (`team-pixel/anim`); quien no tiene avatar sale con su foto o sus iniciales. Sin animaciones en bucle: el avatar saluda al pasar el cursor.
+- **Horario de la oficina:** días hábiles de Colombia, de 8:00 a 17:00 (`BRIA_WORK_SCHEDULE`, el mismo de las horas fuera de horario de Bria). `officeState` en `src/lib/activityOffice.js`; la pantalla lo lee de `GET /activity/office`.
+- **«Cafecito Time» ya no existe.** Un descanso del calendario (BREAK) con la oficina abierta pone a la persona en **Fuera de oficina** («En descanso»). Con la oficina cerrada, todos están en Fuera de oficina salvo quien tenga algo en el calendario (reunión, producción, permiso) o **un cronómetro corriendo**.
+- **Trabajar fuera de horario = cronómetro corriendo**, no «tarea en curso» (una tarea puede llevar días en curso). Un reloj de ocho horas o más es un reloj olvidado y no cuenta, como en Ritmo. Esa persona se queda en la oficina central, que pasa a llamarse **Oficina nocturna** (de 6:00 p. m. a 6:00 a. m., dibujada a oscuras con luz en su puesto) u **Oficina fuera de horario** (de día: madrugada tarde, fin de semana o festivo), y arriba sale «N personas trabajando fuera de horario». Es un hecho medido, no hora extra aprobada.
+- **Quién va en cada sala lo decide el servidor** (`place` en `GET /activity/status`, `activityPlace`); la pantalla solo dibuja. De noche, una sala vacía se dibuja con la luz apagada.
+- **Los dibujos se generan con `python3 scripts/draw-activity-office.py`** (Pillow) en `src/assets/activity-office/`: fondo y frente por sala (el frente tapa a quien está detrás de un escritorio), de día y de noche, y `puestos.json` con la medida de cada sala y sus puestos. No editar los PNG a mano. Un píxel del dibujo son dos de las hojas de avatares.
+- **Pantallas:** desde 640 px de ancho del mapa se ve el edificio entero; por debajo las salas se apilan a todo el ancho y las vacías no se muestran. Si dos vecinos quedan muy juntos, sus nombres aparecen al pasar el cursor.
+- Muestra local: `node scripts/preview-activity-office.js` y `/actividad?escena=dia|noche|finde|cerrada` (`&dark`). Contrato: `tests/activityOffice.test.js`.
+
 ## Comprobación del calendario operativo
 
 Los cambios del calendario, de sus tarjetas o de la configuración por agencia deben pasar el recorrido de Chromium del operador original. Abre **Actividad → Calendario Operativo** con datos ficticios. Con una cuenta administradora habilitada para Bria, comprueba que la tarjeta **Buzones que lee Bria** se dibuja y abre **Conectar buzón**. Con una cuenta de equipo sin ese permiso, comprueba que puede trabajar en el calendario. El recorrido se ejecuta en CI desde `tests/browser/operationalCalendarMailbox.mjs`.

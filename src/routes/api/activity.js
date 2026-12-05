@@ -12,7 +12,7 @@ import {
   dismissOperationalEventReconciliation,
   retryOperationalEventGoogleSync
 } from '../../services/operationalEventService.js';
-import { getTeamActivityStatus } from '../../services/activityStatusService.js';
+import { getOfficeState, getTeamActivityStatus } from '../../services/activityStatusService.js';
 import { createMeetEvent } from '../../services/calendarService.js';
 import {
   getGoogleCalendarAuthUrl,
@@ -82,6 +82,11 @@ router.get('/status', async (req, res) => {
     console.error('[Activity API] Error fetching status:', error);
     res.status(500).json({ error: 'Failed to fetch activity status' });
   }
+});
+
+// Horario de la oficina virtual: abierta o cerrada, de día o de noche, y cuándo abre.
+router.get('/office', (req, res) => {
+  res.json(getOfficeState());
 });
 
 // Operational Calendar Events

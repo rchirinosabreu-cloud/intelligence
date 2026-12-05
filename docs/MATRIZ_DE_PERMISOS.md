@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **654 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **655 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -66,6 +66,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | GET | `/activity/google-calendar/status` | Sesión | — | módulo actividad |
 | POST | `/activity/google-calendar/sync` | Sesión | — | módulo actividad + MANAGER |
 | POST | `/activity/google-calendar/webhook` | Canal vigente y token de Google | actividad | — |
+| GET | `/activity/office` | Sesión | — | módulo actividad |
 | GET | `/activity/status` | Sesión | — | módulo actividad |
 | GET | `/ad-budgets` | Sesión | — | módulo pautas |
 | POST | `/ad-budgets` | Sesión | — | módulo pautas + módulo pautas_editar |

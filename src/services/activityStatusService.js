@@ -4,6 +4,27 @@ import { addCivilDays, agencyCalendarDay, startOfAgencyDay } from '../lib/agency
 import { expandOperationalEventOccurrences, getOperationalEvents } from './operationalEventService.js';
 import { isVisibleOperationalEvent } from './operationalEventVisibility.js';
 import { taskForMember, taskParticipationSelect } from '../lib/taskParticipationMetrics.js';
+import { activityPlace, officeState } from '../lib/activityOffice.js';
+import { resolveLeagueAvatarKeys } from '../lib/leagueAvatarIdentity.js';
+import { parseWorkSchedule } from '../lib/workSchedule.js';
+import { RHYTHM_LIMITS } from '../lib/teamRhythm.js';
+
+/** El horario de la oficina: el mismo que Bria usa para medir las horas fuera de horario. */
+export const getOfficeState = ({ now = new Date(), env = process.env } = {}) =>
+  officeState({ now, schedule: parseWorkSchedule(env.BRIA_WORK_SCHEDULE) });
+
+/**
+ * Quién tiene un cronómetro corriendo ahora. Es la única señal de que alguien trabaja fuera de horario: una tarea
+ * «en curso» puede llevar días así. Un reloj de ocho horas o más es un reloj olvidado, como en Ritmo.
+ */
+async function membersWithRunningClock(db, now) {
+  if (!db.taskWorkSession) return new Set();
+  const sessions = await db.taskWorkSession.findMany({
+    where: { endedAt: null, startedAt: { gt: new Date(now.getTime() - RHYTHM_LIMITS.forgottenSessionMs) } },
+    select: { workerId: true, task: { select: { assigneeId: true } } }
+  });
+  return new Set(sessions.map(session => session.workerId || session.task?.assigneeId).filter(Boolean));
+}
 
 const activityTaskSelect = {
   id: true, title: true, status: true, assigneeId: true, comments: true, isPrivate: true,
@@ -15,7 +36,7 @@ const activityTaskSelect = {
  * Calculates the current activity status of all team members.
  * Combines Kanban tasks (EN_CURSO) and Operational Events.
  */
-export async function getTeamActivityStatus({ db = prisma, readEvents = getOperationalEvents, now = new Date() } = {}) {
+export async function getTeamActivityStatus({ db = prisma, readEvents = getOperationalEvents, now = new Date(), env = process.env } = {}) {
   const members = await db.teamMember.findMany({
     where: { isActive: true },
     select: {
@@ -44,9 +65,15 @@ where: { task: activeTaskSourceWhere, OR: [{ status: 'EN_CURSO' }, { status: nul
   const endOfToday = new Date(Date.parse(nextDay) - 1);
 
   // Share the calendar's recurrence expansion, moved instances and exclusions.
-  const todayEvents = await readEvents(startOfToday, endOfToday);
+  const [todayEvents, working] = await Promise.all([readEvents(startOfToday, endOfToday), membersWithRunningClock(db, now)]);
+  const office = getOfficeState({ now, env });
+  const avatarKeys = resolveLeagueAvatarKeys(members);
 
-  return members.map(member => calculateMemberStatus(member, todayEvents, now));
+  return members.map(member => {
+    const status = calculateMemberStatus(member, todayEvents, now);
+    const isWorking = working.has(member.id);
+    return { ...status, working: isWorking, place: activityPlace({ ...status, working: isWorking }, office), pixelAvatarKey: avatarKeys[member.id] || null };
+  });
 }
 
 export function calculateMemberStatus(member, todayEvents, now) {
@@ -73,7 +100,7 @@ export function calculateMemberStatus(member, todayEvents, now) {
   // 1. MEETING (Active Now) -> Sala de Juntas
   // 2. ABSENCE (Active Now) -> De permiso
   // 3. PRODUCTION (Active Now) -> Producción
-  // 4. BREAK / CAFE (Active Now) -> Cafecito Time
+  // 4. BREAK / CAFE (Active Now) -> Fuera de oficina (en descanso)
   // 5. WORK_DAY / JORNADA (Active Now) -> Oficina Central
   // 6. DEFAULT -> Libre (Oficina Central)
 
@@ -113,7 +140,7 @@ export function calculateMemberStatus(member, todayEvents, now) {
     status = 'PRODUCCION';
     prioritizedEvent = productionEvent;
   } else if (breakEvent) {
-    status = 'LIBRE'; // In logic, CAFE is LIBRE zone
+    status = 'LIBRE'; // En descanso: el mapa la muestra fuera de oficina (`onBreak`)
     prioritizedEvent = breakEvent;
   } else if (workDayEvent) {
     status = currentTask?.isSpecial ? 'ENFOCADO' : 'OCUPADO';
@@ -131,6 +158,7 @@ export function calculateMemberStatus(member, todayEvents, now) {
     desktopY: member.desktopY,
     statusMessage: member.statusMessage,
     status,
+    onBreak: Boolean(prioritizedEvent) && prioritizedEvent === breakEvent,
     currentTask: currentTask ? {
       id: currentTask.id,
       title: currentTask.title,
