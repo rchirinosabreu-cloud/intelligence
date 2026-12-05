@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **654 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **656 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -227,6 +227,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | GET | `/content/items/:id/location` | Sesión | — | módulo parrillas |
 | POST | `/content/items/:id/request-revision` | Sesión | — | módulo parrillas |
 | POST | `/content/items/:id/send-to-kanban` | Sesión | — | módulo parrillas |
+| GET | `/content/items/:id/text-versions` | Sesión | — | módulo parrillas |
 | GET | `/content/items/period-preview` | Sesión | — | módulo parrillas |
 | POST | `/content/media-ticket` | Sesión | — | módulo parrillas |
 | GET | `/content/plans` | Sesión | — | módulo parrillas |
@@ -238,6 +239,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | GET | `/content/plans/:id/bria-review` | Sesión | — | módulo parrillas |
 | POST | `/content/plans/:id/bria-review` | Sesión | — | módulo parrillas |
 | PATCH | `/content/plans/:id/bria-review/findings/:findingId` | Sesión | — | módulo parrillas |
+| POST | `/content/plans/:id/bria-review/findings/:findingId/fix` | Sesión | — | módulo parrillas |
 | POST | `/content/plans/:id/realign` | Sesión | — | módulo parrillas |
 | POST | `/content/plans/:id/request-revision` | Sesión | — | módulo parrillas |
 | POST | `/content/plans/:id/share-token` | Sesión | — | módulo parrillas |
