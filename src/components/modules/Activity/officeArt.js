@@ -49,7 +49,7 @@ export const officeArt = {
 // El plano completo (en píxeles del dibujo): un piso continuo de 960 × 540 con las salas abiertas a los pasillos,
 // la sala de estar y, a la derecha, el jardín. `plano-*.png` es el piso; cada sala se dibuja encima en su sitio.
 export const OFFICE_PLAN = { width: 960, height: 540, art: { dia: planoDia, noche: planoNoche }, rooms: {
-  central: { x: 36, y: 40 }, juntas: { x: 456, y: 40 }, foco: { x: 456, y: 206 },
+  central: { x: 36, y: 40 }, juntas: { x: 456, y: 40 }, foco: { x: 456, y: 218 },
   produccion: { x: 36, y: 340 }, fuera: { x: 720, y: 0 }, permiso: { x: 720, y: 300 },
 } };
 

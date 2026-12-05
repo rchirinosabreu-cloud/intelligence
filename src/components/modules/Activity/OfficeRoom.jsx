@@ -82,7 +82,7 @@ export default function OfficeRoom({ place, seated = [], extra = [], office, ico
           active={activeId === member.id} isSelf={selfId === member.id} onEnter={onEnter} onLeave={onLeave} />
       ))}
       <img src={art.front} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{ zIndex: 20 }} />
-      <div className={cn('pointer-events-none absolute flex max-w-[calc(100%-0.75rem)] items-center gap-1.5 rounded-full border border-zinc-200 bg-white/95 px-2 py-0.5 text-xs font-medium text-zinc-700 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200', pillAbove ? 'bottom-full left-0 mb-2' : 'left-1.5 top-1.5')} style={{ zIndex: 70 }}>
+      <div className={cn('pointer-events-none absolute flex max-w-[calc(100%-0.75rem)] items-center gap-1.5 rounded-full border border-zinc-200 bg-white/95 px-2 py-0.5 text-xs font-medium text-zinc-700 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200', pillAbove ? 'bottom-full left-0 mb-2' : place === 'foco' ? 'right-1.5 top-1.5' : 'left-1.5 top-1.5')} style={{ zIndex: 70 }}>
         {Icon && <Icon className={cn('h-3.5 w-3.5 shrink-0', closedOffice ? 'text-brand-yellow-deep dark:text-brand-yellow' : 'text-zinc-400')} />}
         <span className="truncate">{name}</span>
         <span className="rounded-full bg-zinc-100 px-1.5 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{count}</span>

@@ -558,71 +558,84 @@ def room_central():
 
 
 def room_juntas():
-    s = Scene('juntas', 9, 5, 22)
-    floor_carpet(s, 3, 30, s.w - 3, s.h, (178, 180, 232, 255))
+    s = Scene('juntas', 10, 5.5, 22)
+    floor_wood(s, 3, 30, s.w - 3, s.h, (245, 241, 253, 255), (234, 229, 248, 255))
     walls(s)
+    window(s, 22)
+    window(s, s.w - 52)
     tv(s, s.w // 2 - 22)
-    frame_art(s, 18, 9, 16, 12, [CYAN, GREEN, YELLOW])
-    frame_art(s, s.w - 34, 9, 16, 12, [CORAL, MAGENTA, YELLOW])
-    tx, ty, tw = 44, 58, 128
+    frame_art(s, 66, 9, 16, 12, [CYAN, GREEN, YELLOW])
+    frame_art(s, s.w - 82, 9, 16, 12, [CORAL, MAGENTA, YELLOW])
+    tx, ty, tw = 56, 64, 128
+    rug(s, tx - 20, ty - 12, tw + 40, 72, (196, 190, 240, 255), WHITE)
     seats = [{'x': tx + 20 + i * 29, 'y': ty + 10} for i in range(4)]
     meeting_table(s, tx, ty, tw)
     for i in range(4):
-        seats.append({'x': tx + 20 + i * 29, 'y': ty + 52, 'front': True})
-    seats.append({'x': tx - 16, 'y': ty + 34, 'front': True})
-    seats.append({'x': tx + tw + 16, 'y': ty + 34, 'front': True})
+        seats.append({'x': tx + 20 + i * 29, 'y': ty + 54, 'front': True})
+    seats.append({'x': tx - 14, 'y': ty + 36, 'front': True})
+    seats.append({'x': tx + tw + 14, 'y': ty + 36, 'front': True})
     s.on('base')
-    plant(s, 16, 60)
-    plant(s, s.w - 16, 60)
+    plant(s, 16, 62, big=True)
+    plant(s, s.w - 16, 62, big=True)
+    plant(s, 14, 124)
+    plant(s, s.w - 14, 124)
     return s, seats, []
 
 
 def room_foco():
-    s = Scene('foco', 9, 5, 33)
-    floor_carpet(s, 3, 30, s.w - 3, s.h, (196, 230, 218, 255))
+    s = Scene('foco', 10, 5.5, 33)
+    floor_wood(s, 3, 30, s.w - 3, s.h, (238, 249, 245, 255), (225, 241, 235, 255))
     walls(s)
-    window(s, 20)
+    window(s, 22)
     window(s, s.w - 52)
     frame_art(s, s.w // 2 - 20, 8, 40, 14, [GREEN, CYAN, (226, 232, 226, 255), YELLOW, GREEN])
+    clock(s, 70)
     seats = []
     for row in range(2):
         for col in range(3):
-            x = 22 + col * 62
-            y = 50 + row * 36
-            partition(s, x - 3, y - 14, 52, [(120, 170, 190, 255), (150, 146, 206, 255), (240, 170, 150, 255)][col])
+            x = 18 + col * 64
+            y = 56 + row * 44
+            partition(s, x - 3, y - 14, 52, (168, 206, 198, 255))
             desk(s, x, y, 46, lamp=True)
             seats.append({'x': x + 23, 'y': y + 8})
+    s.on('base')
+    plant(s, s.w - 18, 62, big=True)
+    plant(s, s.w - 16, 124)
     return s, seats, []
 
 
 def room_produccion():
-    s = Scene('produccion', 9, 5, 44)
-    floor_concrete(s, 3, 30, s.w - 3, s.h)
-    walls(s, face=(120, 124, 156, 255))
+    s = Scene('produccion', 10, 5.5, 44)
+    floor_wood(s, 3, 30, s.w - 3, s.h, (243, 243, 248, 255), (231, 232, 241, 255))
+    walls(s)
+    window(s, 20)
+    frame_art(s, s.w - 44, 9, 16, 12, [CORAL, YELLOW, CYAN])
     # Ciclorama: el papel baja de la pared y sigue por el piso.
-    cx, cw = 58, 100
+    cx, cw = 70, 100
     s.box(cx - 3, 5, cw + 6, 5, METAL)
     s.rect(cx, 9, cw, 22, CORAL)
     s.rect(cx, 9, cw, 3, shade(CORAL, 1.12))
-    s.d.polygon([(cx, 30), (cx + cw - 1, 30), (cx + cw + 9, 84), (cx - 10, 84)], fill=shade(CORAL, 0.94))
-    s.d.line([(cx, 30), (cx - 10, 84)], fill=shade(CORAL, 0.7))
-    s.d.line([(cx + cw - 1, 30), (cx + cw + 9, 84)], fill=shade(CORAL, 0.7))
-    s.rect(cx - 10, 84, cw + 20, 1, shade(CORAL, 0.7))
+    s.d.polygon([(cx, 30), (cx + cw - 1, 30), (cx + cw + 9, 90), (cx - 10, 90)], fill=shade(CORAL, 0.94))
+    s.d.line([(cx, 30), (cx - 10, 90)], fill=shade(CORAL, 0.7))
+    s.d.line([(cx + cw - 1, 30), (cx + cw + 9, 90)], fill=shade(CORAL, 0.7))
+    s.rect(cx - 10, 90, cw + 20, 1, shade(CORAL, 0.7))
     for x in (cx + 22, cx + 52, cx + 82):
-        s.rect(x - 4, 74, 8, 1, WHITE)
-        s.rect(x, 71, 1, 7, WHITE)
-    softbox(s, 30, 92)
-    softbox(s, s.w - 30, 92, flip=True)
+        s.rect(x - 4, 80, 8, 1, WHITE)
+        s.rect(x, 77, 1, 7, WHITE)
+    softbox(s, 40, 100)
+    softbox(s, s.w - 40, 100, flip=True)
     s.on('front')
-    camera(s, cx + cw // 2, 116)
+    camera(s, cx + cw // 2, 126)
     s.on('base')
-    stool(s, 28, 108, CYAN)
-    s.box(s.w - 46, 96, 30, 16, (46, 48, 62, 255))
-    s.rect(s.w - 44, 98, 26, 3, (78, 82, 100, 255))
-    s.rect(s.w - 42, 104, 6, 5, YELLOW)
-    s.rect(s.w - 33, 104, 6, 5, METAL)
-    seats = [{'x': cx + 22, 'y': 80}, {'x': cx + 52, 'y': 80}, {'x': cx + 82, 'y': 80},
-             {'x': cx + 14, 'y': 112, 'front': True}, {'x': cx + 88, 'y': 112, 'front': True}, {'x': 28, 'y': 112, 'front': True}]
+    stool(s, 30, 116, CYAN)
+    s.box(s.w - 46, 106, 30, 16, (46, 48, 62, 255))
+    s.rect(s.w - 44, 108, 26, 3, (78, 82, 100, 255))
+    s.rect(s.w - 42, 114, 6, 5, YELLOW)
+    s.rect(s.w - 33, 114, 6, 5, METAL)
+    plant(s, s.w - 16, 62, big=True)
+    plant(s, 14, 62)
+    seats = [{'x': cx + 22, 'y': 86}, {'x': cx + 52, 'y': 86}, {'x': cx + 82, 'y': 86},
+             {'x': cx + 14, 'y': 122, 'front': True}, {'x': cx + 88, 'y': 122, 'front': True}, {'x': 30, 'y': 120, 'front': True}]
     return s, seats, []
 
 
@@ -700,30 +713,30 @@ def plan_background():
     s.rect(330, s.h - 4, 44, 4, (190, 226, 244, 255))
     rug(s, 334, s.h - 22, 36, 14, (120, 196, 214, 255), WHITE)
     # Sala de estar.
-    rug(s, 330, 368, 150, 96, (250, 214, 206, 255), WHITE)
-    sofa(s, 352, 350, 60, CORAL)
-    sofa(s, 420, 350, 44, (120, 196, 214, 255))
-    s.box(376, 404, 54, 22, DESK_TOP)
-    s.rect(377, 405, 52, 2, WHITE)
-    s.box(386, 409, 8, 6, YELLOW)
-    s.box(404, 410, 14, 9, METAL_LIGHT)
-    stool(s, 350, 420, YELLOW)
-    stool(s, 456, 420, GREEN)
-    plant(s, 322, 372, big=True)
-    plant(s, 492, 372, big=True)
+    rug(s, 330, 384, 150, 96, (250, 214, 206, 255), WHITE)
+    sofa(s, 352, 366, 60, CORAL)
+    sofa(s, 420, 366, 44, (120, 196, 214, 255))
+    s.box(376, 420, 54, 22, DESK_TOP)
+    s.rect(377, 421, 52, 2, WHITE)
+    s.box(386, 425, 8, 6, YELLOW)
+    s.box(404, 426, 14, 9, METAL_LIGHT)
+    stool(s, 350, 436, YELLOW)
+    stool(s, 456, 436, GREEN)
+    plant(s, 322, 390, big=True)
+    plant(s, 492, 390, big=True)
     # Mesa de ping-pong y cocina.
-    s.rect(548, 388, 92, 3, (0, 0, 0, 30))
-    s.box(544, 340, 100, 48, (84, 170, 140, 255))
-    s.rect(546, 363, 96, 1, WHITE)
-    s.rect(593, 338, 2, 52, WHITE)
-    s.rect(545, 341, 98, 1, WHITE)
-    s.rect(545, 386, 98, 1, WHITE)
-    coffee_counter(s, 548, 452, 60)
-    water_cooler(s, 630, 474)
-    plant(s, 690, 500, big=True)
+    s.rect(548, 426, 92, 3, (0, 0, 0, 30))
+    s.box(544, 378, 100, 48, (84, 170, 140, 255))
+    s.rect(546, 401, 96, 1, WHITE)
+    s.rect(593, 376, 2, 52, WHITE)
+    s.rect(545, 379, 98, 1, WHITE)
+    s.rect(545, 424, 98, 1, WHITE)
+    coffee_counter(s, 548, 476, 60)
+    water_cooler(s, 630, 498)
+    plant(s, 692, 512, big=True)
     plant(s, 20, 500, big=True)
     plant(s, 438, 300)
-    bookshelf(s, 262, 476, 44, 26)
+    bookshelf(s, 290, 488, 44, 26)
     bench(s, 262, 300, 44)
     return s
 
@@ -804,7 +817,7 @@ def main():
     night = darken(plan.base.copy())
     save(night, os.path.join(OUT, 'plano-noche.png'))
     if '--hoja' in sys.argv:
-        spots = {'central': (36, 40), 'juntas': (456, 40), 'foco': (456, 190), 'produccion': (36, 340), 'fuera': (720, 0), 'permiso': (720, 300)}
+        spots = {'central': (36, 40), 'juntas': (456, 40), 'foco': (456, 218), 'produccion': (36, 340), 'fuera': (720, 0), 'permiso': (720, 300)}
         sheet = Image.new('RGBA', (960, 1090), (30, 30, 40, 255))
         for row, light in enumerate(['dia', 'noche']):
             sheet.alpha_composite(Image.open(os.path.join(OUT, f'plano-{light}.png')), (0, row * 550))
