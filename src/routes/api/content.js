@@ -260,7 +260,8 @@ router.post('/plans/:id/share-token', async (req, res) => {
 // palabra porque lo que aprobó ya no es lo que hay (Rodny, 5 de octubre de 2026).
 // Lleva a su parrilla las piezas cuya fecha es de otra, según el día de corte del contrato (20 de noviembre de 2026).
 router.post('/plans/:id/realign', async (req, res) => {
-  try { return res.json(await realignContentPlan(req.params.id, { actorId: req.user?.userId || req.user?.id })); }
+  try { return res.json(await realignContentPlan(req.params.id, { actorId: req.user?.userId || req.user?.id,
+    onlyIds: Array.isArray(req.body?.itemIds) ? req.body.itemIds.map(String).slice(0, 500) : null })); }
   catch (error) { return res.status(error.status || 500).json({ error: error.status ? error.message : 'No se pudieron mover las piezas.' }); }
 });
 
