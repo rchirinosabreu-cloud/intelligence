@@ -13,7 +13,7 @@ import { clearMediaTicket, getMediaTicket, mediaStreamUrl } from '@/lib/mediaPla
 // 2. no está: se reproduce POR PEDAZOS con un pase en la dirección. La tarjeta solo pide el primer cuadro;
 //    el video se baja cuando la persona le da a reproducir, y en ese momento se guarda para la próxima vez;
 // 3. si el pase o la reproducción por pedazos fallan, vuelve al camino de siempre: bajarlo entero con la sesión.
-export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable = false, open, onOpenChange, triggerRef, onDownload, downloading, downloadError }) {
+export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable = false, open, onOpenChange, triggerRef, onDownload, downloading, downloadError, bare = false }) {
   const [attempt, setAttempt] = useState(0);
   const [wholeFile, setWholeFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -101,9 +101,9 @@ export default function FinalMediaPreview({ sourceUrl, name, isVideo, streamable
   return <>
     <div className="relative flex h-full w-full items-center justify-center" aria-busy={loading}>
       {url && !error && (isVideo
-        ? <video key={url} ref={inlineVideo} src={url} aria-label={name} className="h-full w-full object-contain" controls controlsList="nodownload" playsInline preload="metadata" onLoadedMetadata={ready} onLoadedData={ready} onPlaying={playing} onError={failed} />
-        : <img key={url} src={url} alt={name} draggable={false} className="h-full w-full object-contain" onLoad={ready} onError={failed} />)}
-      {feedback}
+        ? <video key={url} ref={inlineVideo} src={url} aria-label={name} className={`h-full w-full ${bare ? 'object-cover' : 'object-contain'}`} controls={!bare} controlsList="nodownload" playsInline preload="metadata" onLoadedMetadata={ready} onLoadedData={ready} onPlaying={playing} onError={failed} />
+        : <img key={url} src={url} alt={name} draggable={false} className={`h-full w-full ${bare ? 'object-cover' : 'object-contain'}`} onLoad={ready} onError={failed} />)}
+      {bare && error ? <span className="px-2 text-center text-xs text-zinc-400">Sin vista previa</span> : feedback}
     </div>
     {open && <Dialog open onOpenChange={value => { if (!value) close(); }}>
       <DialogContent data-final-media-viewer closeLabel="Cerrar vista previa" overlayClassName="z-[120]" className="z-[121] flex max-w-5xl flex-col overflow-hidden rounded-xl p-4"

@@ -25,10 +25,8 @@ test('content plan editor separates strategic objectives from multiple internal 
   assert.match(editor, /Objetivo del período/);
   assert.match(editor, /<PlanProgress items=\{orderedPlanItems\} \/>/);
   assert.match(editor, /strategicObjectives/);
-  assert.match(editor, /Notas internas/);
-  assert.doesNotMatch(editor, /Notas Internas \/ Cerebro del Proyecto/);
-  assert.match(editor, /parsePlanInternalNotes/);
-  assert.match(editor, /handleAddPlanInternalNote/);
+  // Rodny, 5 de diciembre de 2026: «Eliminemos esto de notas internas, no lo veo ya necesario». La nota de cada pieza sigue.
+  assert.doesNotMatch(editor, /Notas internas|parsePlanInternalNotes|handleAddPlanInternalNote/);
 });
 
 test('client feedback is read-only in the internal content editor', async () => {
@@ -90,7 +88,7 @@ test('content pieces support persistent multi-file carousel assets internally', 
   assert.match(editor, /uploadFinalPiece\(itemId, files/);
   const delivery = await readFile(new URL('../src/lib/contentFinalDelivery.js', import.meta.url), 'utf8');
   assert.match(delivery, /files\.forEach\(file => body\.append\('files', file\)\)/);
-  assert.match(editor, /Pieza final/);
+  assert.match(await read('src/components/modules/ContentPlan/PieceFinalWidget.jsx'), /Pieza final/);
   assert.match(shared, /URLSearchParams/);
   assert.match(shared, /FinalAssetPreview/);
   // El rótulo «Carrusel / Pieza final» encima de la vista previa se quitó: el formato ya se dice en la

@@ -71,7 +71,6 @@ test('el rediseño no se llevó por delante nada de lo que ya funcionaba', async
     [/Revisa los permisos en Drive\./, 'el aviso de permisos de Drive'],
     [/Despachar a Kanban/, 'despachar a producción'],
     [/brainDatePickerProps/, 'el calendario compartido'],
-    [/parsePlanInternalNotes/, 'las notas internas del plan'],
     [/strategicObjectives/, 'los objetivos estratégicos'],
     [/handleDeleteItem/, 'eliminar una pieza'],
     [/BriaContentPlanReview/, 'la revisión de Bria'],

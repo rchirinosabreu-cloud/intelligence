@@ -61,13 +61,17 @@ const scrollAnimationDuration = 420;
 
 const authConfig = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
 
+// El widget vive dentro de la ficha de la pieza y se vuelve a montar al cambiar de pieza: sin esto arrancaba vacío
+// y se reacomodaba al llegar la revisión (Rodny, 5 de diciembre de 2026: «se carga y acomoda, ¿por qué?»).
+const lastReviewByPlan = new Map();
+
 const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, compact = false }) => {
   // Cerrado por defecto (Rodny, 25 de septiembre de 2026): el panel se abre al
   // pulsarlo, o solo cuando hay algo que la persona tiene que ver (un fallo o
   // el resultado de un reintento suyo).
   const [isExpanded, setIsExpanded] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(() => lastReviewByPlan.get(planId) || null);
   const [error, setError] = useState('');
   const [actingId, setActingId] = useState(null);
   const [dismissFinding, setDismissFinding] = useState(null);
@@ -84,6 +88,7 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, 
     if (!silent) setError('');
     try {
       const response = await axios.get(`${getApiBaseUrl()}/api/content/plans/${planId}/bria-review`, authConfig());
+      lastReviewByPlan.set(planId, response.data);
       setResult(response.data);
     } catch (requestError) {
       console.error('Bria shared content-plan review failed:', requestError.response?.data || requestError);
@@ -107,6 +112,7 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, 
   );
   const findings = result?.review?.findings || [];
   const isPending = ['PENDING', 'RUNNING'].includes(result?.meta?.state);
+  const planWide = findings.filter(finding => !finding.itemId && ['OPEN', 'VERIFYING'].includes(finding.status || 'OPEN')).length;
   // «Corregir con Bria» aplica el texto desde la pieza y avisa aquí para que el hallazgo pase a verificación a la vista.
   useEffect(() => {
     const refresh = () => loadReview({ silent: true });
@@ -293,19 +299,20 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, 
       {/* En la ficha de la pieza Bria es un widget pequeño (Rodny, 5 de diciembre de 2026: «lo dejaría simplemente como
           "revisar con Bria" y pequeño, encima del widget de publicación»). La revisión completa se abre en una ventana. */}
       {compact ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex min-h-[84px] items-center justify-between gap-3 p-4">
           <div className="flex min-w-0 items-center gap-3">
             <Bria3D mood="trabajando" alt="" aria-hidden="true" data-bria-review className="w-12 shrink-0" />
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-zinc-900 dark:text-white">Revisar con Bria</span>
               <span className="block text-xs leading-5 text-zinc-500 dark:text-zinc-400">
                 {isReviewing ? 'Revisando la parrilla…' : isPending ? 'Hay cambios por revisar' : reviewedDate ? `Última revisión: ${reviewedDate}` : 'Aún no ha revisado esta parrilla'}
-                {result?.review && !isReviewing ? ` · ${result.review.score ?? 0}/100` : ''}
+                {result?.review && !isReviewing && !isPending ? ` · calificación ${result.review.score ?? 0} de 100` : ''}
               </span>
             </span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {result?.review && <Button type="button" variant="ghost" onClick={() => setIsExpanded(true)} className="min-h-11 text-xs">Ver revisión</Button>}
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {/* La revisión de cada pieza ya está en la pieza; la ventana solo hace falta para lo que es de la parrilla entera. */}
+            {planWide > 0 && <Button type="button" variant="ghost" onClick={() => setIsExpanded(true)} className="min-h-11 text-xs">{planWide === 1 ? '1 de toda la parrilla' : `${planWide} de toda la parrilla`}</Button>}
             <Button type="button" variant="outline" onClick={runReview} disabled={isReviewing || !planId} className="min-h-11 text-xs">
               {isReviewing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Revisar
             </Button>

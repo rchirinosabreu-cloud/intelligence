@@ -82,3 +82,6 @@ Rodny: «¿y corregir no podría hacer que Bria lo haga automáticamente?». En 
 ## Historial de textos de la pieza (5 de diciembre de 2026)
 
 Rodny: «necesitamos manejar un historial de versiones para saber cómo estaba antes». Cada cambio del objetivo, el guion o el texto de publicación guarda el texto anterior en `ContentItemTextVersion` (quién, cuándo y si fue a mano, por una corrección de Bria o al restaurar), dentro de la misma transacción que edita la pieza (`src/services/contentItemTextVersions.js`). Los retoques a mano de la misma persona al mismo campo en 10 minutos cuentan como un solo cambio. En la ficha, «Ver el historial de textos» los lista y «Restaurar esta versión» vuelve a ponerlos, dejando guardado el que estaba. El historial empieza el día en que se publica: lo anterior no se puede reconstruir.
+
+
+**Corregir con Bria, idioma y campo (5 de diciembre de 2026).** Rodny vio a Bria poner el texto de la publicación dentro del guion, y en español para un cliente que publica en inglés. La corrección va siempre en el idioma en que publica el cliente (se le pasan textos de otras piezas para reconocerlo), contiene solo el campo del hallazgo y, si trae rótulos de otro campo («Guion:», «Texto de publicación:»), se rechaza en vez de ofrecerse.
