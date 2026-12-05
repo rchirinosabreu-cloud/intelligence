@@ -41,6 +41,8 @@ import {
   updateContentPlanReviewFinding
 } from '../../services/briaContentPlanReviewService.js';
 import { runContentPlanReviewJob } from '../../services/briaContentPlanReviewScheduler.js';
+import { listTextVersions } from '../../services/contentItemTextVersions.js';
+import { proposeFindingFix } from '../../services/briaFindingFixService.js';
 import { createClientCriteriaRouter } from './clientCriteria.js';
 import { createExternalPlansRouter } from './externalPlans.js';
 import { uploadMemoryStorage } from '../../lib/uploadStorage.js';
@@ -195,6 +197,20 @@ router.patch('/plans/:id/bria-review/findings/:findingId', async (req, res) => {
   }
 });
 
+// «Corregir con Bria»: propone el texto corregido del campo que falla. No cambia nada: aplicar es editar la pieza.
+router.post('/plans/:id/bria-review/findings/:findingId/fix', async (req, res) => {
+  try {
+    return res.json(await proposeFindingFix({ planId: req.params.id, findingId: req.params.findingId }));
+  } catch (error) {
+    console.error('[API] Bria finding fix failed:', error.response?.data || error.message || error);
+    const status = [404, 409, 422].includes(error.status) ? error.status : Number(error.status) >= 400 && Number(error.status) < 500 ? 409 : 502;
+    return res.status(status).json({
+      error: status === 502 ? 'Bria no pudo proponer la corrección en este momento. Inténtalo de nuevo.' : error.message,
+      code: error.code || 'BRIA_FIX_FAILED'
+    });
+  }
+});
+
 router.get('/plans/:clientSlug/:month-:year', async (req, res) => {
   try {
     const { clientSlug, month, year } = req.params;
@@ -327,6 +343,17 @@ router.patch('/items/:id', async (req, res) => {
     console.error('[API] Error updating content item:', error);
     if (Number(error.status) >= 400 && Number(error.status) < 500) return res.status(error.status).json({ error: error.message });
     return res.status(500).json({ error: 'Failed to update content item', details: error.message });
+  }
+});
+
+// Historial de textos de la pieza: cómo estaba el objetivo, el guion o el texto de publicación antes de cada cambio.
+router.get('/items/:id/text-versions', async (req, res) => {
+  try {
+    return res.json(await listTextVersions(req.params.id));
+  } catch (error) {
+    if (error.status === 404) return res.status(404).json({ error: error.message });
+    console.error('[API] Error listing text versions:', error);
+    return res.status(500).json({ error: 'No fue posible leer el historial de la pieza.' });
   }
 });
 

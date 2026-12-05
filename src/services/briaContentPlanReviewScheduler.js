@@ -9,6 +9,19 @@ export const BRIA_CONTENT_PLAN_REVIEW_INTERVAL_MS = 60 * 1000;
 export const BRIA_CONTENT_PLAN_REVIEW_START_DELAY_MS = 15 * 1000;
 export { BRIA_CONTENT_PLAN_REVIEW_DEBOUNCE_MS };
 export const BRIA_REVIEW_JOB_TIMEOUT_MS = 4 * 60 * 1000;
+// Revisión automática (Rodny, 5 de diciembre de 2026: «me gustaría que las revisiones fueran automáticas»; una community
+// publicó una pieza con un hallazgo crítico que nadie le había pedido a Bria revisar de nuevo). Bria revisa sola cuando
+// la parrilla lleva un rato quieta, no en cada tecla: una parrilla en edición se cambia decenas de veces por hora y cada
+// revisión cuesta. Lo que quedó pendiente hace más de una semana no se rescata solo: se revisa al tocarla o a mano.
+export const BRIA_REVIEW_AUTO_QUIET_MS = 10 * 60 * 1000;
+export const BRIA_REVIEW_AUTO_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const automaticReviewSettings = (env = process.env) => {
+  const minutes = Number(env.BRIA_REVIEW_AUTO_QUIET_MIN);
+  return {
+    enabled: String(env.BRIA_REVIEW_AUTO || '').trim().toLowerCase() !== 'off',
+    quietMs: Number.isFinite(minutes) && minutes >= 1 ? minutes * 60 * 1000 : BRIA_REVIEW_AUTO_QUIET_MS
+  };
+};
 
 export const runContentPlanReviewJob = async ({
   planId, trigger = 'MANUAL', db = prisma, now = () => new Date(),
@@ -50,7 +63,9 @@ export const reconcilePendingContentPlanReviews = async ({
   limit = 2,
   reviewOptions = {},
   logger = console,
-  archiveStale = archiveStaleContentPlanReviews
+  archiveStale = archiveStaleContentPlanReviews,
+  quietMs = BRIA_CONTENT_PLAN_REVIEW_DEBOUNCE_MS,
+  maxAgeMs = null
 } = {}) => {
   // Cheap and idempotent: keeps finalized plans honest before serving queued work.
   try {
@@ -58,7 +73,8 @@ export const reconcilePendingContentPlanReviews = async ({
   } catch (error) {
     logger.error('[BriaContentReview] No se pudieron archivar los hallazgos de parrillas finalizadas:', error.response?.data || error.message || error);
   }
-  const cutoff = new Date(now().getTime() - BRIA_CONTENT_PLAN_REVIEW_DEBOUNCE_MS);
+  const cutoff = new Date(now().getTime() - quietMs);
+  const oldest = maxAgeMs ? new Date(now().getTime() - maxAgeMs) : null;
   const plans = await db.contentPlan.findMany({
     where: {
       deletedAt: null,
@@ -69,7 +85,7 @@ export const reconcilePendingContentPlanReviews = async ({
         { briaReviewFindings: { some: { status: 'VERIFYING' } } }
       ] }],
       OR: [
-        { briaReviewState: 'PENDING', briaReviewRequestedAt: { lte: cutoff },
+        { briaReviewState: 'PENDING', briaReviewRequestedAt: { lte: cutoff, ...(oldest ? { gte: oldest } : {}) },
           OR: [{ briaReviewNextAttemptAt: null }, { briaReviewNextAttemptAt: { lte: now() } }] },
         { briaReviewState: 'RUNNING', OR: [
           { briaReviewStartedAt: null },
@@ -90,7 +106,10 @@ export const reconcilePendingContentPlanReviews = async ({
 
 export function initBriaContentPlanReviewScheduler({
   db = prisma,
-  reconcile = () => archiveStaleContentPlanReviews({ db }),
+  settings = automaticReviewSettings(),
+  reconcile = settings.enabled
+    ? () => reconcilePendingContentPlanReviews({ db, limit: 1, quietMs: settings.quietMs, maxAgeMs: BRIA_REVIEW_AUTO_MAX_AGE_MS })
+    : () => archiveStaleContentPlanReviews({ db }),
   setTimeoutFn = setTimeout,
   setIntervalFn = setInterval,
   logger = console
@@ -102,7 +121,7 @@ export function initBriaContentPlanReviewScheduler({
     try {
       return await reconcile();
     } catch (error) {
-      logger.error('[BriaContentReview] Falló el archivo de revisiones anteriores:', error.response?.data || error.message || error);
+      logger.error('[BriaContentReview] Falló el ciclo de revisiones:', error.response?.data || error.message || error);
       return { error: error.message };
     } finally {
       running = false;
@@ -112,6 +131,8 @@ export function initBriaContentPlanReviewScheduler({
   startupTimer.unref?.();
   const intervalTimer = setIntervalFn(run, BRIA_CONTENT_PLAN_REVIEW_INTERVAL_MS);
   intervalTimer.unref?.();
-  logger.info('[BriaContentReview] Archivo de hallazgos anteriores configurado. Las revisiones se solicitan manualmente.');
+  logger.info(settings.enabled
+    ? `[BriaContentReview] Revisión automática activa: Bria revisa una parrilla cuando lleva ${Math.round(settings.quietMs / 60000)} minutos sin cambios.`
+    : '[BriaContentReview] Revisión automática apagada (BRIA_REVIEW_AUTO=off). Las revisiones se solicitan manualmente.');
   return { startupTimer, intervalTimer, run };
 }

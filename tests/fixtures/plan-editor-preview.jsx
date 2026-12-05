@@ -275,6 +275,27 @@ axios.defaults.adapter = async (config) => {
     if (item) item.revisionRequestedAt = new Date().toISOString();
     return ok(item || {});
   }
+  // La revisión de Bria de la muestra: un hallazgo crítico y uno de atención en la primera pieza, uno en la tercera.
+  if (url.endsWith('/text-versions')) return ok([
+    { id: 'v2', itemId: items[0]?.id, field: 'copyText', source: 'BRIA', changedByName: 'Kamila Torres', createdAt: '2026-09-20T15:20:00.000Z', text: 'ESCENA 1 — Exterior\nVOZ: “Aprovecha la promoción de septiembre en ENDOVA.”\n\nCIERRE\nTEXTO: “Agenda hoy.”' },
+    { id: 'v1', itemId: items[0]?.id, field: 'captionText', source: 'MANUAL', changedByName: 'Kamila Torres', createdAt: '2026-09-18T21:05:00.000Z', text: 'Un espacio pensado para ti. ✨' }
+  ]);
+  if (/\/bria-review\/findings\/[^/]+\/fix$/.test(url)) {
+    const before = items[0]?.copyText || '';
+    return ok({ findingId: 'f1', itemId: items[0]?.id, field: 'copyText', before, note: 'Cambié la promoción por tres pasos del cuidado diario, que es lo que pide el objetivo.',
+      text: 'Tu piel se cuida todos los días, no solo cuando molesta.\n\n1. Limpia con un jabón suave en la mañana y en la noche.\n2. Hidrata apenas salgas de la ducha.\n3. Protector solar siempre, aunque esté nublado.\n\nAgenda tu valoración y arma tu rutina con un especialista.' });
+  }
+  if (url.includes('/bria-review')) {
+    const finding = (n, itemId, severity, field, title, detail, recommendation) => ({ id: `f${n}`, fingerprint: `f${n}`, itemId, status: 'OPEN', category: 'ESTRATEGIA', severity, field, title, detail, recommendation, evidenceIds: [] });
+    return ok({
+      review: { summary: 'Dos piezas necesitan ajustes antes de publicarse.', verdict: 'RIESGO', score: 68, coverage: 'COMPLETE', dimensions: {}, scope: null, findings: [
+        finding(1, items[0]?.id, 'CRITICAL', 'copyText', 'La pieza contradice su objetivo', 'El objetivo pide educar sobre el cuidado diario y el guion solo anuncia una promoción.', 'Reescribe el guion para que desarrolle el cuidado diario, o cambia el objetivo.'),
+        finding(2, items[0]?.id, 'WARNING', 'captionText', 'Falta el llamado a la acción', 'El texto termina sin decir qué hacer después.', 'Cierra con una invitación concreta a agendar.'),
+        finding(3, items[2]?.id, 'WARNING', 'captionText', 'Fecha de la promoción vencida', 'El texto anuncia una promoción hasta el día 10 y la pieza sale el 18.', 'Ajusta la fecha de la promoción o la de publicación.')
+      ] },
+      evidence: [], meta: { state: 'CURRENT', reviewedAt: new Date().toISOString(), cached: true }
+    });
+  }
   if (url.includes('/api/content/plans')) return ok(plan);
   if (url.includes('/api/team')) return ok([member]);
   if (url.includes('/api/clients')) return ok([client]);

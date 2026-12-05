@@ -27,6 +27,8 @@ import { communityOf, movePublicationTasks } from './planOwnerService.js';
 import { itemsNeedingRevisionRequest, shouldRequestRevisionOnNewAsset, REVIEWABLE_ITEM_STATUSES, PUBLISHED_REVIEW_MESSAGE } from '../lib/contentApproval.js';
 import { mutateContentDelivery, discardContentDeliveryObjects, CONTENT_FINAL_ASSET_DIRECT_MAX_BYTES } from './contentDeliveryService.js';
 import { retireContentTasks } from './contentTaskRetirementService.js';
+import { recordTextVersions } from './contentItemTextVersions.js';
+import { planReadinessProblem } from '../lib/planReadiness.js';
 
 /** Lo que la pantalla ve de una publicación programada: nunca el token, que ni siquiera vive en esa fila. */
 const publicationSelect = {
@@ -657,7 +659,7 @@ export const getContentItemLocation = async (id) => {
 
 /** De qué cliente y de qué mes es una parrilla, para preguntar si está congelada por una suspensión. */
 const planCycle = async (planId) => (planId
-  ? prisma.contentPlan.findUnique({ where: { id: planId }, select: { clientId: true, year: true, month: true, client: { select: { name: true } } } })
+  ? prisma.contentPlan.findUnique({ where: { id: planId }, select: { clientId: true, year: true, month: true, ownerId: true, strategicObjectives: true, client: { select: { name: true } } } })
   : null);
 
 const assertPlanNotSuspended = async (plan) => {
@@ -667,6 +669,8 @@ const assertPlanNotSuspended = async (plan) => {
 
 export const createContentItem = async (data, { actorId = null } = {}) => {
   await assertPlanNotSuspended(await planCycle(data?.planId));
+  const unready = planReadinessProblem(await planCycle(data?.planId));
+  if (unready) throw Object.assign(new Error(unready), { status: 409 });
   const select = await getContentItemSelect();
   const date = publicationDate(data.publishDate);
   const item = await periodTransaction(async tx => {
@@ -741,7 +745,7 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
     const plan = (await prisma.contentItem.findUnique({ where: { id }, select: { plan: { select: { clientId: true, year: true, month: true, client: { select: { name: true } } } } } }))?.plan;
     await assertPlanNotSuspended(plan);
   }
-  const { expectedPlanId, ...normalizedData } = data;
+  const { expectedPlanId, textSource, ...normalizedData } = data;
 
   // Ensure publishDate is handled correctly
   if (Object.prototype.hasOwnProperty.call(normalizedData, 'publishDate')) {
@@ -786,12 +790,9 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
     const previousItem = await tx.contentItem.findUnique({
       where: { id },
       select: {
-        id: true,
-        deletedAt: true,
+        id: true, deletedAt: true, planId: true, status: true,
         plan: { select: { deletedAt: true } },
-        planId: true,
-        status: true,
-        objective: true,
+        objective: true, copyText: true, captionText: true,
         format: true,
         publishDate: true,
         tasks: {
@@ -826,11 +827,8 @@ export const updateContentItem = async (id, data, { fromClientReview = false, ac
         || Object.prototype.hasOwnProperty.call(safeData, 'format')
     });
 
-    const item = await tx.contentItem.update({
-      where: { id },
-      data: safeData,
-      select: itemSelect
-    });
+    await recordTextVersions(tx, previousItem, safeData, { actorId, source: textSource });
+    const item = await tx.contentItem.update({ where: { id }, data: safeData, select: itemSelect });
 
     for (const { id: taskId, data: taskData } of linkedTaskUpdates) {
       const before = await prepareTaskRecognition(tx, taskId);
