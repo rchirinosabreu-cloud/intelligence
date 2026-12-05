@@ -85,6 +85,7 @@ import { createPlatformHealthRouter } from './api/platformHealth.js';
 import { listApiRoutes } from '../lib/platformRoutes.js';
 import { describeGuards } from '../lib/platformCatalog.js';
 import { createClientProfitabilityRouter } from './api/clientProfitability.js';
+import { createSpecialProjectRouter } from './api/specialProjects.js';
 import { createAdBudgetRouter } from './api/adBudgets.js';
 import { createClientBrandRouter } from './api/clientBrands.js';
 import { createClientKnowledgeRouter } from './api/clientKnowledge.js';
@@ -422,6 +423,8 @@ router.use('/db', dbRouter);
 router.use('/clients/:clientId', requireModulePermission('clientes'), clientFileRouter);
 router.use('/client-operations', requireModulePermission('clientes'), clientOperationsRouter);
 router.use('/ad-budgets', requireModulePermission('pautas'), createAdBudgetRouter());
+// Proyectos Especiales (4 de diciembre de 2026): quién ve y cambia cada proyecto lo cuida el servicio.
+router.use('/special-projects', requireModulePermission('proyectos'), createSpecialProjectRouter());
 // Marcas de los clientes (18 de noviembre de 2026): una pestaña de Clientes; escribir lo cuida el router.
 router.use('/brands', requireModulePermission('clientes'), createClientBrandRouter());
 // Conocimiento del cliente (4 de diciembre de 2026): el widget del espacio del cliente que también lee Bria.

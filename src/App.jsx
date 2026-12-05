@@ -52,6 +52,8 @@ const PublicQuotation = lazyWithRecovery(() => import('./components/public/Quota
 const MinutesLayout = lazyWithRecovery(() => import('./components/modules/Minutes/MinutesLayout'));
 const DriveLayout = lazyWithRecovery(() => import('./components/modules/Drive/DriveLayout'));
 const OperationalHealth = lazyWithRecovery(() => import('./components/modules/OperationalHealth'));
+const SpecialProjects = lazyWithRecovery(() => import('./components/modules/SpecialProjects/SpecialProjects'));
+const SpecialProjectDetail = lazyWithRecovery(() => import('./components/modules/SpecialProjects/SpecialProjectDetail'));
 const AdBudgets = lazyWithRecovery(() => import('./components/modules/AdBudgets/AdBudgets'));
 const CrmLayout = lazyWithRecovery(() => import('./components/modules/Crm/CrmLayout'));
 const CrmLeadDetail = lazyWithRecovery(() => import('./components/modules/Crm/CrmLeadDetail'));
@@ -291,6 +293,22 @@ function AppContent() {
                       element={
                         <ModuleGuard module="drive">
                           <DriveLayout />
+                        </ModuleGuard>
+                      }
+                    />
+                    <Route
+                      path="/proyectos"
+                      element={
+                        <ModuleGuard module="proyectos">
+                          <SpecialProjects />
+                        </ModuleGuard>
+                      }
+                    />
+                    <Route
+                      path="/proyectos/:projectId"
+                      element={
+                        <ModuleGuard module="proyectos">
+                          <SpecialProjectDetail />
                         </ModuleGuard>
                       }
                     />

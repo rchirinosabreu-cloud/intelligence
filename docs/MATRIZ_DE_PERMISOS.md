@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **638 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **654 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -16,6 +16,7 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | Reportes (`reportes`) | Sí | Sí | Sí | Sí |
 | Inspiración (`inspiracion`) | Sí | Sí | Sí | Sí |
 | Parrillas (`parrillas`) | Sí | Sí | Sí | Sí |
+| Proyectos Especiales (`proyectos`) | Sí | Sí | — | — |
 | Pautas (`pautas`) | Sí | Sí | — | — |
 | Minutas (`minutas`) | Sí | Sí | Sí | Sí |
 | Drive (`drive`) | Sí | Sí | Sí | Sí |
@@ -586,6 +587,22 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | POST | `/social/tiktok/link` | Sesión | — | módulo parrillas + MANAGER |
 | POST | `/social/tiktok/start` | Sesión | — | módulo parrillas + MANAGER |
 | GET | `/social/tiktok/status` | Sesión | — | módulo parrillas + MANAGER |
+| GET | `/special-projects` | Sesión | — | módulo proyectos |
+| POST | `/special-projects` | Sesión | — | módulo proyectos |
+| DELETE | `/special-projects/:projectId` | Sesión | — | módulo proyectos |
+| GET | `/special-projects/:projectId` | Sesión | — | módulo proyectos |
+| PUT | `/special-projects/:projectId` | Sesión | — | módulo proyectos |
+| POST | `/special-projects/:projectId/blockers` | Sesión | — | módulo proyectos |
+| DELETE | `/special-projects/:projectId/blockers/:blockerId` | Sesión | — | módulo proyectos |
+| POST | `/special-projects/:projectId/blockers/:blockerId/resolved` | Sesión | — | módulo proyectos |
+| POST | `/special-projects/:projectId/milestones` | Sesión | — | módulo proyectos |
+| DELETE | `/special-projects/:projectId/milestones/:milestoneId` | Sesión | — | módulo proyectos |
+| PUT | `/special-projects/:projectId/milestones/:milestoneId` | Sesión | — | módulo proyectos |
+| POST | `/special-projects/:projectId/milestones/:milestoneId/done` | Sesión | — | módulo proyectos |
+| GET | `/special-projects/:projectId/task-search` | Sesión | — | módulo proyectos |
+| POST | `/special-projects/:projectId/tasks` | Sesión | — | módulo proyectos |
+| DELETE | `/special-projects/:projectId/tasks/:taskId` | Sesión | — | módulo proyectos |
+| GET | `/special-projects/options` | Sesión | — | módulo proyectos |
 | GET | `/talent-radar/member/:memberId` | Sesión | radar | en parcial: radar + MANAGER |
 | POST | `/talent-radar/member/:memberId/ai-insights` | Sesión | radar | en parcial: radar + MANAGER |
 | PUT | `/talent-radar/member/:memberId/avatar` | Sesión | radar | en parcial: radar + MANAGER |
