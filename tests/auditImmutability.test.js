@@ -198,7 +198,7 @@ test('PostgreSQL real: la base rechaza editar y borrar auditoría, salvo la purg
         assert.equal(installed.protected.length, copies.length);
         const usage = copies.find((spec) => spec.name === 'AiUsageEvent');
         if (usage) {
-            await q(`INSERT INTO ${scratch}."AiUsageEvent" (id,"occurredAt",provider,model,endpoint,flow,outcome) VALUES ('a1', now() - interval '400 days','openai','m','/v1/responses','chat','ALLOWED')`);
+            await q(`INSERT INTO ${scratch}."AiUsageEvent" (id,"occurredAt",provider,model,endpoint,flow,outcome) VALUES ('a1', now() - interval '400 days','anthropic','m','/v1/messages','chat','ALLOWED')`);
             await assert.rejects(q(`UPDATE ${scratch}."AiUsageEvent" SET outcome = 'BLOCKED'`), rejected);
             assert.equal((await purgeAuditRows(pool, `DELETE FROM ${scratch}."AiUsageEvent" WHERE "occurredAt" < $1`, [new Date(Date.now() - 365 * 24 * 3600 * 1000)])).rowCount, 1);
         }

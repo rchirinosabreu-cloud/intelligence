@@ -29,10 +29,17 @@ export const SERVICE_CATALOG = Object.freeze([
     intervalMs: 5 * MIN
   },
   {
-    id: 'openai',
-    label: 'OpenAI',
-    purpose: 'La inteligencia de Bria: minutas, revisiones de parrillas, informes y borradores de cotización.',
+    id: 'claude',
+    label: 'Claude (Anthropic)',
+    purpose: 'La inteligencia de Bria: conversación, minutas, revisiones de parrillas, informes y borradores de cotización.',
     impact: 'Si cae, Bria no responde y las minutas y revisiones esperan en cola hasta que vuelva.',
+    intervalMs: 5 * MIN
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI (dictado y memoria)',
+    purpose: 'Pasa a texto el dictado y las notas de voz, y permite buscar por significado en la memoria de reuniones.',
+    impact: 'Si cae, el dictado no transcribe y la memoria de reuniones busca solo por palabras; Bria sigue respondiendo.',
     intervalMs: 5 * MIN
   },
   {
@@ -232,7 +239,7 @@ export const classifyHttpFailure = (status, { code = null } = {}) => {
   const errorCode = `HTTP_${status}`;
   if (status === 401) return { critical: true, errorCode, message: 'La clave fue rechazada: hay que revisar la credencial.' };
   if (status === 403) return { critical: true, errorCode, message: 'La credencial no tiene permiso para esto.' };
-  if (status === 429 && code === 'insufficient_quota') {
+  if ((status === 429 && code === 'insufficient_quota') || status === 402 || code === 'billing_error') {
     return { critical: true, errorCode: 'INSUFFICIENT_QUOTA', message: 'Se acabó el crédito de la cuenta: hay que recargar.' };
   }
   if (status === 429) return { critical: false, errorCode, message: 'El proveedor está limitando las peticiones.' };

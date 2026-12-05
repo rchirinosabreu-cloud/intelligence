@@ -3,7 +3,7 @@ import { firefliesMinutesToSeconds, formatMeetingDuration } from '../utils/meeti
 
 const getBaseUrl = () => getApiBaseUrl();
 
-const getOpenAiUrl = () => `${getBaseUrl()}/api/openai/v1/chat/completions`;
+const getAiCompletionUrl = () => `${getBaseUrl()}/api/ai/completions`;
 const getFirefliesUrl = () => `${getBaseUrl()}/api/fireflies/graphql`;
 const getAuthHeaders = () => ({
   'Content-Type': 'application/json',
@@ -23,7 +23,7 @@ const drivePasswordRequest = async (id, action, method, body) => {
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 const frontendApiService = {
-  // OpenAI API Call with retry and SSE streaming logic
+  // Texto generado por la IA de la plataforma, con reintentos y lectura por partes
   generateCompletion: async (prompt, systemMessage = "You are a helpful assistant.", onChunk = null) => {
     // Add Spanish instruction to system message
     const languageInstruction = " Responde SIEMPRE en español. Todos los textos, títulos, labels deben estar en español.";
@@ -34,22 +34,16 @@ const frontendApiService = {
 
     while (attempt < retries) {
       try {
-        const response = await fetch(getOpenAiUrl(), {
+        const response = await fetch(getAiCompletionUrl(), {
           method: 'POST',
           headers: getAuthHeaders(),
-          body: JSON.stringify({
-            messages: [
-              { role: "system", content: finalSystemMessage },
-              { role: "user", content: prompt }
-            ],
-            stream: true
-          })
+          body: JSON.stringify({ system: finalSystemMessage, prompt })
         });
 
         if (!response.ok) {
             if (response.status === 429) throw new Error("Rate limited");
             const errText = await response.text();
-            throw new Error(`OpenAI HTTP Error: ${response.status} - ${errText}`);
+            throw new Error(`AI HTTP Error: ${response.status} - ${errText}`);
         }
 
         // Handle streaming response
@@ -74,7 +68,7 @@ const frontendApiService = {
                     try {
                         const jsonStr = trimmedLine.slice(6);
                         const data = JSON.parse(jsonStr);
-                        const content = data.choices[0]?.delta?.content || "";
+                        const content = data.text || "";
                         if (content) {
                             fullText += content;
                             if (onChunk) {
@@ -93,7 +87,7 @@ const frontendApiService = {
              try {
                  const jsonStr = buffer.trim().slice(6);
                  const data = JSON.parse(jsonStr);
-                 const content = data.choices[0]?.delta?.content || "";
+                 const content = data.text || "";
                  if (content) fullText += content;
              } catch(e) {
                  // Ignore trailing garbage
@@ -106,18 +100,18 @@ const frontendApiService = {
         if (error.message.includes("Rate limited") || error.message.includes("429")) {
           attempt++;
           const waitTime = Math.pow(2, attempt) * 1000;
-          console.warn(`Rate limited by OpenAI. Retrying in ${waitTime}ms...`);
+          console.warn(`Rate limited by the AI provider. Retrying in ${waitTime}ms...`);
           await delay(waitTime);
         } else {
-          console.error("OpenAI API Error:", error);
+          console.error("AI completion error:", error);
           if (error.message === 'Network Error' && !error.response) {
             throw new Error("Network Error: Failed to connect to proxy.");
           }
-          throw new Error(error.message || "Failed to generate completion from OpenAI");
+          throw new Error(error.message || "Failed to generate completion");
         }
       }
     }
-    throw new Error("Failed to connect to OpenAI after multiple attempts due to rate limiting.");
+    throw new Error("Failed to connect to the AI provider after multiple attempts due to rate limiting.");
   },
 
   // Batch Analysis Helper

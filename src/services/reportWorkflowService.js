@@ -1,6 +1,6 @@
 import { buildEvidenceReport } from '../lib/reportEvidence.js';
 import { formatEvidenceValue, formatEvidenceChangePct } from '../lib/reportEvidenceFormat.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { generateReportEditorial } from './reportEditorialService.js';
 
 export const reportWorkflowError = (message, status = 422) => Object.assign(new Error(message), { status });
@@ -229,7 +229,7 @@ export function composeEvidenceNarrative(report, analysis) {
   };
 }
 
-export async function generateEvidenceNarrative(report, { client = createOpenAIClient(), signal } = {}) {
+export async function generateEvidenceNarrative(report, { client = createClaudeClient(), signal } = {}) {
   assertEvidenceReady(report);
   return generateReportEditorial(report, { client, signal });
 }

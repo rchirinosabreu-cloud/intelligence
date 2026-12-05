@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DECISION_INVESTIGATION_QUESTIONS, createDecisionInvestigationFixture, runDecisionInvestigationScenario, runDecisionInvestigationContinuation } from './evals/briaDecisionInvestigationFixture.js';
+import { toolResults } from './support/claudeConversation.js';
 
 const plan = continuing => ({ investigar: true, continuar: continuing, actualidad: true, localizarTrabajo: false, guardarSeguimiento: true, prepararCambios: false, compararAlternativas: !continuing, soloConversacion: false, propositoMemoria: 'NINGUNO', asunto: 'Próximas publicaciones', objetivo: 'Decidir el siguiente paso que proteja los compromisos de publicación vigentes', areas: ['TAREAS', 'CONTENIDO', 'CONTEXTO'], condiciones: continuing ? [] : ['El material final está aprobado', 'La ficha técnica está recibida y validada', 'La publicación comprometida está verificada'] });
 
@@ -8,8 +9,8 @@ const scriptedModel = ({ inspect = () => {}, combinedCondition = false, initialT
   let turn = initialTurn, step = 0;
   const declared = new Map();
   return { generate: async request => {
-    if (!(request.input || []).some(row => row.type === 'function_call_output')) { turn++; step = 0; declared.clear(); }
-    const outputs = (request.input || []).filter(row => row.type === 'function_call_output').map(row => ({ name: declared.get(row.call_id), data: JSON.parse(row.output) })).filter(row => row.name);
+    if (!toolResults(request).length) { turn++; step = 0; declared.clear(); }
+    const outputs = toolResults(request).map(row => ({ name: declared.get(row.tool_use_id), data: JSON.parse(row.content) })).filter(row => row.name);
     inspect(outputs, { turn, step });
     const call = rows => ({ output: [], functionCalls: rows.map(([name, args], index) => { const id = `${turn}-${step}-${index}`; declared.set(id, name); return { id, name, args }; }) });
     if (step++ === 0) return call([['cartera_de_operacion', {}]]);
@@ -74,7 +75,7 @@ const readWithFixture = async calls => {
   const outputs = new Map();
   let sent = false;
   const fixture = createDecisionInvestigationFixture({ generate: async request => {
-    for (const row of request.input || []) if (row.type === 'function_call_output') outputs.set(row.call_id, JSON.parse(row.output));
+    for (const row of toolResults(request)) outputs.set(row.tool_use_id, JSON.parse(row.content));
     if (!sent) { sent = true; return { output: [], functionCalls: calls.map(([name, args], index) => ({ id: `read-${index}`, name, args })) }; }
     return { text: 'Lecturas ficticias verificadas; no se preparó ningún cambio.' };
   } });

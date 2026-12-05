@@ -8,13 +8,13 @@ import { briaInvestigationTools } from '../src/services/briaInvestigationTools.j
 import { createCaseEvalProvider } from './lib/briaResearchRuntime.js';
 
 if (process.env.DATABASE_URL || process.env.DIRECT_URL) throw new Error('Esta evaluación no admite base de datos.');
-const { OPENAI_API_KEY: apiKey, BRIA_EVAL_MODEL: model, BRIA_CHAT_REASONING_EFFORT: effort, BRIA_EVAL_OUTPUT: output } = process.env;
+const { ANTHROPIC_API_KEY: apiKey, BRIA_EVAL_MODEL: model, BRIA_CHAT_REASONING_EFFORT: effort, BRIA_EVAL_OUTPUT: output } = process.env;
 if (!apiKey || !model || !effort || !output) throw new Error('Inyecta credencial, modelo, razonamiento, salida y límites explícitos.');
 const usage = [], modelRequests = [], turns = [];
 let sent = 0;
 const ai = await createCaseEvalProvider({ apiKey, models: { chat: model }, usage, fetchImpl: async (url, init) => {
-  if (String(url) !== 'https://api.openai.com/v1/responses') throw new Error('Proveedor no permitido.');
-  if (JSON.parse(init.body).reasoning?.effort !== effort) throw new Error('Razonamiento diferente al declarado.');
+  if (!String(url).startsWith('https://api.anthropic.com/v1/messages')) throw new Error('Proveedor no permitido.');
+  if (JSON.parse(init.body).output_config?.effort !== effort) throw new Error('Razonamiento diferente al declarado.');
   // Una petición por caso: ningún reintento automático sale a la red.
   if (++sent > modelRequests.length) throw new Error('No se reintentan llamadas de evaluación.');
   return fetch(url, init);
@@ -52,8 +52,10 @@ try {
     const request = { instructions, model, reasoningEffort: effort, maxOutputTokens: 4800,
       governanceContext: { useCase: 'bria.assistant' },
       input: [...(scenario.history || []), { role: 'user', content: scenario.question },
-        { type: 'function_call', call_id: 'reading', name: 'consultar_caso', arguments: '{}' },
-        { type: 'function_call_output', call_id: 'reading', output: JSON.stringify({ ...scenario.data, comprobanteConsulta: { id: 'consulta-1', consultadoEn: '2026-10-25T15:00:00Z' } }) }],
+        { role: 'assistant', content: [{ type: 'tool_use', id: 'reading', name: 'consultar_caso', input: {} }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'reading', content: JSON.stringify({ ...scenario.data, comprobanteConsulta: { id: 'consulta-1', consultadoEn: '2026-10-25T15:00:00Z' } }) }] }],
+      // La conversación ya trae una lectura: la API exige declarar la herramienta, sin permitir otra llamada.
+      tools: [{ name: 'consultar_caso', description: 'Lectura ya resuelta del caso.', parameters: { type: 'object', properties: {} } }], toolChoice: 'none',
       ...(scenario.narrative ? { responseSchema: { type: 'object', properties: { relato: narrative }, required: ['relato'], additionalProperties: false }, strictSchema: true } : {}) };
     modelRequests.push({ id: scenario.id, maxOutputTokens: request.maxOutputTokens });
     const result = await ai.generate(request);

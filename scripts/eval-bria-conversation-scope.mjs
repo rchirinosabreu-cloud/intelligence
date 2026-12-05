@@ -8,13 +8,13 @@ import { runWithAiContext } from '../src/lib/aiRequestContext.js';
 
 if (process.env.DATABASE_URL || process.env.DIRECT_URL) throw new Error('Esta evaluación no admite base de producción.');
 const model = process.env.BRIA_EVAL_MODEL, effort = process.env.BRIA_CHAT_REASONING_EFFORT, output = process.env.BRIA_EVAL_OUTPUT;
-if (!process.env.OPENAI_API_KEY || !output || !model || !effort) throw new Error('Faltan configuración y destino del informe.');
+if (!process.env.ANTHROPIC_API_KEY || !output || !model || !effort) throw new Error('Faltan configuración y destino del informe.');
 const usage = [];
 const budget = createSettledEvalFetch({ model, maxUsd: Number(process.env.BRIA_EVAL_MAX_USD), inputUsdPerMillion: Number(process.env.BRIA_EVAL_INPUT_USD_PER_MILLION), outputUsdPerMillion: Number(process.env.BRIA_EVAL_OUTPUT_USD_PER_MILLION), fetchImpl: async (url, init) => {
-  if (String(url) !== 'https://api.openai.com/v1/responses' || JSON.parse(init.body).reasoning?.effort !== effort) throw new Error('Destino o razonamiento diferente de la configuración evaluada.');
+  if (!String(url).startsWith('https://api.anthropic.com/v1/messages') || JSON.parse(init.body).output_config?.effort !== effort) throw new Error('Destino o razonamiento diferente de la configuración evaluada.');
   return fetch(url, init);
 } });
-const provider = await createCaseEvalProvider({ apiKey: process.env.OPENAI_API_KEY, models: { chat: model }, usage, fetchImpl: budget.fetch });
+const provider = await createCaseEvalProvider({ apiKey: process.env.ANTHROPIC_API_KEY, models: { chat: model }, usage, fetchImpl: budget.fetch });
 let stopped = false, savedTurns = [], initialDeleted = [];
 const resumedFrom = process.env.BRIA_EVAL_RESUME_REPORT || null;
 if (resumedFrom) {
@@ -32,7 +32,7 @@ const fixture = createConversationScopeFixture({ generate: async request => {
 fixture.traces.push(...savedTurns);
 let failure = null;
 try { await runWithAiContext({ actorId: 'lifecycle-user', module: 'bria', route: 'MAINTENANCE FICTIONAL CONVERSATION SCOPE' }, () => runConversationScopeScenario(fixture, { savedTurns })); }
-catch (error) { failure = String(error.message).replaceAll(process.env.OPENAI_API_KEY, '[REDACTADO]'); }
+catch (error) { failure = String(error.message).replaceAll(process.env.ANTHROPIC_API_KEY, '[REDACTADO]'); }
 await mkdir(path.dirname(path.resolve(output)), { recursive: true });
 await writeFile(output, JSON.stringify({ fictional: true, scenario: 'conversation-scope', resumedFrom, model, effort, pass: !failure, failure, budget: { maxUsd: Number(process.env.BRIA_EVAL_MAX_USD), committedUsd: budget.committedUsd() }, turns: fixture.traces, modelRequests: fixture.modelRequests, deleted: fixture.deleted, reads: fixture.reads, writes: fixture.writes, usage }, null, 2));
 console.log(JSON.stringify({ pass: !failure, failure, calls: usage.length, committedUsd: budget.committedUsd(), turns: fixture.traces.length }));

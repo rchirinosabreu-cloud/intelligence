@@ -439,19 +439,19 @@ test('technical fallback is not published into final sections after narrative fa
   assert.equal(update.narrative.technicalDraft.sections[0].narrativeComment, result.technicalDraft.sections[0].narrativeComment);
 });
 
-test('AI narrative provider uses OpenAI when OPENAI_API_KEY is configured', async () => {
+test('AI narrative provider uses Claude when ANTHROPIC_API_KEY is configured', async () => {
   const { generateNarrativeWithAIProvider } = await import('../src/services/reportVisionService.js');
   const calls = [];
   const result = await generateNarrativeWithAIProvider({}, [], 'Cliente Demo', {
-    openaiGenerator: async () => {
-      calls.push('openai');
-      return { headline: 'openai', summaryPoints: [], keyAchievements: '', actionPlan: [], logrosYAvances: [], contenidoTopAnalisis: '', oportunidadesYAprendizajes: [], recomendacionesEstrategicas: [], sections: [], granularNarratives: [] };
+    generator: async () => {
+      calls.push('claude');
+      return { headline: 'claude', summaryPoints: [], keyAchievements: '', actionPlan: [], logrosYAvances: [], contenidoTopAnalisis: '', oportunidadesYAprendizajes: [], recomendacionesEstrategicas: [], sections: [], granularNarratives: [] };
     },
-    env: { OPENAI_API_KEY: 'openai-key' }
+    env: { ANTHROPIC_API_KEY: 'test-key' }
   });
 
-  assert.equal(result.headline, 'openai');
-  assert.deepEqual(calls, ['openai']);
+  assert.equal(result.headline, 'claude');
+  assert.deepEqual(calls, ['claude']);
 });
 
 test('report creation stores the selected reporting period for narrative generation', async () => {
@@ -462,37 +462,37 @@ test('report creation stores the selected reporting period for narrative generat
   assert.equal(result.facts[0].periodProvenance, 'REPORT_DECLARED');
 });
 
-test('AI narrative provider reports the OpenAI failure without a silent fallback', async () => {
+test('AI narrative provider reports the provider failure without a silent fallback', async () => {
   const { generateNarrativeWithAIProvider } = await import('../src/services/reportVisionService.js');
   const calls = [];
   await assert.rejects(
     () => generateNarrativeWithAIProvider({}, [], 'Cliente Demo', {
-      openaiGenerator: async () => {
-        calls.push('openai');
-        throw new Error('openai unavailable');
+      generator: async () => {
+        calls.push('claude');
+        throw new Error('provider unavailable');
       },
-      env: { OPENAI_API_KEY: 'openai-key' }
+      env: { ANTHROPIC_API_KEY: 'test-key' }
     }),
-    /openai unavailable/
+    /provider unavailable/
   );
-  assert.deepEqual(calls, ['openai']);
+  assert.deepEqual(calls, ['claude']);
 });
 
-test('AI narrative provider requires OpenAI configuration', async () => {
+test('AI narrative provider requires Claude configuration', async () => {
   const { generateNarrativeWithAIProvider } = await import('../src/services/reportVisionService.js');
   await assert.rejects(
     () => generateNarrativeWithAIProvider({}, [], 'Cliente Demo', {
       env: {}
     }),
-    /Missing OPENAI_API_KEY/
+    /Missing ANTHROPIC_API_KEY/
   );
 });
 
-test('active reports and minutes flows use OpenAI and deterministic HTML', async () => {
+test('active reports and minutes flows use the platform AI and deterministic HTML', async () => {
   const reportsRoute = await fs.readFile('src/routes/api/reports.js', 'utf8');
   const summary = await fs.readFile('src/components/modules/Minutes/GeneralSummary.jsx', 'utf8');
   const analysis = await fs.readFile('src/components/modules/Minutes/CompleteAnalysis.jsx', 'utf8');
-  assert.match(reportsRoute, /extractMetricsWithOpenAI/);
+  assert.match(reportsRoute, /extractMetricsWithAI/);
   assert.doesNotMatch(reportsRoute, /extractMetricsWithGemini/);
   assert.match(summary, /frontendApiService\.generateCompletion/);
   assert.match(summary, /generateSummaryHTML/);
@@ -502,75 +502,24 @@ test('active reports and minutes flows use OpenAI and deterministic HTML', async
   assert.doesNotMatch(analysis, /generateGemini/);
 });
 
-test('OpenAI narrative request omits unsupported temperature parameter', async () => {
-  const { generateNarrativeWithOpenAI } = await import('../src/services/reportVisionService.js');
-  const originalFetch = globalThis.fetch;
-  const originalKey = process.env.OPENAI_API_KEY;
-  let requestBody;
-
-  globalThis.fetch = async (_url, options) => {
-    requestBody = JSON.parse(options.body);
-    return new Response(JSON.stringify({
-      output_text: JSON.stringify({
-        headline: 'Narrativa lista',
-        summaryPoints: ['Uno', 'Dos', 'Tres'],
-        keyAchievements: 'Lectura validada.',
-        actionPlan: [],
-        logrosYAvances: [],
-        contenidoTopAnalisis: '',
-        oportunidadesYAprendizajes: [],
-        recomendacionesEstrategicas: [],
-        sections: [],
-        granularNarratives: []
-      })
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  };
-  process.env.OPENAI_API_KEY = 'mock-openai-key';
-
-  try {
-    const result = await generateNarrativeWithOpenAI({}, [], 'Cliente Demo');
-    assert.equal(result.headline, 'Narrativa lista');
-    assert.equal(Object.hasOwn(requestBody, 'temperature'), false);
-  } finally {
-    globalThis.fetch = originalFetch;
-    process.env.OPENAI_API_KEY = originalKey;
-  }
+test('the narrative request asks Claude for the narrative schema and never sends sampling parameters', async () => {
+  const { generateNarrativeWithAI } = await import('../src/services/reportVisionService.js');
+  let request;
+  const client = { generate: async options => { request = options; return { text: JSON.stringify({ headline: 'Narrativa lista', summaryPoints: ['Uno', 'Dos', 'Tres'], keyAchievements: 'Lectura validada.', actionPlan: [], logrosYAvances: [], contenidoTopAnalisis: '', oportunidadesYAprendizajes: [], recomendacionesEstrategicas: [], sections: [], granularNarratives: [] }) }; } };
+  const result = await generateNarrativeWithAI({}, [], 'Cliente Demo', { client });
+  assert.equal(result.headline, 'Narrativa lista');
+  assert.equal(Object.hasOwn(request, 'temperature'), false);
+  assert.ok(request.responseSchema.properties.headline);
+  assert.match(request.model, /^claude-/);
 });
 
 test('AI narrative prompts include the official selected report period and reject zero metrics', async () => {
-  const { generateNarrativeWithOpenAI } = await import('../src/services/reportVisionService.js');
-  const originalFetch = globalThis.fetch;
-  const originalKey = process.env.OPENAI_API_KEY;
+  const { generateNarrativeWithAI } = await import('../src/services/reportVisionService.js');
   let promptText = '';
-
-  globalThis.fetch = async (_url, options) => {
-    const body = JSON.parse(options.body);
-    promptText = body.input[0].content[0].text;
-    return new Response(JSON.stringify({
-      output_text: JSON.stringify({
-        headline: 'Narrativa lista',
-        summaryPoints: ['Uno', 'Dos', 'Tres'],
-        keyAchievements: 'Lectura validada.',
-        actionPlan: [],
-        logrosYAvances: [],
-        contenidoTopAnalisis: '',
-        oportunidadesYAprendizajes: [],
-        recomendacionesEstrategicas: [],
-        sections: [],
-        granularNarratives: []
-      })
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  };
-  process.env.OPENAI_API_KEY = 'mock-openai-key';
-
-  try {
-    await generateNarrativeWithOpenAI({ reportPeriod: { start: '2026-07-01', end: '2026-07-31' } }, [], 'Cliente Demo');
-    assert.match(promptText, /PERIODO OFICIAL DEL INFORME:\s*2026-07-01 a 2026-07-31/);
-    assert.match(promptText, /no menciones estadisticas con valor 0/i);
-  } finally {
-    globalThis.fetch = originalFetch;
-    process.env.OPENAI_API_KEY = originalKey;
-  }
+  const client = { generate: async options => { promptText = options.prompt; return { text: JSON.stringify({ headline: 'Narrativa lista', summaryPoints: ['Uno', 'Dos', 'Tres'], keyAchievements: 'Lectura validada.', actionPlan: [], logrosYAvances: [], contenidoTopAnalisis: '', oportunidadesYAprendizajes: [], recomendacionesEstrategicas: [], sections: [], granularNarratives: [] }) }; } };
+  await generateNarrativeWithAI({ reportPeriod: { start: '2026-07-01', end: '2026-07-31' } }, [], 'Cliente Demo', { client });
+  assert.match(promptText, /PERIODO OFICIAL DEL INFORME:\s*2026-07-01 a 2026-07-31/);
+  assert.match(promptText, /no menciones estadisticas con valor 0/i);
 });
 
 test('vision extraction prompt preserves metric meaning and assigns each observation its own platform', async () => {

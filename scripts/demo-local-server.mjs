@@ -22,7 +22,7 @@ process.env.ENCRYPTION_KEY ||= randomBytes(16).toString('hex');
 process.env.MFA_REQUIRED_ROLES = '';
 // El navegador del escritorio abre 127.0.0.1 y la lista fija de CORS solo trae localhost.
 process.env.CORS_ORIGINS = [process.env.CORS_ORIGINS, 'http://127.0.0.1:3000'].filter(Boolean).join(',');
-for (const key of ['OPENAI_API_KEY', 'FIREFLIES_API_KEY', 'META_SYSTEM_USER_TOKEN', 'META_APP_SECRET', 'META_APP_ID', 'META_WHATSAPP_TOKEN',
+for (const key of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'FIREFLIES_API_KEY', 'META_SYSTEM_USER_TOKEN', 'META_APP_SECRET', 'META_APP_ID', 'META_WHATSAPP_TOKEN',
     'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_S3_BUCKET_NAME', 'AWS_ENDPOINT_URL', 'BRIA_STORAGE_BUCKET', 'FINANCIAL_EVIDENCE_BUCKET',
     'WEB_PUSH_PUBLIC_KEY', 'WEB_PUSH_PRIVATE_KEY', 'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'GOOGLE_APPLICATION_CREDENTIALS_JSON',
     'DATABASE_PUBLIC_URL']) process.env[key] = '';

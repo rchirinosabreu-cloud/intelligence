@@ -15,7 +15,7 @@ export const createBriaResearchChatService = ({ repository, ai, knowledge, platf
     await revalidate();
     const text = normalizeQuestion(question);
     if (!text) throw error('Escribe una pregunta para Bria.', 400, 'QUESTION_REQUIRED');
-    if (!ai) throw error('La conexión con OpenAI aún no está disponible.', 503, 'AI_NOT_READY');
+    if (!ai) throw error('La conexión con el modelo aún no está disponible.', 503, 'AI_NOT_READY');
     const client = typeof ai === 'function' ? ai(user) : ai;
     const tools = [
       { name: 'memoria_de_agencia', description: 'Busca correos y documentos de la agencia por cuenta, tema o acuerdo. Devuelve extractos con procedencia y vigencia por confirmar.', parameters: schema({ consulta: { type: 'string' } }), allowed: canUseBria, async run({ consulta }) {
@@ -39,7 +39,7 @@ export const createBriaResearchChatService = ({ repository, ai, knowledge, platf
       try { return await client.generate(request); }
       catch (failure) {
         if (['AI_SCOPE_REQUIRED', 'AI_AUTHORIZATION_REQUIRED', 'AI_DESTINATION_INVALID'].includes(failure.code)) throw failure;
-        throw error(failure.code === 'invalid_api_key' ? 'La conexión de OpenAI necesita revisar su configuración.' : failure.status === 429 ? 'OpenAI no tiene capacidad disponible ahora. Intenta en un momento.' : 'Bria no pudo completar la consulta al modelo. Intenta nuevamente.', 503, 'BRIA_MODEL_UNAVAILABLE');
+        throw error(failure.status === 401 ? 'La conexión con el modelo necesita revisar su configuración.' : failure.status === 429 || failure.status === 529 ? 'El modelo no tiene capacidad disponible ahora. Intenta en un momento.' : 'Bria no pudo completar la consulta al modelo. Intenta nuevamente.', 503, 'BRIA_MODEL_UNAVAILABLE');
       }
     } };
     // El borrador viaja como acción de la base común (una sola base, 10 de octubre de 2026).

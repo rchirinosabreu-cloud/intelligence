@@ -184,7 +184,7 @@ test('en voz Bria llega informada: sus pendientes van antes del mensaje y el tur
     context: { dayBrief: async () => ({ data: { tareas: [{ id: 't1', titulo: 'Propuesta de Aristea' }] }, sources: [{ kind: 'tarea', id: 't1', label: 'Propuesta de Aristea' }] }), notebook: async () => { throw new Error('sin cuaderno'); } }
   });
   const input = seen[0];
-  assert.match(input.at(-2).content, /Propuesta de Aristea/); assert.equal(input.at(-2).role, 'developer');
+  assert.match(input.at(-2).content, /Propuesta de Aristea/); assert.equal(input.at(-2).role, 'platform');
   assert.equal(input.at(-1).role, 'user', 'el mensaje de la persona sigue siendo lo último');
   assert.deepEqual(result.sources.map(source => source.id), ['t1']);
   assert.deepEqual(result.failures.map(failure => failure.tool), ['cuaderno'], 'una lectura previa que falla no tumba las otras');

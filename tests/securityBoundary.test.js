@@ -51,7 +51,7 @@ test('the retired user sync is gone and the only AI proxy is authenticated and m
   const server = await read('server.js');
 
   assert.doesNotMatch(routes, /sync-users|syncUsers/);
-  assert.match(routes, /router\.post\('\/openai\/v1\/chat\/completions',\s*requireModulePermission\('manager'\),\s*proxyController\.openaiProxy\)/);
+  assert.match(routes, /router\.post\('\/ai\/completions',\s*requireModulePermission\('manager'\),\s*proxyController\.aiCompletion\)/);
   assert.doesNotMatch(server, /\/api\/gemini|geminiProxy/);
 });
 

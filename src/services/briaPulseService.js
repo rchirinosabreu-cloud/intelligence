@@ -17,7 +17,7 @@ import { createBriaProactiveRepository } from './briaProactiveRepository.js';
 import { getBriaNudgeService } from './briaNudgeService.js';
 import { teamLoadService } from './teamLoadService.js';
 import { clientOperationsService } from './clientOperationsService.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { listBriaPeople } from './weeklyFocusService.js';
 import { getMailboxService } from './mailboxService.js';
 import { alertByWhatsApp } from './whatsappAlertSender.js';
@@ -28,7 +28,7 @@ const H = 3_600_000;
 const RETURNED_AFTER_MS = 24 * H;
 
 const defaultGenerate = async (request) => {
-  const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+  const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
   return { text: result.text, model: result.model, usage: result.usage || null };
 };
 

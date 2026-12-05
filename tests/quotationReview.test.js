@@ -47,7 +47,7 @@ test('la revisión solo opina: no guarda nada y el veredicto sale de los hallazg
     assert.deepEqual(normalizeQuotationReview({ verdict: 'REVISAR', summary: 'Todo bien.' }).verdict, 'LISTA');
     await assert.rejects(reviewQuotation(db, { quotation: { items: [] } }, { generate }), /Agrega al menos un servicio/);
     await assert.rejects(reviewQuotation(db, { quotation, notes: 'x'.repeat(120001) }, { generate }), /demasiado largas/);
-    await assert.rejects(reviewQuotation(db, { quotation }, { generate: async () => { throw new Error('OPENAI_TIMEOUT'); } }), /Bria no pudo revisar la propuesta en este momento/);
+    await assert.rejects(reviewQuotation(db, { quotation }, { generate: async () => { throw new Error('AI_TIMEOUT'); } }), /Bria no pudo revisar la propuesta en este momento/);
 });
 
 test('el botón vive en la vista previa del cliente y dice con qué se apoyó Bria', () => {

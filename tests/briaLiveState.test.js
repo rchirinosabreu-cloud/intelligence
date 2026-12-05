@@ -52,7 +52,7 @@ test('el estado vivo va delante del modelo antes del mensaje, en voz y por escri
     ai: { generate: async (request) => { seen.push(request.input); return { text: 'Brayan tiene dos tareas vencidas.', functionCalls: [], output: [] }; } },
     logger: { info: () => {}, error: () => {}, warn: () => {} }, context: { liveState: async () => state } });
   assert.equal(result.answer, 'Brayan tiene dos tareas vencidas.');
-  assert.equal(seen[0].at(-2).role, 'developer'); assert.match(seen[0].at(-2).content, /Brayan: vencidas 2/); assert.equal(seen[0].at(-1).role, 'user');
+  assert.equal(seen[0].at(-2).role, 'platform'); assert.match(seen[0].at(-2).content, /Brayan: vencidas 2/); assert.equal(seen[0].at(-1).role, 'user');
   const asked = [];
   const quick = { answer: async (request) => { asked.push(request); return { text: 'Brayan tiene dos tareas vencidas.', calls: [], handoff: false }; } };
   await runAssistant({ question: '¿Qué tiene vencido Brayan?', person: { name: 'Rodny' }, user: { id: 'u1' }, today: '2026-11-21', channel: 'voz', tools: [],

@@ -1,3 +1,4 @@
+import { toolResults, toolUses } from './support/claudeConversation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBriaDeleteService } from '../src/services/briaDeleteService.js';
@@ -103,35 +104,40 @@ test('dispatch cannot silently truncate an oversized preparation', async () => {
   await assert.rejects(() => service.prepare({ user, question, request: interpretation(question), args: { planId: 'plan', piezas: Array.from({ length: 21 }, (_, i) => ({ pieza: `p-${i}` })) } }), /20.*no se preparó un subconjunto/);
 });
 
-test('intermediate prose is hidden while tool calls, reasoning and their answers stay paired', async () => {
+test('the assistant turn goes back unchanged, with its reasoning, and every tool call is paired with its answer', async () => {
   const seen = [];
-  const call = { type: 'function_call', call_id: 'call-1', name: 'leer_estado', arguments: '{}' };
-  const reasoning = { type: 'reasoning', id: 'reasoning-1', summary: [] };
-  const result = await runAssistant({ user, question: '¿Cómo viene la semana?', tools: [{ name: 'leer_estado', allowed: () => true, parameters: {}, run: async () => ({ data: { entregasVigentes: 2 } }) }],
-    ai: { generate: async request => { seen.push(request); return seen.length === 1 ? { text: 'Primera lectura todavía provisional', output: [reasoning, { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'INTERNA NO ENTREGADA' }] }, call], functionCalls: [{ id: 'call-1', name: 'leer_estado', args: {} }] } : { text: 'Dos entregas requieren atención esta semana.' }; } }
+  // El turno tal como lo entrega Claude: razonamiento, prosa provisional y la llamada. Editarlo invalidaría el razonamiento.
+  const content = [{ type: 'thinking', thinking: '', signature: 'firma-1' }, { type: 'text', text: 'Déjame mirar.' }, { type: 'tool_use', id: 'call-1', name: 'leer_estado', input: {} }];
+  const events = [];
+  const result = await runAssistant({ user, question: '¿Cómo viene la semana?', onEvent: event => events.push(event), tools: [{ name: 'leer_estado', allowed: () => true, parameters: {}, run: async () => ({ data: { entregasVigentes: 2 } }) }],
+    ai: { generate: async request => { seen.push(request); if (seen.length === 1) { request.onTextDelta?.('Déjame mirar.'); return { text: 'Déjame mirar.', content, functionCalls: [{ id: 'call-1', name: 'leer_estado', args: {} }] }; } return { text: 'Dos entregas requieren atención esta semana.' }; } }
   });
   assert.equal(seen.length, 2);
-  assert.ok(!JSON.stringify(seen[1].input).includes('INTERNA NO ENTREGADA'));
-  assert.ok(seen[1].input.some(item => item.id === reasoning.id));
-  assert.ok(seen[1].input.some(item => item.type === 'function_call' && item.call_id === call.call_id));
-  assert.ok(seen[1].input.some(item => item.type === 'function_call_output' && item.call_id === call.call_id));
+  assert.equal(seen[1].input.find(item => item.role === 'assistant' && item.content === content)?.content, content);
+  assert.deepEqual(toolUses(seen[1]).map(item => item.id), ['call-1']);
+  assert.deepEqual(toolResults(seen[1]).map(item => item.tool_use_id), ['call-1']);
+  // La prosa provisional se borra de la pantalla: la persona no la recibe como respuesta.
+  assert.ok(events.some(event => event.type === 'reset'));
   assert.equal(result.answer, 'Dos entregas requieren atención esta semana.');
 });
 
-test('an unpublished answer is not inserted as a previous message to the person during recovery', async () => {
+test('an unpublished answer goes back to the model marked as not delivered, never as a message to the person', async () => {
   const seen = [];
-  await runAssistant({ user, question: 'Prepara el cambio', tools: [{ name: 'operar_en_plataforma', allowed: () => true, parameters: {}, run: async () => ({}) }],
-    ai: { generate: async request => { seen.push(request); return seen.length === 1 ? { text: 'Confirma con «Confirmar».', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'PRIMERA LECTURA INTERNA' }] }] } : { text: 'Falta resolver el destino.' }; } }
+  const result = await runAssistant({ user, question: 'Prepara el cambio', tools: [{ name: 'operar_en_plataforma', allowed: () => true, parameters: {}, run: async () => ({}) }],
+    ai: { generate: async request => { seen.push(request); return seen.length === 1 ? { text: 'Confirma con «Confirmar».' } : { text: 'Falta resolver el destino.' }; } }
   });
   assert.equal(seen.length, 2);
-  assert.ok(!JSON.stringify(seen[1].input).includes('PRIMERA LECTURA INTERNA'));
+  const tail = seen[1].input.slice(-2);
+  assert.deepEqual(tail.map(item => item.role), ['assistant', 'user']);
+  assert.match(tail[1].content[0].text, /^\[Plataforma, no es la persona\]/);
+  assert.equal(result.answer, 'Falta resolver el destino.');
 });
 
 test('full conversation fixture preserves the scope across a detour and applies only a reviewed approval', async () => {
   let turn = 0, step = 0;
   const fixture = createConversationScopeFixture({ generate: async request => {
     // Un turno nuevo empieza sin resultados de herramientas en la entrada.
-    if (!request.input.some(row => row.type === 'function_call_output')) { turn++; step = 0; }
+    if (!toolResults(request).length) { turn++; step = 0; }
     const calls = list => ({ output: [], functionCalls: list.map(([name, args], i) => ({ id: `${turn}-${step}-${i}`, name, args })) });
     if (step++ === 0 && turn === 1) return calls([['cartera_de_operacion', {}]]);
     if (step === 1 && [2, 4].includes(turn)) return calls([['preparar_eliminacion', { request: { intent: turn === 2 ? 'PREPARE' : 'ADJUST' }, ...(turn === 2 ? { filtro: { responsable: 'Alex Rivera' } } : {}), motivo: 'Encargos fuera de la operación porque Alex salió del equipo' }]]);

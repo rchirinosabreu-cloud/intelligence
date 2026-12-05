@@ -168,7 +168,7 @@ router.post('/plans/:id/bria-review', async (req, res) => {
     if (REVIEW_OUTCOME_CODES.has(error.code)) {
       return res.status(422).json({ error: reviewOutcomeMessage(error), code: error.code });
     }
-    const upstreamUnavailable = error.code === 'OPENAI_NOT_CONFIGURED' || Number(error.status) >= 400;
+    const upstreamUnavailable = error.code === 'AI_NOT_CONFIGURED' || Number(error.status) >= 400;
     return res.status(upstreamUnavailable ? 502 : 500).json({
       error: upstreamUnavailable ? 'BRIA_UPSTREAM_UNAVAILABLE' : 'BRIA_CONTENT_PLAN_REVIEW_FAILED',
       code: error.code || 'BRIA_CONTENT_PLAN_REVIEW_FAILED'

@@ -295,7 +295,7 @@ const notFound = () => Object.assign(new Error('Oportunidad no encontrada.'), { 
 /** Why the draft came out without the model, in words the team understands. */
 export const humanizeDraftAiFailure = error => {
   if (error?.code === 'AI_SCOPE_REQUIRED' || error?.code === 'AI_GOVERNANCE_BLOCKED') return 'Gobierno de IA bloqueó el envío.';
-  if (error?.code === 'OPENAI_NOT_CONFIGURED') return 'la IA no está configurada en este servidor.';
+  if (error?.code === 'AI_NOT_CONFIGURED') return 'la IA no está configurada en este servidor.';
   if (isProviderUnavailable(error)) return 'el proveedor de IA no estaba disponible.';
   if (error instanceof SyntaxError) return 'la respuesta del modelo no se pudo leer.';
   return `${String(error?.message || 'error desconocido').slice(0, 160)}.`;

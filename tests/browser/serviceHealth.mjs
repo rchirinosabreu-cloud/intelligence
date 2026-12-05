@@ -33,7 +33,7 @@ try {
   {
     const { page, errors } = await open({ scenario: 'problemas' });
     const lights = await page.locator('[data-service-light]').evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label')));
-    assert.deepEqual(lights, ['Fireflies: Caído', 'OpenAI: Con problemas', 'Google Calendar y Meet: Con problemas', 'Correo: Con problemas']);
+    assert.deepEqual(lights, ['Fireflies: Caído', 'Claude (Anthropic): Con problemas', 'Google Calendar y Meet: Con problemas', 'Correo: Con problemas']);
     await page.screenshot({ path: path.join(outDir, '1-problemas.png'), fullPage: true });
 
     await page.getByRole('button', { name: 'Ver los 12' }).click();

@@ -11,7 +11,7 @@ test('backend module routers enforce the same permissions as the frontend', asyn
   assert.match(routes, /router\.use\('\/boards',\s*requireModulePermission\('inspiracion'\),\s*boardsRouter\)/);
   assert.match(routes, /router\.use\('\/activity',\s*requireModulePermission\('actividad'\),\s*activityRouter\)/);
   assert.match(routes, /router\.use\('\/clients\/:clientId',\s*requireModulePermission\('clientes'\),\s*clientFileRouter\)/);
-  assert.match(routes, /router\.post\('\/openai\/v1\/chat\/completions',\s*requireModulePermission\('manager'\),/);
+  assert.match(routes, /router\.post\('\/ai\/completions',\s*requireModulePermission\('manager'\),/);
   assert.match(routes, /router\.post\('\/fireflies\/graphql',\s*requireModulePermission\('minutas'\),/);
 });
 

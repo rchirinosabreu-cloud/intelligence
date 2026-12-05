@@ -1,5 +1,5 @@
 // Proveedor real, conversación y herramientas reales, datos/API/almacenamiento completamente ficticios.
-// Requiere OPENAI_API_KEY inyectada y BRIA_EVAL_OUTPUT; no abre .env ni recibe conexión a la plataforma.
+// Requiere ANTHROPIC_API_KEY inyectada y BRIA_EVAL_OUTPUT; no abre .env ni recibe conexión a la plataforma.
 // node scripts/eval-bria-comment-pilot.mjs --repeticiones 2
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -14,12 +14,12 @@ const output = process.env.BRIA_EVAL_OUTPUT;
 if (!output) throw new Error('Indica BRIA_EVAL_OUTPUT para conservar la evidencia.');
 if (process.env.DATABASE_URL || process.env.DIRECT_URL) throw new Error('La evaluación ficticia no admite conexiones de base de datos.');
 const config = await loadCaseEvalConfig({ load: async () => { throw new Error('Inyecta la credencial del modelo; esta evaluación no abre archivos de entorno.'); } });
-if (!config.OPENAI_API_KEY) throw new Error('Falta la credencial del modelo.');
+if (!config.ANTHROPIC_API_KEY) throw new Error('Falta la credencial del modelo.');
 const { AI_MODELS } = await import('../src/config/aiConfig.js');
 const usage = [], results = [];
-const ai = await createCaseEvalProvider({ apiKey: config.OPENAI_API_KEY, models: AI_MODELS, usage, fetchImpl: (url, init) => {
+const ai = await createCaseEvalProvider({ apiKey: config.ANTHROPIC_API_KEY, models: AI_MODELS, usage, fetchImpl: (url, init) => {
   const target = new URL(url);
-  if (target.origin !== 'https://api.openai.com' || target.pathname !== '/v1/responses') throw new Error('La evaluación solo permite contactar al proveedor del modelo.');
+  if (target.origin !== 'https://api.anthropic.com' || target.pathname !== '/v1/messages') throw new Error('La evaluación solo permite contactar al proveedor del modelo.');
   return fetch(url, init);
 } });
 const index = process.argv.indexOf('--repeticiones');
@@ -69,7 +69,7 @@ for (let repeat = 1; repeat <= repetitions; repeat++) {
       }
     } catch (error) {
       entry.pass = false;
-      entry.failures.push(String(error.message).replaceAll(config.OPENAI_API_KEY, '[REDACTADO]'));
+      entry.failures.push(String(error.message).replaceAll(config.ANTHROPIC_API_KEY, '[REDACTADO]'));
     }
     entry.calls = fixture.calls;
     entry.writes = fixture.writes.map(write => ({ ...write, files: write.files.map(({ buffer, ...file }) => ({ ...file, size: buffer.length, sha256: createHash('sha256').update(buffer).digest('hex') })) }));

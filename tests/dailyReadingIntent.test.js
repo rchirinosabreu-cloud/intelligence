@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as assistant from '../src/lib/briaAssistant.js';
 const { buildInstructions, runAssistant } = assistant;
 import { createDailyReadingTools } from '../src/services/dailyReadingTools.js';
+import { toolResults, toolUses } from './support/claudeConversation.js';
 
 const user = { id: 'reviewer', role: 'ADMIN', isActive: true };
 
@@ -66,7 +67,7 @@ test('the model receives derived calendar hints only for data returned by an aut
       assert.match(request.instructions, /calendarioFechas/);
       return { functionCalls: [{ id: 'yes', name: 'visible' }, { id: 'no', name: 'private' }] };
     }
-    const outputs = request.input.filter((item) => item.type === 'function_call_output').map((item) => JSON.parse(item.output));
+    const outputs = toolResults(request).map((item) => JSON.parse(item.content));
     assert.deepEqual(outputs[0], { ...data, calendarioFechas: {
       '2026-10-06': 'martes 6 de octubre de 2026',
       '2026-10-13': 'martes 13 de octubre de 2026'

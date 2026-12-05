@@ -4,7 +4,7 @@
 // lo que el equipo dice a propósito, y una corrección en el chat lo reemplaza o lo retira como siempre.
 import prisma from '../lib/prisma.js';
 import { getSidecarPool } from '../lib/sidecarPool.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { AI_MODELS } from '../config/aiConfig.js';
 import { bogotaDate } from '../lib/colombiaBusinessDays.js';
 import { bogotaClock } from '../lib/briaNudges.js';
@@ -25,7 +25,7 @@ const bogotaWindow = (day) => { const from = new Date(`${day}T05:00:00.000Z`); r
 const plusDays = (day, amount) => new Date(Date.parse(`${day}T12:00:00Z`) + amount * DAY).toISOString().slice(0, 10);
 
 const defaultGenerate = async (request) => {
-  const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+  const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
   return { text: result.text, model: result.model, usage: result.usage || null };
 };
 

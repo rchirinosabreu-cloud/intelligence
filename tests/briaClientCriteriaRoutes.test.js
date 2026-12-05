@@ -17,7 +17,7 @@ test('criteria HTTP routes whitelist payload, use authenticated identity and hid
   let providerFailure = false;
   const discovery = Object.fromEntries(['status', 'discover'].map(name => [name, async args => {
     calls.push([name, args]);
-    if (providerFailure) throw Object.assign(new Error('private provider request details'), { status: 400, name: 'OpenAIRequestError', code: 'invalid_request_error' });
+    if (providerFailure) throw Object.assign(new Error('private provider request details'), { status: 400, name: 'AIRequestError', code: 'invalid_request_error' });
     return { state: 'COMPLETED' };
   }]));
   app.use('/plans/:planId/criteria', createClientCriteriaRouter(service, { error() {} }, discovery));

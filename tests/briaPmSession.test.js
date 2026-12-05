@@ -70,7 +70,7 @@ test('the session reaches Bria as her own review and the director in the morning
   const text = pmSessionText(session);
   assert.match(text, /Movimiento 1: pasar «Carrusel de precios» de Aristea \(Brayan, vence hoy\) de Brayan a Laura\./);
   const message = pmSessionMessage(session);
-  assert.equal(message.role, 'developer');
+  assert.equal(message.role, 'platform');
   assert.match(message.content, /no cambios hechos/);
   assert.equal(pmSessionMessage(validatePmSession({}, digest())), null);
   const section = pmSessionSection(session).join('\n');

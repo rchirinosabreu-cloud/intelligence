@@ -1,5 +1,5 @@
 import { AI_MODELS } from '../config/aiConfig.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { parseModelDraft } from './quotationDraftAi.js';
 import { publicAgencyConfig } from '../config/agencyProfile.js';
 
@@ -86,6 +86,6 @@ export const normalizeQuotationReview = (review = {}) => {
 };
 
 export const generateQuotationReview = async (request) => {
-    const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+    const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
     return { review: parseModelDraft(result.text), model: result.model, requestId: result.requestId };
 };

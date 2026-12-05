@@ -9,7 +9,7 @@ export const createClientCriteriaRouter = (service = createClientCriterionServic
       return res.status(status).json(await operation(req));
     } catch (error) {
       logger.error('[Bria client criteria]', error.response?.data || error);
-      if (error.name === 'OpenAIRequestError') return res.status(502).json({ error: 'Bria no pudo completar la búsqueda. Reintenta en unos momentos.' });
+      if (error.name === 'AIRequestError') return res.status(502).json({ error: 'Bria no pudo completar la búsqueda. Reintenta en unos momentos.' });
       const publicError = [400, 403, 404, 409, 422, 504].includes(error.status);
       return res.status(publicError ? error.status : 500).json({ error: publicError ? error.message : 'No fue posible guardar o cargar los criterios del cliente.' });
     }

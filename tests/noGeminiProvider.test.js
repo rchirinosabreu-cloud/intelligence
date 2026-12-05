@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-// Gemini se retiró por completo (octubre de 2026): OpenAI es el único proveedor de IA.
+// Gemini se retiró por completo (octubre de 2026): Claude es el proveedor de IA de la plataforma.
 // Este contrato impide que vuelva código, configuración o un destino de red de Gemini.
 // Las pruebas y la documentación histórica quedan fuera: pueden nombrarlo para negarlo.
 const RUNTIME_PATHS = ['src', 'server.js', 'scripts', 'lib', 'public', 'prisma', 'package.json', 'Dockerfile', '.env.example', '.github', 'vite.config.js', 'index.html'];

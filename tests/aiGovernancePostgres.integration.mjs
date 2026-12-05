@@ -4,7 +4,8 @@ import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { createOpenAIClient } from '../src/services/openAIClient.js';
+import { createClaudeClient } from '../src/services/claudeClient.js';
+import { sseBody } from './support/fakeClaudeSdk.js';
 const clientId = `gov-client-${randomUUID()}`;
 const url = process.env.TEST_DATABASE_URL;
 if (url !== 'postgresql://governance_test@127.0.0.1:55449/governance_test') throw new Error('Use only the isolated governance_test database. Never load .env.');
@@ -24,7 +25,7 @@ test.before(async () => {
 });
 test.after(() => pool.end());
 const admin = 'gov-admin';
-const systemInput = () => ({ name: 'Sistema de prueba', status: 'APPROVED', data: { provider: 'openai', model: 'model-test', purpose: 'Revisión de contenido', ownerId: admin, systemType: 'GENERATIVE', dataClasses: ['CONFIDENTIAL'], region: 'Solo prueba', retention: 'Solo prueba', training: 'Solo prueba', subprocessors: 'Solo prueba', evidenceRef: 'Expediente sintético' } });
+const systemInput = () => ({ name: 'Sistema de prueba', status: 'APPROVED', data: { provider: 'anthropic', model: 'model-test', purpose: 'Revisión de contenido', ownerId: admin, systemType: 'GENERATIVE', dataClasses: ['CONFIDENTIAL'], region: 'Solo prueba', retention: 'Solo prueba', training: 'Solo prueba', subprocessors: 'Solo prueba', evidenceRef: 'Expediente sintético' } });
 test('solo administradores activos con pertenencia vigente acceden', async () => {
   assert.ok(service, 'falta implementar el servicio');
   await assert.rejects(service.list('gov-editor', 'systems'), e => e.status === 403);
@@ -58,16 +59,16 @@ test('control activado bloquea sin aprobación y revalida suspensión antes de l
   const system = await service.save(admin, 'systems', null, systemInput());
   const risk = await service.save(admin, 'risks', null, { name: 'Evaluación de prueba', status: 'MITIGATED', clientId, systemId: system.id, data: { ownerId: admin, description: 'Riesgo simulado', probability: 4, impact: 5, controls: 'Controles simulados', residualProbability: 1, residualImpact: 2, evidenceRef: 'Prueba local' } });
   await service.setPolicy(admin, clientId, { enabled: true, reason: 'Prueba del bloqueo', expectedVersion: 0 });
-  const context = { clientId, provider: 'openai', model: 'model-test', useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'] };
+  const context = { clientId, provider: 'anthropic', model: 'model-test', useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'] };
   await assert.rejects(service.assertUse(context), e => e.code === 'AI_AUTHORIZATION_REQUIRED');
   const auth = await service.save(admin, 'authorizations', null, { name: 'Permiso de prueba', status: 'APPROVED', systemId: system.id, riskId: risk.id, clientId, data: { ownerId: admin, contractRef: 'Prueba', useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'], recipientEmail: 'empresa@example.invalid', noticeAt: '2025-01-01T10:00', noticeEvidenceRef: 'Aviso sintético', approvedAt: '2025-01-02T10:00', approverName: 'Persona ficticia', startsAt: '2025-02-01T10:00', expiresAt: '2030-01-01T10:00', evidenceRef: 'Autorización sintética' } });
   assert.equal((await service.assertUse(context)).authorizationId, auth.id);
   // Real HTTP transport, confined to loopback; real policy and audit in synthetic PostgreSQL.
   let requests = 0;
-  const sink = createServer((req, res) => { requests++; req.resume(); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ id: 'synthetic', output_text: 'OK' })); });
+  const sink = createServer((req, res) => { requests++; req.resume(); res.setHeader('Content-Type', 'text/event-stream'); res.end(sseBody('OK')); });
   sink.listen(0, '127.0.0.1'); await once(sink, 'listening');
   try {
-    const ai = createOpenAIClient({ apiKey: 'synthetic', governance: service, models: { chat: 'model-test' }, fetchImpl: (_url, options) => fetch(`http://127.0.0.1:${sink.address().port}`, options) });
+    const ai = createClaudeClient({ apiKey: 'synthetic', governance: service, models: { chat: 'model-test' }, fetchImpl: (_url, options) => fetch(`http://127.0.0.1:${sink.address().port}`, options) });
     await assert.rejects(ai.generate({ prompt: 'Synthetic' }), e => e.code === 'AI_SCOPE_REQUIRED');
     await assert.rejects(ai.generate({ prompt: 'Synthetic', governanceContext: { clientId, useCase: 'different-purpose' } }), e => e.code === 'AI_AUTHORIZATION_REQUIRED');
     assert.equal(requests, 0);

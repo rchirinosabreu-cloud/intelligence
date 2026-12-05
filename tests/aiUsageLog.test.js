@@ -7,7 +7,7 @@ import { buildUsageEvent, extractUsage, toCsv, USAGE_RETENTION_DAYS, createAiUsa
 // Registro central de uso de IA (27 de septiembre de 2026): quién, desde qué módulo, con qué
 // proveedor y modelo, para qué cliente y con qué resultado. Nunca el contenido enviado.
 
-const OPENAI = 'https://api.openai.com/v1/responses';
+const CLAUDE = 'https://api.anthropic.com/v1/messages';
 const allowAll = { assertEgress: async () => ({ allowed: true }) };
 const recorder = () => {
     const events = [];
@@ -16,7 +16,7 @@ const recorder = () => {
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-test('lee los tokens de las tres formas de respuesta de OpenAI', () => {
+test('lee los tokens de las tres formas de respuesta del proveedor', () => {
     assert.deepEqual(extractUsage({ usage: { input_tokens: 120, output_tokens: 30 } }), { inputTokens: 120, outputTokens: 30 });
     assert.deepEqual(extractUsage({ usage: { prompt_tokens: 50, completion_tokens: 7 } }), { inputTokens: 50, outputTokens: 7 });
     assert.deepEqual(extractUsage({ usage: { prompt_tokens: 9, total_tokens: 9 } }), { inputTokens: 9, outputTokens: null });
@@ -25,12 +25,12 @@ test('lee los tokens de las tres formas de respuesta de OpenAI', () => {
 });
 
 test('el evento toma la persona y el módulo de la petición, y el caso de uso gobernado manda', () => {
-    const base = { provider: 'openai', model: 'gpt-5.6-luna', target: new URL(OPENAI), outcome: 'ALLOWED' };
+    const base = { provider: 'anthropic', model: 'claude-sonnet-5-5', target: new URL(CLAUDE), outcome: 'ALLOWED' };
     const fromRequest = buildUsageEvent({ ...base, context: { actorId: 'u1', module: 'reports', route: 'POST /api/reports/:id/generate-narrative' } });
     assert.equal(fromRequest.actorId, 'u1');
     assert.equal(fromRequest.flow, 'reports');
     assert.equal(fromRequest.route, 'POST /api/reports/:id/generate-narrative');
-    assert.equal(fromRequest.endpoint, '/v1/responses');
+    assert.equal(fromRequest.endpoint, '/v1/messages');
 
     const governed = buildUsageEvent({ ...base, context: { actorId: 'u1', module: 'content' }, governanceContext: { clientId: 'c9', useCase: 'parrillas.review' } });
     assert.equal(governed.flow, 'parrillas.review');
@@ -46,9 +46,9 @@ test('una llamada permitida queda registrada con estado, duración y tokens, sin
     const fetchImpl = async () => jsonResponse({ output: 'secreto del cliente', usage: { input_tokens: 800, output_tokens: 90 } });
     const governed = createGovernedFetch({ fetchImpl, governance: allowAll, usageLog: log });
 
-    const response = await runWithAiContext({ actorId: 'u-rodny', module: 'minutes', route: 'POST /api/minutes/:id/analyze' }, () => governed(OPENAI, {
+    const response = await runWithAiContext({ actorId: 'u-rodny', module: 'minutes', route: 'POST /api/minutes/:id/analyze' }, () => governed(CLAUDE, {
         method: 'POST',
-        body: JSON.stringify({ model: 'gpt-5.6-terra', input: 'Acta confidencial de la reunión con el cliente' })
+        body: JSON.stringify({ model: 'claude-opus-5-5', input: 'Acta confidencial de la reunión con el cliente' })
     }));
     assert.equal((await response.json()).output, 'secreto del cliente', 'quien llamó sigue leyendo la respuesta');
     await settle();
@@ -57,8 +57,8 @@ test('una llamada permitida queda registrada con estado, duración y tokens, sin
     const [event] = log.events;
     assert.equal(event.outcome, 'ALLOWED');
     assert.equal(event.statusCode, 200);
-    assert.equal(event.provider, 'openai');
-    assert.equal(event.model, 'gpt-5.6-terra');
+    assert.equal(event.provider, 'anthropic');
+    assert.equal(event.model, 'claude-opus-5-5');
     assert.equal(event.actorId, 'u-rodny');
     assert.equal(event.flow, 'minutes');
     assert.equal(event.inputTokens, 800);
@@ -73,7 +73,7 @@ test('una llamada bloqueada por el gobierno de IA se registra y el bloqueo se ma
     const blocked = Object.assign(new Error('Sin autorización'), { status: 403, code: 'AI_AUTHORIZATION_REQUIRED' });
     const governed = createGovernedFetch({ fetchImpl: async () => jsonResponse({}), governance: { assertEgress: async () => { throw blocked; } }, usageLog: log });
 
-    await assert.rejects(governed(OPENAI, { method: 'POST', body: JSON.stringify({ model: 'gpt-5.6-luna' }), governanceContext: { clientId: 'c1', useCase: 'parrillas.review' } }), blocked);
+    await assert.rejects(governed(CLAUDE, { method: 'POST', body: JSON.stringify({ model: 'claude-sonnet-5-5' }), governanceContext: { clientId: 'c1', useCase: 'parrillas.review' } }), blocked);
     await settle();
     assert.equal(log.events[0].outcome, 'BLOCKED');
     assert.equal(log.events[0].errorCode, 'AI_AUTHORIZATION_REQUIRED');
@@ -105,11 +105,11 @@ test('un destino no autorizado se rechaza y queda registrado, solo con host y ru
 test('una ruta no inventariada de un proveedor conocido también se rechaza y se registra', async () => {
     const log = recorder();
     const governed = createGovernedFetch({ fetchImpl: async () => jsonResponse({}), governance: allowAll, usageLog: log });
-    await assert.rejects(governed('https://api.openai.com/v1/files?purpose=x', { method: 'POST', body: '{}' }), (error) => error.code === 'AI_DESTINATION_INVALID');
+    await assert.rejects(governed('https://api.anthropic.com/v1/files?purpose=x', { method: 'POST', body: '{}' }), (error) => error.code === 'AI_DESTINATION_INVALID');
     await assert.rejects(governed('no es una dirección', {}), (error) => error.code === 'AI_DESTINATION_INVALID');
     await settle();
     assert.deepEqual(log.events.map((e) => [e.outcome, e.errorCode, e.endpoint]), [
-        ['BLOCKED', 'AI_DESTINATION_INVALID', 'api.openai.com/v1/files'],
+        ['BLOCKED', 'AI_DESTINATION_INVALID', 'api.anthropic.com/v1/files'],
         ['BLOCKED', 'AI_DESTINATION_INVALID', 'dirección no válida']
     ]);
 });
@@ -117,12 +117,12 @@ test('una ruta no inventariada de un proveedor conocido también se rechaza y se
 test('una llamada sin modelo identificado se rechaza y queda registrada', async () => {
     const log = recorder();
     const governed = createGovernedFetch({ fetchImpl: async () => jsonResponse({}), governance: allowAll, usageLog: log });
-    await assert.rejects(governed(OPENAI, { method: 'POST', body: JSON.stringify({ input: 'hola' }) }), (error) => error.code === 'AI_SCOPE_REQUIRED');
-    await assert.rejects(governed(OPENAI, { method: 'POST', body: 'no es json' }), (error) => error.code === 'AI_SCOPE_REQUIRED');
+    await assert.rejects(governed(CLAUDE, { method: 'POST', body: JSON.stringify({ input: 'hola' }) }), (error) => error.code === 'AI_SCOPE_REQUIRED');
+    await assert.rejects(governed(CLAUDE, { method: 'POST', body: 'no es json' }), (error) => error.code === 'AI_SCOPE_REQUIRED');
     await settle();
     assert.deepEqual(log.events.map((e) => [e.outcome, e.errorCode, e.provider, e.endpoint]), [
-        ['BLOCKED', 'AI_SCOPE_REQUIRED', 'openai', '/v1/responses'],
-        ['BLOCKED', 'AI_SCOPE_REQUIRED', 'openai', '/v1/responses']
+        ['BLOCKED', 'AI_SCOPE_REQUIRED', 'anthropic', '/v1/messages'],
+        ['BLOCKED', 'AI_SCOPE_REQUIRED', 'anthropic', '/v1/messages']
     ]);
 });
 
@@ -135,9 +135,9 @@ test('si el registro falla, el rechazo de un destino sigue siendo el mismo', asy
 test('un fallo de red o del proveedor también queda registrado', async () => {
     const log = recorder();
     const down = createGovernedFetch({ fetchImpl: async () => { throw new Error('ECONNRESET'); }, governance: allowAll, usageLog: log });
-    await assert.rejects(down(OPENAI, { method: 'POST', body: JSON.stringify({ model: 'm' }) }), /ECONNRESET/);
+    await assert.rejects(down(CLAUDE, { method: 'POST', body: JSON.stringify({ model: 'm' }) }), /ECONNRESET/);
     const rateLimited = createGovernedFetch({ fetchImpl: async () => jsonResponse({ error: {} }, 429), governance: allowAll, usageLog: log });
-    await rateLimited(OPENAI, { method: 'POST', body: JSON.stringify({ model: 'm' }) });
+    await rateLimited(CLAUDE, { method: 'POST', body: JSON.stringify({ model: 'm' }) });
     await settle();
     assert.deepEqual(log.events.map((e) => [e.outcome, e.statusCode]), [['ERROR', null], ['ERROR', 429]]);
 });
@@ -148,7 +148,7 @@ test('si el registro falla, la llamada de IA no se entera', async () => {
         governance: allowAll,
         usageLog: { record: async () => { throw new Error('base caída'); } }
     });
-    const response = await governed(OPENAI, { method: 'POST', body: JSON.stringify({ model: 'm' }) });
+    const response = await governed(CLAUDE, { method: 'POST', body: JSON.stringify({ model: 'm' }) });
     assert.equal(response.status, 200);
     await settle();
 });
@@ -158,7 +158,7 @@ test('las respuestas en streaming no se leen para contar tokens', async () => {
     let consumed = false;
     const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('data: {}\n\n')); controller.close(); } });
     const governed = createGovernedFetch({ fetchImpl: async () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } }), governance: allowAll, usageLog: log });
-    const response = await governed(OPENAI, { method: 'POST', body: JSON.stringify({ model: 'm', stream: true }) });
+    const response = await governed(CLAUDE, { method: 'POST', body: JSON.stringify({ model: 'm', stream: true }) });
     consumed = (await response.text()).includes('data:');
     await settle();
     assert.equal(consumed, true, 'el streaming le llega entero a quien llamó');
@@ -178,7 +178,7 @@ test('el middleware deja la persona y la ruta normalizada disponibles en todo el
 });
 
 test('el CSV escapa comillas, comas y fórmulas', () => {
-    const csv = toCsv([{ occurredAt: '2026-09-27T10:00:00.000Z', actorName: 'Ana, "la jefa"', flow: '=HYPERLINK("x")', provider: 'openai', model: 'm', clientName: null, outcome: 'ALLOWED', statusCode: 200, inputTokens: 1, outputTokens: 2, durationMs: 30 }]);
+    const csv = toCsv([{ occurredAt: '2026-09-27T10:00:00.000Z', actorName: 'Ana, "la jefa"', flow: '=HYPERLINK("x")', provider: 'anthropic', model: 'm', clientName: null, outcome: 'ALLOWED', statusCode: 200, inputTokens: 1, outputTokens: 2, durationMs: 30 }]);
     const [header, row] = csv.trim().split('\n');
     assert.match(header, /^Fecha,Persona,Flujo,Proveedor,Modelo,Cliente,Resultado/);
     assert.match(row, /"Ana, ""la jefa"""/);
@@ -202,7 +202,7 @@ const fakePool = ({ admins = ['u-admin'] } = {}) => {
 test('solo administradores activos consultan el registro, y se purga lo de más de un año', async () => {
     const pool = fakePool();
     const log = createAiUsageLog({ pool, clock: () => new Date('2026-09-27T12:00:00Z') });
-    await log.record(buildUsageEvent({ provider: 'openai', model: 'm', target: new URL(OPENAI), outcome: 'ALLOWED', context: { actorId: 'u1', module: 'chat' } }));
+    await log.record(buildUsageEvent({ provider: 'anthropic', model: 'm', target: new URL(CLAUDE), outcome: 'ALLOWED', context: { actorId: 'u1', module: 'chat' } }));
     assert.equal(pool.rows.length, 1);
     const purge = pool.queries.findIndex((sql) => sql.startsWith('DELETE FROM "AiUsageEvent"'));
     assert.ok(purge > 0, 'purga con retención');

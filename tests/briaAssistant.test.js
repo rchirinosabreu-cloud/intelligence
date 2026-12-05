@@ -1,3 +1,4 @@
+import { toolResults, toolUses } from './support/claudeConversation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -44,13 +45,13 @@ const scriptedAi = (responses) => {
     generate: async (request) => {
       calls.push(request);
       const next = responses.shift();
-      if (!next) throw new Error('El doble de OpenAI se quedó sin respuestas programadas.');
+      if (!next) throw new Error('El doble del modelo se quedó sin respuestas programadas.');
       return typeof next === 'function' ? next(request) : next;
     }
   };
 };
 
-const outputsOf = (request) => request.input.filter((item) => item.type === 'function_call_output').map((item) => JSON.parse(item.output));
+const outputsOf = (request) => toolResults(request).map((item) => JSON.parse(item.content));
 
 test('dos adjuntos con el mismo nombre llegan al modelo con sus identidades distintas para poder elegir uno', async () => {
   const attachments = [
@@ -58,7 +59,7 @@ test('dos adjuntos con el mismo nombre llegan al modelo con sus identidades dist
     { id: 'foto-segunda-id', name: 'foto.jpg', status: 'IMAGE', text: 'Fecha corregida', current: true }
   ];
   const ai = scriptedAi([request => {
-    const parts = request.input.at(-1).content.filter(part => part.type === 'input_text');
+    const parts = request.input.at(-1).content.filter(part => part.type === 'text');
     const first = parts.find(part => part.text.includes('Borrador inicial'));
     const second = parts.find(part => part.text.includes('Fecha corregida'));
     assert.ok(first.text.includes(attachments[0].id), 'la primera foto conserva su id');
@@ -139,7 +140,7 @@ test('a tool runs with the identity of the person who asks and its sources come 
   assert.deepEqual(first.input.map((item) => item.role), ['user', 'assistant', 'user']);
   assert.equal(first.input.at(-1).content[0].text, '¿Qué tengo pendiente?');
   // La segunda llamada lleva la llamada a la herramienta y su resultado.
-  assert.ok(ai.calls[1].input.some((item) => item.type === 'function_call' && item.name === 'mis_tareas'));
+  assert.ok(toolUses(ai.calls[1]).some((item) => item.name === 'mis_tareas'));
 });
 
 test('a refusal meant for the person reaches the model in words, is not a failure, and tools see the previous answer', async () => {
@@ -181,7 +182,7 @@ test('when the model keeps asking for tools, the last round goes without tools a
   const tools = [tool('mis_tareas')];
   const responses = Array.from({ length: MAX_TOOL_ROUNDS }, (_, i) => reply({ calls: [{ id: `c${i}`, name: 'mis_tareas', args: {} }] }));
   responses.push((request) => {
-    assert.deepEqual(request.tools, [], 'la última vuelta no ofrece herramientas');
+    assert.equal(request.toolChoice, 'none', 'la última vuelta va con las llamadas apagadas');
     return reply({ text: 'Esto es lo que encontré.' });
   });
   const ai = scriptedAi(responses);

@@ -164,7 +164,7 @@ test('the same plan and memory snapshot reuse one persisted global review', asyn
     generate: async () => {
       aiCalls += 1;
       return {
-        model: 'gpt-5.6-luna',
+        model: 'claude-sonnet-5-5',
         requestId: 'request-1',
         text: JSON.stringify({
           summary: 'Revisión compartida.',

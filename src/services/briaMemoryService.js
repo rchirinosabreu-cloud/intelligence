@@ -1,8 +1,7 @@
 import crypto from 'crypto';
 import prisma from '../lib/prisma.js';
 import { AI_MODELS } from '../config/aiConfig.js';
-import { createOpenAIClient } from './openAIClient.js';
-import { getAIInstance } from './aiService.js';
+import { getEmbeddingClient } from './embeddingClient.js';
 
 export const BRIA_MEMORY_EMBEDDING_MODEL = AI_MODELS.memoryEmbedding || 'text-embedding-3-small';
 export const BRIA_MEMORY_VECTOR_DIMENSIONS = 1536;
@@ -105,6 +104,7 @@ export const buildMeetingMinuteMemoryDocument = (minute) => {
 };
 
 export const createPrismaMemoryRepository = (db = prisma) => ({
+  sourceEmbeddingModel: async (sourceId) => (await db.briaMemoryChunk.findFirst({ where: { sourceId }, select: { embeddingModel: true } }))?.embeddingModel || null,
   findSource: (sourceKind, sourceRecordId) => db.briaMemorySource.findUnique({
     where: { sourceKind_sourceRecordId: { sourceKind, sourceRecordId } }
   }),
@@ -156,9 +156,10 @@ export const createPrismaMemoryRepository = (db = prisma) => ({
   deleteSource: async (sourceKind, sourceRecordId) => db.briaMemorySource.deleteMany({ where: { sourceKind, sourceRecordId } })
 });
 
+// Sin proveedor de vectores configurado no hay embedder: se indexa después y la búsqueda va por palabras.
 const getDefaultEmbedder = () => {
-  const ai = getAIInstance() || createOpenAIClient({ models: AI_MODELS });
-  return (text, options) => ai.embed(text, options);
+  const client = getEmbeddingClient();
+  return client.enabled() ? (text, options) => client.embed(text, options) : null;
 };
 
 export const syncMeetingMinuteMemory = async ({
@@ -173,10 +174,13 @@ export const syncMeetingMinuteMemory = async ({
   }
   if (minute.status !== 'READY') return { skipped: true, reason: 'NOT_READY', sourceRecordId: minute.id };
 
+  if (typeof embedText !== 'function') return { skipped: true, reason: 'EMBEDDINGS_NOT_CONFIGURED', sourceRecordId: minute.id };
   const document = buildMeetingMinuteMemoryDocument(minute);
   const existing = await repository.findSource(document.sourceKind, document.sourceRecordId);
   if (existing?.contentHash === document.contentHash && existing.status === 'READY' && !existing.deletedAt) {
-    return { skipped: true, reason: 'UNCHANGED', sourceRecordId: minute.id };
+    // Lo indexado con otro modelo de vectores no sirve para buscar con el actual: se vuelve a indexar.
+    const indexedWith = repository.sourceEmbeddingModel ? await repository.sourceEmbeddingModel(existing.id) : BRIA_MEMORY_EMBEDDING_MODEL;
+    if (!indexedWith || indexedWith === BRIA_MEMORY_EMBEDDING_MODEL) return { skipped: true, reason: 'UNCHANGED', sourceRecordId: minute.id };
   }
 
   const chunks = [];
@@ -266,33 +270,55 @@ export const getBriaMemoryOverview = async ({ db = prisma } = {}) => {
 export const searchBriaMemory = async ({ query, db = prisma, limit = 6, clientId = null, includeUnscoped = false, embedText = getDefaultEmbedder() } = {}) => {
   const normalizedQuery = normalizeText(query);
   if (!normalizedQuery) return [];
-  const embedding = await embedText(normalizedQuery, {
-    model: BRIA_MEMORY_EMBEDDING_MODEL,
-    dimensions: BRIA_MEMORY_VECTOR_DIMENSIONS
-  });
-  if (!Array.isArray(embedding) || embedding.length !== BRIA_MEMORY_VECTOR_DIMENSIONS) {
-    throw new Error('BRIA_MEMORY_EMBEDDING_DIMENSION_INVALID');
+  const scope = `s."status" = 'READY' AND s."deletedAt" IS NULL
+       AND ($4::text IS NULL OR s."clientId" = $4 OR ($5::boolean = TRUE AND s."clientId" IS NULL))
+       AND (s."sourceKind" <> 'MEETING_MINUTE' OR EXISTS (
+         SELECT 1 FROM "MeetingMinute" m
+         WHERE m."id" = s."sourceRecordId" AND m."status" = 'READY' AND m."deletedAt" IS NULL
+       ))`;
+  const columns = 'c."id", c."section", c."content", s."title", s."subtitle", s."sourceKind", s."sourceRecordId", s."sourceUrl", s."clientId", s."indexedAt"';
+  const take = Math.min(Math.max(Number(limit) || 6, 1), 20);
+  // Por significado, solo contra lo indexado con el mismo modelo de vectores. Si no hay proveedor de vectores, si
+  // falla o si aún no se ha vuelto a indexar nada con el modelo actual, la memoria busca por palabras: nunca queda muda.
+  let embedding = null;
+  if (typeof embedText === 'function') {
+    try {
+      embedding = await embedText(normalizedQuery, { model: BRIA_MEMORY_EMBEDDING_MODEL, dimensions: BRIA_MEMORY_VECTOR_DIMENSIONS });
+      if (!Array.isArray(embedding) || embedding.length !== BRIA_MEMORY_VECTOR_DIMENSIONS) throw new Error('BRIA_MEMORY_EMBEDDING_DIMENSION_INVALID');
+    } catch (error) {
+      if (['AI_SCOPE_REQUIRED', 'AI_AUTHORIZATION_REQUIRED', 'AI_DESTINATION_INVALID'].includes(error?.code) || error?.message === 'BRIA_MEMORY_EMBEDDING_DIMENSION_INVALID') throw error;
+      console.error('[BriaMemory] La búsqueda por significado no respondió; se busca por palabras:', error?.code || error?.status || error?.message || error);
+      embedding = null;
+    }
   }
-  const rows = await db.$queryRawUnsafe(
-    `SELECT c."id", c."section", c."content", s."title", s."subtitle", s."sourceKind", s."sourceRecordId", s."sourceUrl", s."clientId", s."indexedAt",
+  let rows = embedding ? await db.$queryRawUnsafe(
+    `SELECT ${columns},
       (1 - (c."embedding" <=> $1::vector))::double precision AS "semanticScore",
       ts_rank_cd(to_tsvector('spanish', c."content"), plainto_tsquery('spanish', $2))::double precision AS "lexicalScore",
       ((1 - (c."embedding" <=> $1::vector)) * 0.85 + ts_rank_cd(to_tsvector('spanish', c."content"), plainto_tsquery('spanish', $2)) * 0.15)::double precision AS "score"
      FROM "BriaMemoryChunk" c
      INNER JOIN "BriaMemorySource" s ON s."id" = c."sourceId"
-     WHERE c."embedding" IS NOT NULL AND s."status" = 'READY' AND s."deletedAt" IS NULL
-       AND ($4::text IS NULL OR s."clientId" = $4 OR ($5::boolean = TRUE AND s."clientId" IS NULL))
-       AND (s."sourceKind" <> 'MEETING_MINUTE' OR EXISTS (
-         SELECT 1 FROM "MeetingMinute" m
-         WHERE m."id" = s."sourceRecordId" AND m."status" = 'READY' AND m."deletedAt" IS NULL
-       ))
+     WHERE c."embedding" IS NOT NULL AND c."embeddingModel" = $6 AND ${scope}
      ORDER BY "score" DESC
      LIMIT $3`,
-    `[${embedding.join(',')}]`,
-    normalizedQuery,
-    Math.min(Math.max(Number(limit) || 6, 1), 20),
-    clientId || null,
-    Boolean(includeUnscoped)
-  );
+    `[${embedding.join(',')}]`, normalizedQuery, take, clientId || null, Boolean(includeUnscoped), BRIA_MEMORY_EMBEDDING_MODEL
+  ) : [];
+  if (!rows.length) {
+    // Cualquier palabra de la pregunta sirve para encontrar el fragmento; el orden lo da cuántas y qué tan juntas.
+    rows = await db.$queryRawUnsafe(
+      `WITH q AS (SELECT NULLIF(replace(plainto_tsquery('spanish', $2)::text, '&', '|'), '')::tsquery AS query, $1::text AS unused)
+       SELECT ${columns},
+        0::double precision AS "semanticScore",
+        ts_rank_cd(to_tsvector('spanish', c."content"), q.query)::double precision AS "lexicalScore",
+        ts_rank_cd(to_tsvector('spanish', c."content"), q.query)::double precision AS "score"
+       FROM "BriaMemoryChunk" c
+       INNER JOIN "BriaMemorySource" s ON s."id" = c."sourceId"
+       CROSS JOIN q
+       WHERE q.query IS NOT NULL AND to_tsvector('spanish', c."content") @@ q.query AND ${scope}
+       ORDER BY "score" DESC
+       LIMIT $3`,
+      '', normalizedQuery, take, clientId || null, Boolean(includeUnscoped)
+    );
+  }
   return rows.map((row) => ({ ...row, score: Number(row.score || 0), semanticScore: Number(row.semanticScore || 0), lexicalScore: Number(row.lexicalScore || 0) }));
 };

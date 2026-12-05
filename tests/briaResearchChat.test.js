@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBriaResearchChatService } from '../src/services/briaResearchChatService.js';
+import { toolResults, toolUses } from './support/claudeConversation.js';
 const user = { id: 'owner', role: 'ADMIN', isActive: true, modulePermissions: { bria: true } };
 test('research chat retrieves evidence, preserves history and does not claim live platform access', async () => {
   const requests = [];
@@ -17,7 +18,7 @@ test('research chat retrieves evidence, preserves history and does not claim liv
   assert.match(requests[0].instructions, /no están conectados/i);
   assert.doesNotMatch(requests[0].instructions, /búscalo con buscar_cliente/);
   assert.equal(requests[0].input[0].content[0].text, 'Hablemos de Endova');
-  assert.match(requests[1].input.at(-1).output, /aprobación final sin definir/);
+  assert.match(toolResults(requests[1]).at(-1).content, /aprobación final sin definir/);
 });
 test('disabled users cannot trigger model calls or source reads', async () => {
   let called = false;

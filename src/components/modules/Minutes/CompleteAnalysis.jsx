@@ -33,7 +33,7 @@ const CompleteAnalysis = ({ files, content, reportMeta }) => {
        // Use the template from utils
        const prompt = ANALYSIS_PROMPT_TEMPLATE.replace('{{CONTENT}}', combinedPrompt);
 
-      console.log(`[CompleteAnalysis] Sending prompt to OpenAI. Total length: ${prompt.length}`);
+      console.log(`[CompleteAnalysis] Sending prompt to the AI. Total length: ${prompt.length}`);
 
       const systemPrompt = `Actúa como un Consultor Estratégico Senior de Brainstudio. Transforma la transcripción en un Análisis Estratégico de alta fidelidad.
 Es obligatorio responder en JSON siguiendo estrictamente la estructura solicitada, profundizando en:

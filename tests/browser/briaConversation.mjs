@@ -10,7 +10,7 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1000
 const base = 'http://127.0.0.1:3017', code = `BRIA-CHAT-${Date.now()}`;
 let learning;
 page.on('pageerror', error => errors.push(error.message));
-page.on('request', request => { if (new URL(request.url()).hostname === 'api.openai.com') external.push(request.url()); });
+page.on('request', request => { if (new URL(request.url()).hostname === 'api.anthropic.com') external.push(request.url()); });
 const newChat = async () => {
   await page.locator('header').getByRole('button', { name: 'Nueva conversación', exact: true }).click();
   await page.getByRole('heading', { name: 'Hola, Rodny', exact: true }).waitFor();

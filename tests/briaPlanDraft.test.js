@@ -142,7 +142,7 @@ test('without a plan it asks for the owner and the objective first (one at a tim
 
 test('when the model does not answer the proposal is not invented, and an archived client or a finished plan are refused with words', async () => {
   const db = fakeDb({ plan: existingPlan });
-  const { service } = build(db, { generate: async () => { throw new Error('OpenAI 503'); } });
+  const { service } = build(db, { generate: async () => { throw new Error('Claude 503'); } });
   await assert.rejects(service.prepare({ user: pm, type: 'PLAN_DRAFT', args: { clientId: 'c-end', mes: 'noviembre' } }), (error) => error.status === 503 && /No pude armar la propuesta/.test(error.message));
   const closed = fakeDb({ plan: { ...existingPlan, status: 'FINALIZADO' } });
   await assert.rejects(build(closed).service.prepare({ user: pm, type: 'PLAN_DRAFT', args: { clientId: 'c-end', mes: 'noviembre' } }), /ya está finalizada/);

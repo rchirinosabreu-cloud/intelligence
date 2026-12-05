@@ -15,7 +15,7 @@ import { runWithAiContext } from '../lib/aiRequestContext.js';
 import { bogotaDate, isBusinessDay } from '../lib/colombiaBusinessDays.js';
 import { dayLabel } from '../lib/teamLoad.js';
 import { workdayStart } from '../lib/briaNudges.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { createMailAccountRepository } from './mailAccountRepository.js';
 import { createMailboxReader, imapHostFor } from './mailboxReader.js';
 import { createMailboxSender } from './mailboxSender.js';
@@ -35,7 +35,7 @@ export const humanizeMailError = (error) => {
 };
 
 const defaultGenerate = async (request) => {
-  const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+  const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
   return { text: result.text };
 };
 

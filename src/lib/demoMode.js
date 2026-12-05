@@ -35,7 +35,7 @@ export const demoDatabaseProblem = (env = process.env) => {
 };
 
 // La demo sin errores (Rodny, 13 de noviembre de 2026): la demo no tiene llaves de correo, Meta, WhatsApp, Fireflies ni
-// OpenAI, y a quien la prueba no se le muestra un error: se le dice, con calma, que esa función depende de una conexión
+// IA, y a quien la prueba no se le muestra un error: se le dice, con calma, que esa función depende de una conexión
 // real. Solo toca lo que sale a servicios externos; la lógica del negocio es la misma de producción.
 export const DEMO_CONNECTION_CODE = 'DEMO_CONNECTION';
 export const DEMO_CONNECTION_MESSAGE = 'En la demo esta función no se conecta: depende de una conexión real.';

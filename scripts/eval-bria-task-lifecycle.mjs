@@ -9,13 +9,13 @@ import { createFullInquiryFixture, runFullInquiryScenario, runAgencyOverviewScen
 import { createDecisionContextFixture, runDecisionContextScenario } from '../tests/evals/briaDecisionContextFixture.js';
 
 if (process.env.DATABASE_URL || process.env.DIRECT_URL) throw new Error('Esta evaluación no admite base de datos.');
-const { OPENAI_API_KEY: apiKey, BRIA_CHAT_MODEL: model, BRIA_CHAT_REASONING_EFFORT: effort, BRIA_EVAL_OUTPUT: output } = process.env;
+const { ANTHROPIC_API_KEY: apiKey, BRIA_CHAT_MODEL: model, BRIA_CHAT_REASONING_EFFORT: effort, BRIA_EVAL_OUTPUT: output } = process.env;
 if (!apiKey || !output || !model || !effort) throw new Error('Inyecta credencial, configuración efectiva del chat y ruta de informe.');
 const usage = [];
 let stopped = false;
 const provider = await createCaseEvalProvider({ apiKey, models: { chat: model }, usage, fetchImpl: (url, init) => {
-  if (String(url) !== 'https://api.openai.com/v1/responses') throw new Error('Solo se permite el proveedor; sin plataforma ni otros servicios.');
-  if (JSON.parse(init.body).reasoning?.effort !== effort) throw new Error('El razonamiento no coincide con la configuración de producción.');
+  if (!String(url).startsWith('https://api.anthropic.com/v1/messages')) throw new Error('Solo se permite el proveedor; sin plataforma ni otros servicios.');
+  if (JSON.parse(init.body).output_config?.effort !== effort) throw new Error('El razonamiento no coincide con la configuración de producción.');
   return fetch(url, init);
 } });
 // El runtime real puede intentar recuperarse de un 429/5xx: esta evaluación cierra el proveedor

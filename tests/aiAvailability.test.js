@@ -6,13 +6,14 @@ test('an outage of the provider is told apart from work that genuinely failed', 
   // The provider could not serve us: the work never got a real chance.
   for (const error of [
     { status: 429, code: 'credit_balance_exhausted' },
-    { code: 'insufficient_quota' },
-    { code: 'rate_limit_exceeded' },
+    { code: 'rate_limit_error' },
+    { code: 'overloaded_error' },
+    { status: 529 },
     { status: 503 },
     { status: 502 },
     { status: 504 },
-    { code: 'OPENAI_TIMEOUT' },
-    { code: 'OPENAI_NOT_CONFIGURED' },
+    { code: 'AI_TIMEOUT' },
+    { code: 'AI_NOT_CONFIGURED' },
     { code: 'ECONNRESET' },
     { code: 'ETIMEDOUT' },
     { response: { status: 429 } }

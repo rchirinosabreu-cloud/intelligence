@@ -1,10 +1,11 @@
-import { governedFetch as fetch } from '../../services/aiEgress.js';
+import { createClaudeClient } from '../../services/claudeClient.js';
+import { AI_MODELS } from '../../config/aiConfig.js';
 import express from 'express';
 import multer from 'multer';
 import prisma from '../../lib/prisma.js';
 import { uploadClientFile, getSignedUrl, getClientFileStream } from '../../services/storageService.js';
 import {
-    extractMetricsWithOpenAI,
+    extractMetricsWithAI,
     generateNarrativeWithAIProvider,
     generatePublishableNarrative,
     validateAndCleanSourceExtraction,
@@ -43,7 +44,7 @@ export function getReportPipelineStatus() {
     };
 }
 
-console.log('[Reports API] OpenAI report pipeline initialized.');
+console.log('[Reports API] Claude report pipeline initialized.');
 
 router.get('/pipeline-status', (_req, res) => {
     res.json(getReportPipelineStatus());
@@ -182,35 +183,20 @@ router.post('/generate', upload.any(), async (req, res) => {
             adsSources: adsData.map(({ sourceId, originalname }) => ({ sourceId, filename: originalname }))
         });
 
-        const apiKey = process.env.OPENAI_API_KEY;
-        if (!apiKey) return res.status(500).json({ error: 'OpenAI service not configured' });
+        if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'AI service not configured' });
 
         const imageParts = [...organicData, ...adsData].map(img => ({
-            type: 'input_image',
-            image_url: `data:${img.mimeType};base64,${img.buffer.toString('base64')}`,
-            detail: 'high'
+            type: 'image',
+            source: { type: 'base64', media_type: img.mimeType, data: img.buffer.toString('base64') }
         }));
-        const aiResponse = await fetch('https://api.openai.com/v1/responses', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`,
-                'User-Agent': 'BrainStudioIntelligence/2.0'
-            },
-            body: JSON.stringify({
-                model: process.env.OPENAI_MODEL_VISION || process.env.OPENAI_MODEL || 'gpt-5',
-                instructions: 'Extrae datos visuales con precisión. No inventes valores y devuelve solo JSON válido.',
-                input: [{ role: 'user', content: [{ type: 'input_text', text: promptText }, ...imageParts] }],
-                text: { format: { type: 'json_object' } },
-                max_output_tokens: 16384
-            })
+        const aiResult = await createClaudeClient().generate({
+            model: AI_MODELS.vision,
+            instructions: 'Extrae datos visuales con precisión. No inventes valores y devuelve solo JSON válido.',
+            input: [{ role: 'user', content: [...imageParts, { type: 'text', text: promptText }] }],
+            json: true,
+            maxOutputTokens: 16384
         });
-        const responsePayload = await aiResponse.json();
-        if (!aiResponse.ok) throw new Error(`OpenAI report analysis failed (${aiResponse.status})`);
-        const rawText = responsePayload.output_text || (responsePayload.output || [])
-            .flatMap(item => item.content || [])
-            .map(item => item.text || '')
-            .join('');
+        const rawText = aiResult.text;
         const reportData = parseAndValidateReportExtraction(rawText, { currency });
 
         // 4. Preserve source traceability with stable IDs instead of array positions
@@ -241,7 +227,7 @@ router.post('/generate', upload.any(), async (req, res) => {
 
 
 router.post('/extract-metrics', upload.any(), createEvidenceExtractionHandler({
-    prisma, uploadClientFile, extractMetrics: extractMetricsWithOpenAI,
+    prisma, uploadClientFile, extractMetrics: extractMetricsWithAI,
     cleanExtraction: validateAndCleanSourceExtraction,
     fetchMetaSources: metaReportService.fetchSources
 }));
@@ -370,7 +356,7 @@ router.post('/:reportId/generate-narrative', async (req, res) => {
             );
         } catch (generationError) {
             timeoutContext.cancelled = true;
-            if (/Missing OPENAI_API_KEY/i.test(generationError?.message || '')) throw generationError;
+            if (/Missing ANTHROPIC_API_KEY/i.test(generationError?.message || '')) throw generationError;
 
             const loggedError = buildNarrativeErrorLog(generationError, null, { step: 'withTimeout', reportId, isFatal: false });
             console.error('[Reports API] Narrative generation did not produce publishable content:', loggedError);

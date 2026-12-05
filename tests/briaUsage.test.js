@@ -8,11 +8,11 @@ import { createBriaUsageTools } from '../src/services/briaUsageTools.js';
 const FALLBACK = 'No pude armar una respuesta con lo que encontré. Intenta preguntarlo de otra forma.';
 const rows = [
   { actor_ref: 'u1', name: 'Rodny', role: 'user', content: '¿Quién tiene más carga?', metadata: {}, created_at: '2026-10-09T15:00:00Z' },
-  { actor_ref: 'u1', name: 'Rodny', role: 'assistant', content: 'Nadie pasa de la mitad…', metadata: { toolsUsed: ['carga_del_equipo'], failures: [], usage: { calls: 2, totalTokens: 9000, cachedTokens: 6000, models: ['gpt-5.6-terra'] } }, created_at: '2026-10-09T15:00:05Z' },
+  { actor_ref: 'u1', name: 'Rodny', role: 'assistant', content: 'Nadie pasa de la mitad…', metadata: { toolsUsed: ['carga_del_equipo'], failures: [], usage: { calls: 2, totalTokens: 9000, cachedTokens: 6000, models: ['claude-opus-5-5'] } }, created_at: '2026-10-09T15:00:05Z' },
   { actor_ref: 'u1', name: 'Rodny', role: 'user', content: 'la clave de capcut', metadata: {}, created_at: '2026-10-10T13:00:00Z' },
-  { actor_ref: 'u1', name: 'Rodny', role: 'assistant', content: 'Te mostré el acceso.', metadata: { toolsUsed: ['buscar_acceso'], failures: [], usage: { calls: 1, totalTokens: 3000, cachedTokens: 0, models: ['gpt-5.6-terra'] } }, created_at: '2026-10-10T13:00:04Z' },
+  { actor_ref: 'u1', name: 'Rodny', role: 'assistant', content: 'Te mostré el acceso.', metadata: { toolsUsed: ['buscar_acceso'], failures: [], usage: { calls: 1, totalTokens: 3000, cachedTokens: 0, models: ['claude-opus-5-5'] } }, created_at: '2026-10-10T13:00:04Z' },
   { actor_ref: 'u2', name: 'Kamila', role: 'user', content: '¿cómo va Aristea?', metadata: {}, created_at: '2026-10-10T14:00:00Z' },
-  { actor_ref: 'u2', name: 'Kamila', role: 'assistant', content: FALLBACK, metadata: { toolsUsed: ['buscar_cliente', 'operacion_de_cliente'], failures: [{ tool: 'operacion_de_cliente', message: 'timeout' }], usage: { calls: 3, totalTokens: 12000, cachedTokens: 9000, models: ['gpt-5.6-terra'] } }, created_at: '2026-10-10T14:00:09Z' }
+  { actor_ref: 'u2', name: 'Kamila', role: 'assistant', content: FALLBACK, metadata: { toolsUsed: ['buscar_cliente', 'operacion_de_cliente'], failures: [{ tool: 'operacion_de_cliente', message: 'timeout' }], usage: { calls: 3, totalTokens: 12000, cachedTokens: 9000, models: ['claude-opus-5-5'] } }, created_at: '2026-10-10T14:00:09Z' }
 ];
 
 test('the summary counts people, questions, tools, unanswered turns and tokens, without any content', () => {
@@ -22,7 +22,7 @@ test('the summary counts people, questions, tools, unanswered turns and tokens, 
   assert.deepEqual([out.preguntas, out.respuestas, out.sinRespuesta, out.conFallaDeHerramienta], [3, 3, 1, 1]);
   assert.deepEqual(out.herramientas, [{ nombre: 'buscar_acceso', veces: 1 }, { nombre: 'buscar_cliente', veces: 1 }, { nombre: 'carga_del_equipo', veces: 1 }, { nombre: 'operacion_de_cliente', veces: 1 }]);
   assert.deepEqual(out.porDia, [{ dia: '2026-10-09', preguntas: 1 }, { dia: '2026-10-10', preguntas: 2 }]);
-  assert.deepEqual(out.coste, { llamadasAlModelo: 6, tokens: 24000, tokensEnCache: 15000, modelos: ['gpt-5.6-terra'] });
+  assert.deepEqual(out.coste, { llamadasAlModelo: 6, tokens: 24000, tokensEnCache: 15000, modelos: ['claude-opus-5-5'] });
   assert.equal(JSON.stringify(out).includes('capcut'), false, 'no question text leaks');
 });
 

@@ -35,7 +35,7 @@ import { createDailyReadingRepository } from './dailyReadingRepository.js';
 import { createBriaProactiveRepository } from './briaProactiveRepository.js';
 import { createBriaConversationRepository } from './briaConversationRepository.js';
 import { clientOperationsService } from './clientOperationsService.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { createNotification } from './notificationService.js';
 import { isTaskOverdue, taskDueDay, TASK_DEADLINE_POLICY } from '../lib/taskDeadlines.js';
 import { taskParticipations } from '../lib/taskParticipation.js';
@@ -91,7 +91,7 @@ const reviewDecision = (decision, index, { reading, signalsById, entry, user }) 
 };
 
 const defaultGenerate = async (request) => {
-  const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+  const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
   return { text: result.text, model: result.model, usage: result.usage || null };
 };
 

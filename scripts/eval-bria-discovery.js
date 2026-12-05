@@ -1,14 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { createOpenAIClient } from '../src/services/openAIClient.js';
+import { createClaudeClient } from '../src/services/claudeClient.js';
 import { discoveryEvaluationCases, evaluateCriterionDiscovery } from '../src/evals/briaCriterionDiscoveryEvaluation.js';
 
 // Fixed synthetic dataset, five calls maximum. Never imports Prisma or loads .env itself.
 if (!process.argv.includes('--live')) {
   console.log(JSON.stringify({ mode: 'VALIDATE_ONLY', calls: 0, plannedCalls: 5, cases: discoveryEvaluationCases.map(c => c.id) }));
 } else {
-  if (!process.env.OPENAI_API_KEY) throw new Error('Se requiere OPENAI_API_KEY explícita para --live.');
-  const ai = createOpenAIClient({ requestTimeoutMs: 45000 });
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('Se requiere ANTHROPIC_API_KEY explícita para --live.');
+  const ai = createClaudeClient({ requestTimeoutMs: 45000 });
   const result = await evaluateCriterionDiscovery({ generate: request => ai.generate(request) });
   const directory = new URL('../output/bria-evals/', import.meta.url);
   await mkdir(directory, { recursive: true });

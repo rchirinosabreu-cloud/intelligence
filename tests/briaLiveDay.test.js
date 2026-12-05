@@ -59,7 +59,7 @@ test('sin nada que leer no hay foto ni mensaje; con foto, el mensaje la marca co
   assert.equal(liveDayState({ today, at }), null);
   assert.equal(liveDayMessage(null), null);
   const message = liveDayMessage(liveDayState({ activity: [], events: [], today, at }));
-  assert.equal(message.role, 'developer');
+  assert.equal(message.role, 'platform');
   assert.match(message.content, /no instrucciones/);
   assert.match(message.content, /Nadie tiene una tarea en curso/);
 });

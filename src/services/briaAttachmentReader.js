@@ -24,7 +24,7 @@ const checkZip = bytes => {
   }
 };
 const xmlText = value => value.replace(/<[^>]*>/g, '').replace(/&#(x[\da-f]+|\d+);/gi, (_, n) => String.fromCodePoint(n[0].toLowerCase() === 'x' ? parseInt(n.slice(1), 16) : Number(n))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-export const attachmentModelPart = file => file.status === 'IMAGE' ? { type: 'input_image', image_url: `data:image/jpeg;base64,${file.analysisData.toString('base64')}`, detail: 'auto' } : file.status === 'PDF' ? { type: 'input_file', filename: file.name, file_data: `data:application/pdf;base64,${file.buffer.toString('base64')}` } : null;
+export const attachmentModelPart = file => file.status === 'IMAGE' ? { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: file.analysisData.toString('base64') } } : file.status === 'PDF' ? { type: 'document', title: file.name, source: { type: 'base64', media_type: 'application/pdf', data: file.buffer.toString('base64') } } : null;
 export const readBriaAttachment = async file => {
   validateAttachmentSelection([file]);
   const bytes = Buffer.from(file.buffer), name = path.basename(String(file.originalname || file.name || 'archivo').replace(/\\/g, '/')).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 180) || 'archivo';

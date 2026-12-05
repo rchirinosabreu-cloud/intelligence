@@ -1,7 +1,7 @@
 import test from 'node:test';
 import './syntheticAiGovernance.fixture.js';
 import assert from 'node:assert/strict';
-import { cleanNumericValue, extractMetricsWithOpenAI, validateAndCleanSourceExtraction, visionExtractionSchema } from '../src/services/reportVisionService.js';
+import { cleanNumericValue, extractMetricsWithAI, validateAndCleanSourceExtraction, visionExtractionSchema } from '../src/services/reportVisionService.js';
 import { sampleAugustExtraction } from './fixtures/reportObservationsAugust.js';
 
 test('reads K/M, signed changes and decimal percentages without changing their magnitude', () => {
@@ -89,100 +89,64 @@ test('keeps a readable context label next to each technically distinct observati
 });
 
 test('vision accepts complete fenced JSON and passes declaration separately from visible source period', async () => {
-  const originalFetch = globalThis.fetch;
-  const originalKey = process.env.OPENAI_API_KEY;
-  process.env.OPENAI_API_KEY = 'test-key';
-  let body;
-  globalThis.fetch = async (_url, options) => {
-    body = JSON.parse(options.body);
-    return new Response(JSON.stringify({ output_text: '```json\n' + JSON.stringify(sampleAugustExtraction) + '\n```' }));
-  };
-  try {
-    const result = await extractMetricsWithOpenAI(Buffer.from('test'), 'image/png', { clientName: 'SAMPLE', reportPeriod: { start: '2026-08-01', end: '2026-08-31' }, sourceId: 'sample', declaration: { platform: 'INSTAGRAM', sectionCategory: 'ORGANIC' } });
-    assert.equal(result.metrics.length, 7);
-    assert.deepEqual(result.period, { start: null, end: null });
-    assert.match(body.input[0].content[0].text, /2026-08-01/);
-    assert.match(body.input[0].content[0].text, /SAMPLE/);
-    assert.match(body.instructions, /8411/);
-    assert.match(body.instructions, /9702/);
-    assert.match(body.instructions, /icono.*Facebook/i);
-    assert.match(body.instructions, /unidad.*count/i);
-    assert.match(body.instructions, /Según N contenidos.*no.*conteo publicado/i);
-    assert.match(body.instructions, /plataforma principal.*tablero/i);
-    assert.match(body.instructions, /CROSS_PLATFORM.*solo.*tarjeta/i);
-    assert.match(body.instructions, /followers.*Seguidores del período/i);
-    assert.match(body.instructions, /ausencia.*nuevos.*saldo/i);
-    assert.match(body.instructions, /guion.*null.*rawValue/i);
-    assert.match(body.instructions, /encabezados.*no.*observaciones/i);
-  } finally {
-    globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = originalKey;
-  }
+  let request;
+  const client = { generate: async options => { request = options; return { text: '```json\n' + JSON.stringify(sampleAugustExtraction) + '\n```' }; } };
+  const result = await extractMetricsWithAI(Buffer.from('test'), 'image/png', { clientName: 'SAMPLE', reportPeriod: { start: '2026-08-01', end: '2026-08-31' }, sourceId: 'sample', declaration: { platform: 'INSTAGRAM', sectionCategory: 'ORGANIC' } }, { client });
+  assert.equal(result.metrics.length, 7);
+  assert.deepEqual(result.period, { start: null, end: null });
+  const context = request.input[0].content.find(part => part.type === 'text').text;
+  assert.match(context, /2026-08-01/);
+  assert.match(context, /SAMPLE/);
+  assert.match(request.instructions, /8411/);
+  assert.match(request.instructions, /9702/);
+  assert.match(request.instructions, /icono.*Facebook/i);
+  assert.match(request.instructions, /unidad.*count/i);
+  assert.match(request.instructions, /Según N contenidos.*no.*conteo publicado/i);
+  assert.match(request.instructions, /plataforma principal.*tablero/i);
+  assert.match(request.instructions, /CROSS_PLATFORM.*solo.*tarjeta/i);
+  assert.match(request.instructions, /followers.*Seguidores del período/i);
+  assert.match(request.instructions, /ausencia.*nuevos.*saldo/i);
+  assert.match(request.instructions, /guion.*null.*rawValue/i);
+  assert.match(request.instructions, /encabezados.*no.*observaciones/i);
 });
 
 test('vision rejects a truncated response rather than repairing and accepting a partial screenshot', async () => {
-  const originalFetch = globalThis.fetch;
-  const originalKey = process.env.OPENAI_API_KEY;
-  process.env.OPENAI_API_KEY = 'test-key';
-  globalThis.fetch = async () => new Response(JSON.stringify({ output_text: '{"metrics":{"spend":{"value":2500.000000000000000000000000' }));
-  try {
-    await assert.rejects(extractMetricsWithOpenAI(Buffer.from('test')), /incomplet|JSON/i);
-  } finally {
-    globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = originalKey;
-  }
+  const cut = '{"metrics":{"spend":{"value":2500.000000000000000000000000';
+  await assert.rejects(extractMetricsWithAI(Buffer.from('test'), 'image/png', {}, { client: { generate: async () => ({ text: cut }) } }), /incomplet|JSON/i);
+  await assert.rejects(extractMetricsWithAI(Buffer.from('test'), 'image/png', {}, { client: { generate: async () => ({ text: '{"metrics":[]}', incomplete: true }) } }), /incomplet/i);
 });
 
-test('report extraction uses its evaluated Sol default and preserves response usage', async () => {
-  const originalFetch = globalThis.fetch;
-  const original = Object.fromEntries(['OPENAI_API_KEY', 'OPENAI_MODEL', 'OPENAI_MODEL_VISION', 'OPENAI_MODEL_REPORT_VISION'].map(key => [key, process.env[key]]));
-  process.env.OPENAI_API_KEY = 'test-key';
-  delete process.env.OPENAI_MODEL;
-  delete process.env.OPENAI_MODEL_VISION;
-  delete process.env.OPENAI_MODEL_REPORT_VISION;
-  let body;
-  globalThis.fetch = async (_url, options) => {
-    body = JSON.parse(options.body);
-    return new Response(JSON.stringify({ id: 'response-test', model: 'gpt-6-astra', output_text: '{"metrics":[]}', usage: { input_tokens: 100, output_tokens: 200, total_tokens: 300, input_tokens_details: { cached_tokens: 10 }, output_tokens_details: { reasoning_tokens: 50 } } }));
-  };
+test('report extraction uses the strongest Claude model by default and preserves response usage', async () => {
+  const original = process.env.CLAUDE_MODEL_REPORT_VISION;
+  delete process.env.CLAUDE_MODEL_REPORT_VISION;
+  let request;
+  const client = { generate: async options => { request = options; return { id: 'response-test', model: 'claude-opus-5-5', text: '{"metrics":[]}', usage: { input_tokens: 90, output_tokens: 200, cache_read_input_tokens: 10 } }; } };
   try {
-    const result = await extractMetricsWithOpenAI(Buffer.from('test'));
-    assert.equal(body.model, 'gpt-5.6-sol');
+    const result = await extractMetricsWithAI(Buffer.from('test'), 'image/png', {}, { client });
+    assert.equal(request.model, 'claude-opus-5-5');
+    assert.equal(result.extractionMetadata.provider, 'anthropic');
     assert.equal(result.extractionMetadata.usage.totalTokens, 300);
     assert.equal(result.extractionMetadata.usage.cachedInputTokens, 10);
     assert.equal(result.extractionMetadata.responseId, 'response-test');
     assert.equal(validateAndCleanSourceExtraction(result).extractionMetadata.usage.totalTokens, 300);
   } finally {
-    globalThis.fetch = originalFetch;
-    for (const [key, value] of Object.entries(original)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+    if (original === undefined) delete process.env.CLAUDE_MODEL_REPORT_VISION; else process.env.CLAUDE_MODEL_REPORT_VISION = original;
   }
 });
 
-test('report-only override is respected and reports never inherit global or generic vision models', async () => {
-  const originalFetch = globalThis.fetch;
-  const keys = ['OPENAI_API_KEY', 'OPENAI_MODEL_REPORT_VISION', 'OPENAI_MODEL_VISION', 'OPENAI_MODEL'];
-  const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
-  process.env.OPENAI_API_KEY = 'test-key';
-  process.env.OPENAI_MODEL_REPORT_VISION = 'report-candidate';
-  process.env.OPENAI_MODEL_VISION = 'vision-configured';
-  process.env.OPENAI_MODEL = 'generic-configured';
+test('report-only override is respected and a model from another provider is ignored', async () => {
+  const original = process.env.CLAUDE_MODEL_REPORT_VISION;
   let selected;
-  globalThis.fetch = async (_url, options) => { selected = JSON.parse(options.body).model; return new Response('{"output_text":"{\\"metrics\\":[]}"}'); };
+  const client = { generate: async options => { selected = options.model; return { text: '{"metrics":[]}' }; } };
   try {
-    await extractMetricsWithOpenAI(Buffer.from('test'));
-    assert.equal(selected, 'report-candidate');
-    delete process.env.OPENAI_MODEL_REPORT_VISION;
-    await extractMetricsWithOpenAI(Buffer.from('test'));
-    assert.equal(selected, 'gpt-5.6-sol');
-    delete process.env.OPENAI_MODEL_VISION;
-    await extractMetricsWithOpenAI(Buffer.from('test'));
-    assert.equal(selected, 'gpt-5.6-sol');
-    delete process.env.OPENAI_MODEL;
-    await extractMetricsWithOpenAI(Buffer.from('test'));
-    assert.equal(selected, 'gpt-5.6-sol');
+    process.env.CLAUDE_MODEL_REPORT_VISION = 'claude-sonnet-5-5';
+    await extractMetricsWithAI(Buffer.from('test'), 'image/png', {}, { client });
+    assert.equal(selected, 'claude-sonnet-5-5');
+    process.env.CLAUDE_MODEL_REPORT_VISION = 'gpt-5.6-sol';
+    await extractMetricsWithAI(Buffer.from('test'), 'image/png', {}, { client });
+    assert.equal(selected, 'claude-opus-5-5');
   } finally {
-    globalThis.fetch = originalFetch;
-    for (const [key, value] of Object.entries(original)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+    if (original === undefined) delete process.env.CLAUDE_MODEL_REPORT_VISION; else process.env.CLAUDE_MODEL_REPORT_VISION = original;
   }
 });
 
