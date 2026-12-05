@@ -28,6 +28,7 @@ import { itemsNeedingRevisionRequest, shouldRequestRevisionOnNewAsset, REVIEWABL
 import { mutateContentDelivery, discardContentDeliveryObjects, CONTENT_FINAL_ASSET_DIRECT_MAX_BYTES } from './contentDeliveryService.js';
 import { retireContentTasks } from './contentTaskRetirementService.js';
 import { recordTextVersions } from './contentItemTextVersions.js';
+import { planReadinessProblem } from '../lib/planReadiness.js';
 
 /** Lo que la pantalla ve de una publicación programada: nunca el token, que ni siquiera vive en esa fila. */
 const publicationSelect = {
@@ -658,7 +659,7 @@ export const getContentItemLocation = async (id) => {
 
 /** De qué cliente y de qué mes es una parrilla, para preguntar si está congelada por una suspensión. */
 const planCycle = async (planId) => (planId
-  ? prisma.contentPlan.findUnique({ where: { id: planId }, select: { clientId: true, year: true, month: true, client: { select: { name: true } } } })
+  ? prisma.contentPlan.findUnique({ where: { id: planId }, select: { clientId: true, year: true, month: true, ownerId: true, strategicObjectives: true, client: { select: { name: true } } } })
   : null);
 
 const assertPlanNotSuspended = async (plan) => {
@@ -668,6 +669,8 @@ const assertPlanNotSuspended = async (plan) => {
 
 export const createContentItem = async (data, { actorId = null } = {}) => {
   await assertPlanNotSuspended(await planCycle(data?.planId));
+  const unready = planReadinessProblem(await planCycle(data?.planId));
+  if (unready) throw Object.assign(new Error(unready), { status: 409 });
   const select = await getContentItemSelect();
   const date = publicationDate(data.publishDate);
   const item = await periodTransaction(async tx => {

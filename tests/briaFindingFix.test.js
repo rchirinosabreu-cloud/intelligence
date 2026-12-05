@@ -80,3 +80,15 @@ test('the history of texts is part of the piece: saved in the same transaction, 
   assert.match(await read('src/components/modules/ContentPlan/PieceBriaFindings.jsx'), /textSource: 'BRIA'/);
   assert.match(await read('src/components/modules/ContentPlanDetail.jsx'), /<PieceTextHistory itemId=\{item\.id\}/);
 });
+
+test('a plan without community manager or objective of the period does not take pieces', async () => {
+  const { planReadinessProblem } = await import('../src/lib/planReadiness.js');
+  assert.equal(planReadinessProblem({ ownerId: 'u1', strategicObjectives: 'Posicionar la marca' }), null);
+  assert.match(planReadinessProblem({ ownerId: null, strategicObjectives: 'x' }), /falta elegir el community manager\.$/);
+  assert.match(planReadinessProblem({ ownerId: 'u1', strategicObjectives: '   ' }), /falta escribir el objetivo del período\.$/);
+  assert.match(planReadinessProblem({}), /community manager y escribir el objetivo/);
+  const { readFile } = await import('node:fs/promises');
+  const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.match(await read('src/services/contentService.js'), /const unready = planReadinessProblem\(await planCycle\(data\?\.planId\)\);\n\s+if \(unready\) throw/);
+  assert.match(await read('src/components/modules/ContentPlanDetail.jsx'), /if \(planReadinessProblem\(plan\)\) return toast\.error/);
+});

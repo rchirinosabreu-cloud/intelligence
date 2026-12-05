@@ -39,6 +39,7 @@ import { pieceAccountLabel } from '@/lib/socialPublishing';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import BriaContentPlanReview from '@/components/modules/ContentPlan/BriaContentPlanReview';
 import { parsePlanInternalNotes, serializePlanInternalNotes } from '@/lib/planInternalNotes';
+import { planReadinessProblem } from '@/lib/planReadiness';
 import PieceTextHistory from '@/components/modules/ContentPlan/PieceTextHistory';
 import PieceBriaFindings, { PieceFindingMark, findingsByItem } from '@/components/modules/ContentPlan/PieceBriaFindings';
 import PlanPeriodSelector from '@/components/modules/ContentPlan/PlanPeriodSelector';
@@ -1466,6 +1467,7 @@ const ContentPlanDetail = () => {
   };
 
   const handleAddItem = () => {
+    if (planReadinessProblem(plan)) return toast.error(planReadinessProblem(plan));
     createItemMutation.mutate({
       objective: 'Nuevo Objetivo',
       format: 'Reel',
