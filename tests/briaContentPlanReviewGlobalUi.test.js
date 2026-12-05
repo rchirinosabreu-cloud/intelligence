@@ -161,7 +161,10 @@ test('the findings of Bria are shown on the piece itself: list, calendar and edi
   assert.match(detail, /<PieceBriaFindings findings=\{briaFindings\}/);
   assert.match(detail, /onFindings=\{setBriaFindings\}/);
   assert.match(piece, /\['OPEN', 'VERIFYING'\]/, 'only live findings reach the piece');
-  assert.match(piece, /min-h-11/, 'the way to the panel is a full-size target');
+  assert.match(piece, /min-h-11/, 'full-size targets');
+  assert.match(piece, /from '@\/components\/ui\/button'/, 'the buttons are the ones of the design system');
+  assert.doesNotMatch(piece, /<button /);
+  assert.match(panel, /addEventListener\(REVIEW_DISMISS_EVENT/, 'discarding from the piece asks the reason in the same dialog');
   assert.match(panel, /data-finding-id=\{finding\.id\}/);
 });
 

@@ -404,7 +404,6 @@ const ContentItemCard = ({
   onDriveLink,
   directUploadPercent,
   briaFindings = [],
-  onOpenBriaReview,
   socialAccounts = [],
   onSchedulePublication,
   onCancelPublication,
@@ -502,7 +501,7 @@ const ContentItemCard = ({
           </button>
         </div>
 
-        <PieceBriaFindings findings={briaFindings} onOpenReview={onOpenBriaReview} planId={item.planId} canFix={item.status !== 'PUBLICADO'} />
+        <PieceBriaFindings findings={briaFindings} planId={item.planId} canFix={item.status !== 'PUBLICADO'} />
 
         <div className="flex flex-wrap items-start gap-4">
           <div className="flex w-36 flex-col gap-1.5">
@@ -1013,7 +1012,6 @@ const ContentPlanDetail = () => {
   const [showInternalNotes, setShowInternalNotes] = useState(false);
   // Los hallazgos de Bria los carga su panel; aquí se reparten por pieza para verlos en la lista, el calendario y la ficha.
   const [briaFindings, setBriaFindings] = useState([]);
-  const [briaFocus, setBriaFocus] = useState(null);
   const findingsOfItems = useMemo(() => findingsByItem(briaFindings), [briaFindings]);
   const [newPlanInternalNote, setNewPlanInternalNote] = useState('');
   const [newlyCreatedItemId, setNewlyCreatedItemId] = useState(null);
@@ -1762,7 +1760,6 @@ const ContentPlanDetail = () => {
         planUpdatedAt={plan.updatedAt}
         onOpenItem={(id) => { scrolledForRef.current = null; selectPiece(id, { view: 'editor' }); }}
         onFindings={setBriaFindings}
-        focus={briaFocus}
       />
 
       {/* Internal Notes Panel */}
@@ -1902,7 +1899,6 @@ const ContentPlanDetail = () => {
                 onDriveLink={setDriveLinkItemId}
                 directUploadPercent={finalAssetUploadMutation.variables?.itemId === selectedItem.id ? directUploadPercent : null}
                 briaFindings={findingsOfItems.get(selectedItem.id)}
-                onOpenBriaReview={(finding) => setBriaFocus({ id: finding.id, at: Date.now() })}
                 socialAccounts={plan?.client?.socialAccounts || []}
                 onSchedulePublication={(itemId, accountIds, extra = {}) => schedulePublicationMutation.mutate({ itemId, accountIds, tiktokOptions: extra.tiktokOptions || null })}
                 onChangeSocialPages={(itemId, pageIds) => socialPagesMutation.mutate({ itemId, pageIds })}

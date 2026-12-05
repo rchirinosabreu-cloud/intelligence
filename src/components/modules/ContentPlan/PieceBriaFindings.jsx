@@ -3,11 +3,12 @@ import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { Flag } from '@/components/ui/icons';
+import { Button } from '@/components/ui/button';
 import { getApiBaseUrl } from '@/lib/apiBaseUrl';
 
 // Los hallazgos de Bria, en la pieza misma (Rodny, 5 de diciembre de 2026: «que se pudiera ver en la pieza misma»). El
 // panel de la revisión vive al final de la parrilla y una community publicó una pieza con un hallazgo crítico sin
-// haberlo visto. Descartar sigue siendo del panel; corregir el texto se le puede pedir a Bria aquí mismo («¿y corregir
+// haberlo visto. Descartar abre el mismo diálogo del panel, con su motivo; corregir el texto se le puede pedir a Bria aquí mismo («¿y corregir
 // no podría hacer que Bria lo haga automáticamente?»): ella propone, la persona ve el antes y el después y aplica.
 const RANK = { CRITICAL: 0, WARNING: 1, INFO: 2 };
 const LABEL = { CRITICAL: 'Crítico', WARNING: 'Atención', INFO: 'Mejora' };
@@ -46,11 +47,11 @@ export const PieceFindingMark = ({ findings = [], className = '' }) => {
 const FIXABLE = new Set(['objective', 'copyText', 'captionText']);
 export const REVIEW_REFRESH_EVENT = 'bria-review:refresh';
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
-const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60';
-const QUIET = `${BUTTON} border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800`;
+export const REVIEW_DISMISS_EVENT = 'bria-review:dismiss';
+const ACTION = 'min-h-11 text-xs';
 
 /** «Corregir con Bria»: pide la propuesta, la muestra junto al texto actual y la aplica solo si la persona lo confirma. */
-const FindingFix = ({ finding, planId }) => {
+const FindingFix = ({ finding, planId, canFix }) => {
   const queryClient = useQueryClient();
   const [state, setState] = useState('idle');
   const [proposal, setProposal] = useState(null);
@@ -83,9 +84,17 @@ const FindingFix = ({ finding, planId }) => {
   return (
     <div data-finding-fix={state} className="mt-2">
       {state !== 'proposed' && state !== 'applying' && (
-        <button type="button" onClick={propose} disabled={state === 'proposing'} className={QUIET}>
-          {state === 'proposing' ? 'Bria está escribiendo la corrección…' : 'Corregir con Bria'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {canFix && (
+            <Button type="button" variant="outline" onClick={propose} disabled={state === 'proposing'} className={ACTION}>
+              {state === 'proposing' ? 'Bria está escribiendo la corrección…' : 'Corregir con Bria'}
+            </Button>
+          )}
+          <Button type="button" variant="ghost" className={ACTION}
+            onClick={() => window.dispatchEvent(new CustomEvent(REVIEW_DISMISS_EVENT, { detail: finding }))}>
+            Descartar
+          </Button>
+        </div>
       )}
       {proposal && (state === 'proposed' || state === 'applying') && (
         <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-950">
@@ -99,10 +108,10 @@ const FindingFix = ({ finding, planId }) => {
             ))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={apply} disabled={state === 'applying'} className={`${BUTTON} bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200`}>
+            <Button type="button" onClick={apply} disabled={state === 'applying'} className={ACTION}>
               {state === 'applying' ? 'Aplicando…' : 'Aplicar a la pieza'}
-            </button>
-            <button type="button" onClick={() => { setProposal(null); setState('idle'); }} disabled={state === 'applying'} className={QUIET}>No aplicar</button>
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => { setProposal(null); setState('idle'); }} disabled={state === 'applying'} className={ACTION}>No aplicar</Button>
           </div>
         </div>
       )}
@@ -111,20 +120,15 @@ const FindingFix = ({ finding, planId }) => {
   );
 };
 
-const PieceBriaFindings = ({ findings = [], onOpenReview, planId, canFix = true }) => {
+const PieceBriaFindings = ({ findings = [], planId, canFix = true }) => {
   if (!findings.length) return null;
   const critical = findings.some((finding) => finding.severity === 'CRITICAL');
   return (
     <section data-piece-findings aria-label="Lo que Bria encontró en esta pieza"
       className={`rounded-2xl border p-4 ${critical ? 'border-destructive/30 bg-destructive/5' : 'border-amber-200 bg-amber-50/60 dark:border-amber-900/50 dark:bg-amber-950/20'}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">
-          Bria encontró {findings.length === 1 ? 'algo' : `${findings.length} cosas`} en esta pieza
-        </h4>
-        {onOpenReview && (
-          <button type="button" onClick={() => onOpenReview(findings[0])} className={QUIET}>Ver en la revisión o descartar</button>
-        )}
-      </div>
+      <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">
+        Bria encontró {findings.length === 1 ? 'algo' : `${findings.length} cosas`} en esta pieza
+      </h4>
       <ul className="mt-3 grid gap-3">
         {findings.map((finding) => (
           <li key={finding.id || finding.fingerprint} className="min-w-0">
@@ -137,7 +141,7 @@ const PieceBriaFindings = ({ findings = [], onOpenReview, planId, canFix = true 
             {finding.recommendation && (
               <p className="mt-1 text-xs leading-5 text-zinc-900 dark:text-zinc-100"><span className="font-semibold">Recomendación:</span> {finding.recommendation}</p>
             )}
-            {canFix && planId && finding.id && FIXABLE.has(finding.field) && <FindingFix finding={finding} planId={planId} />}
+            {planId && finding.id && <FindingFix finding={finding} planId={planId} canFix={canFix && FIXABLE.has(finding.field)} />}
           </li>
         ))}
       </ul>

@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/icons';
 import { Button } from '@/components/ui/button';
 import BriaClientCriteria from './BriaClientCriteria';
-import { REVIEW_REFRESH_EVENT } from './PieceBriaFindings';
+import { REVIEW_DISMISS_EVENT, REVIEW_REFRESH_EVENT } from './PieceBriaFindings';
 import BriaScoreDetails from './BriaScoreDetails';
 import {
   Dialog,
@@ -61,7 +61,7 @@ const scrollAnimationDuration = 420;
 
 const authConfig = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
 
-const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, focus = null }) => {
+const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings }) => {
   // Cerrado por defecto (Rodny, 25 de septiembre de 2026): el panel se abre al
   // pulsarlo, o solo cuando hay algo que la persona tiene que ver (un fallo o
   // el resultado de un reintento suyo).
@@ -110,22 +110,15 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, 
   // «Corregir con Bria» aplica el texto desde la pieza y avisa aquí para que el hallazgo pase a verificación a la vista.
   useEffect(() => {
     const refresh = () => loadReview({ silent: true });
+    // «Descartar» en la pieza abre el mismo diálogo de aquí: un solo lugar pide el motivo.
+    const dismiss = (event) => { setDismissFinding(event.detail); setDismissReason(dismissReasons[0]); setCustomReason(''); };
     window.addEventListener(REVIEW_REFRESH_EVENT, refresh);
-    return () => window.removeEventListener(REVIEW_REFRESH_EVENT, refresh);
+    window.addEventListener(REVIEW_DISMISS_EVENT, dismiss);
+    return () => { window.removeEventListener(REVIEW_REFRESH_EVENT, refresh); window.removeEventListener(REVIEW_DISMISS_EVENT, dismiss); };
   }, [loadReview]);
 
-  // La parrilla muestra los hallazgos en cada pieza; `focus` es el hallazgo al que la pieza pide llegar.
-  const panelRef = useRef(null);
+  // La parrilla muestra los hallazgos en cada pieza.
   useEffect(() => { onFindings?.(result?.review?.findings || []); }, [result, onFindings]);
-  useEffect(() => {
-    if (!focus?.id) return undefined;
-    setIsExpanded(true);
-    const timer = window.setTimeout(() => {
-      const card = panelRef.current?.querySelector(`[data-finding-id="${focus.id}"]`) || panelRef.current;
-      card?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [focus]);
   // Revisión automática: mientras espera, se mira cada minuto si Bria ya pasó.
   useEffect(() => {
     if (result?.meta?.state !== 'PENDING') return undefined;
@@ -282,7 +275,6 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, 
 
   return (
     <section
-      ref={panelRef}
       aria-busy={isReviewing || result?.meta?.state === 'RUNNING'}
       className="overflow-hidden rounded-3xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950"
     >
