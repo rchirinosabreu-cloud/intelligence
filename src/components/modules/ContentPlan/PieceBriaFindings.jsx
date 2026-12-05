@@ -90,7 +90,7 @@ const FindingFix = ({ finding, planId, canFix }) => {
               {state === 'proposing' ? 'Bria está escribiendo la corrección…' : 'Corregir con Bria'}
             </Button>
           )}
-          <Button type="button" variant="ghost" className={ACTION}
+          <Button type="button" variant="ghost" className={`${ACTION} text-destructive hover:bg-destructive/10 hover:text-destructive`}
             onClick={() => window.dispatchEvent(new CustomEvent(REVIEW_DISMISS_EVENT, { detail: finding }))}>
             Descartar
           </Button>
