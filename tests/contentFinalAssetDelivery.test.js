@@ -98,7 +98,7 @@ test('el navegador sube directo, pero el servidor decide la clave y comprueba lo
   assert.match(screen, /uploadFinalPiece\(itemId, files/);
   assert.match(delivery, /client\.put\(ticket\.url, files\[index\]/, 'el archivo va al almacenamiento, no al servidor');
   assert.match(delivery, /Math\.min\(99,/, 'el 100 % se reserva para la confirmación del servidor');
-  assert.match(screen, /Subiendo al almacenamiento…/);
+  assert.match(await read('src/components/modules/ContentPlan/PieceFinalWidget.jsx'), /Subiendo al almacenamiento…/);
 });
 
 test('el enlace de Drive se resuelve al guardarlo y se muestra sin servir bytes nuestros', async () => {

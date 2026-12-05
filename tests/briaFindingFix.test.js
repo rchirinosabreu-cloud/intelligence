@@ -7,7 +7,7 @@ const item = (changes = {}) => ({ id: 'i1', status: 'APROBADO', objective: 'Educ
 const db = ({ f = finding(), i = item() } = {}) => ({
   contentPlanReviewFinding: { findFirst: async () => f },
   contentPlan: { findFirst: async () => ({ id: 'p1', clientId: 'c1', strategicObjectives: 'Educar', client: { name: 'Endova' } }) },
-  contentItem: { findFirst: async () => i }
+  contentItem: { findFirst: async () => i, findMany: async () => [{ captionText: 'Book your visit today.' }] }
 });
 
 test('Bria solo propone corregir el objetivo, el guion o el texto de una pieza que no se ha publicado', () => {
@@ -91,4 +91,14 @@ test('a plan without community manager or objective of the period does not take 
   const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.match(await read('src/services/contentService.js'), /const unready = planReadinessProblem\(await planCycle\(data\?\.planId\)\);\n\s+if \(unready\) throw/);
   assert.match(await read('src/components/modules/ContentPlanDetail.jsx'), /if \(planReadinessProblem\(plan\)\) return toast\.error/);
+});
+
+test('la corrección va en el idioma del cliente y no mezcla dos campos (Rodny, 5 de diciembre de 2026)', async () => {
+  const { buildFixRequest, parseFix } = await import('../src/services/briaFindingFixService.js');
+  const request = buildFixRequest({ finding: { field: 'copyText', title: 't', detail: 'd', recommendation: 'r' }, item: { copyText: '' }, plan: {}, samples: ['Book your visit today.'] });
+  assert.match(request.prompt, /IDIOMA: text va en el idioma en que el cliente publica/);
+  assert.match(request.prompt, /Book your visit today\./);
+  assert.doesNotMatch(request.instructions, /en español/);
+  assert.throws(() => parseFix(JSON.stringify({ text: 'Guion: hola\n\nTexto de publicación: adiós', note: '' }), ''), { code: 'BRIA_FIX_MIXED' });
+  assert.equal(parseFix(JSON.stringify({ text: 'Meet our clients.', note: 'n' }), '').text, 'Meet our clients.');
 });

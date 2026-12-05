@@ -5,8 +5,12 @@ import { finalAssetOrderProblem, moveAssetId, moveAssetToIndex } from '@/lib/fin
 import { finalAssetDownloadName } from '@/lib/finalAssetDownloadName';
 import { Download, Eye, ExternalLink, Trash2, Plus, Loader2, Image as ImageIcon, FileText } from '@/components/ui/icons';
 import FinalMediaPreview from './FinalMediaPreview';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 const FIELD_LABEL = 'flex h-5 items-center text-xs font-medium text-zinc-500 dark:text-zinc-400';
+// La pieza final y la portada son dos miniaturas del mismo tamaño, una al lado de la otra.
+export const MEDIA_TILE = 'relative h-36 w-[104px] shrink-0 rounded-xl';
 
 // Controles de medios compartidos por el editor y la lectura de una pieza.
 // No importan la pantalla de Parrillas ni los paneles de Bria.
@@ -93,11 +97,14 @@ export const MultiLinkInput = ({ values = [], onChange, placeholder, isEditing }
  * La portada de un reel (Rodny, 15 de octubre de 2026). Solo aparece donde Meta la admite —un reel—,
  * incluso antes de cargar el video, para poder preparar ambos archivos en cualquier orden.
  *
- * Lo que dice es lo que de verdad pasa al publicar: la imagen sale en la pestaña Reels, y como el reel
- * se comparte al feed, en la cuadrícula del perfil Meta recorta su cuadrado central.
+ * Es una miniatura al lado de la pieza final; al tocarla se abre grande, y cambiarla o quitarla se
+ * hace desde ahí (Rodny, 5 de diciembre de 2026). La imagen sale en la pestaña Reels y, en la
+ * cuadrícula del perfil, Meta recorta su cuadrado central; sin portada, Meta elige un fotograma.
  */
 export const CoverField = ({ item, isEditing, onUpload, onRemove, isBusy }) => {
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef(null);
   const cover = item.cover || null;
 
   useEffect(() => {
@@ -113,56 +120,55 @@ export const CoverField = ({ item, isEditing, onUpload, onRemove, isBusy }) => {
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [item.id, cover?.name, cover?.size]);
 
+  const input = (
+    <input ref={inputRef} type="file" accept="image/jpeg,image/png" className="hidden" disabled={isBusy}
+      onChange={(event) => {
+        const [file] = Array.from(event.target.files || []);
+        if (file) onUpload(item.id, file);
+        event.target.value = '';
+      }} />
+  );
+
   return (
     <div className="flex min-w-0 flex-col gap-2" data-piece-cover>
-      <span className={`${FIELD_LABEL} gap-2`}>Portada del reel <span className="text-xs font-normal">Opcional</span></span>
-      <div className="flex min-h-[144px] items-start gap-3 rounded-xl border border-dashed border-zinc-300 bg-white p-4 dark:border-white/15 dark:bg-zinc-900">
-        {cover ? (
-          <div className="h-20 w-[45px] shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100 dark:border-white/10 dark:bg-zinc-950">
-            {previewUrl
-              ? <img src={previewUrl} alt={cover.name || 'Portada'} className="h-full w-full object-cover" />
-              : <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" /></div>}
-          </div>
-        ) : (
-          <div className="flex h-20 w-[45px] shrink-0 items-center justify-center rounded-lg border border-dashed border-zinc-300 dark:border-white/15">
-            <ImageIcon className="h-4 w-4 text-zinc-400" />
-          </div>
-        )}
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-xs leading-snug text-zinc-500 dark:text-zinc-400">
-            {cover
-              ? 'Sale en la pestaña Reels. En la cuadrícula del perfil, Meta recorta su cuadrado central.'
-              : 'Sin portada, Meta elige un fotograma del video. Vertical 9:16, JPG o PNG.'}
-          </p>
-          {isEditing && (
-            <div className="flex items-center gap-2.5">
-              <label className={`cursor-pointer text-sm font-bold text-brand-cyan-deep hover:underline dark:text-brand-cyan ${isBusy ? 'pointer-events-none opacity-50' : ''}`}>
-                {isBusy ? 'Guardando…' : cover ? 'Cambiar' : 'Subir portada'}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  className="hidden"
-                  disabled={isBusy}
-                  onChange={(event) => {
-                    const [file] = Array.from(event.target.files || []);
-                    if (file) onUpload(item.id, file);
-                    event.target.value = '';
-                  }}
-                />
-              </label>
-              {cover && (
-                <>
-                  <span className="text-zinc-300 dark:text-zinc-600">·</span>
-                  <button type="button" onClick={() => onRemove(item.id)} disabled={isBusy} className="text-sm font-bold text-destructive hover:underline">
-                    Quitar
-                  </button>
-                </>
-              )}
+      <span className={FIELD_LABEL}>Portada</span>
+      {cover ? (
+        <button type="button" onClick={() => setOpen(true)} aria-label="Ver la portada del reel" title="Ver la portada"
+          className={`${MEDIA_TILE} overflow-hidden border border-zinc-200 bg-zinc-100 outline-none transition hover:border-brand-cyan focus-visible:ring-2 focus-visible:ring-brand-cyan dark:border-white/10 dark:bg-zinc-950`}>
+          {previewUrl
+            ? <img src={previewUrl} alt={cover.name || 'Portada'} className="h-full w-full object-cover" />
+            : <span className="flex h-full w-full items-center justify-center"><Loader2 className="h-4 w-4 animate-spin text-zinc-400" /></span>}
+        </button>
+      ) : isEditing ? (
+        <button type="button" onClick={() => inputRef.current?.click()} disabled={isBusy} aria-label="Subir portada del reel"
+          title="Subir portada. Vertical 9:16, JPG o PNG. Sin portada, Meta elige un fotograma del video."
+          className={`${MEDIA_TILE} flex items-center justify-center border border-dashed border-zinc-300 text-zinc-400 outline-none transition hover:border-brand-cyan hover:text-brand-cyan-deep focus-visible:ring-2 focus-visible:ring-brand-cyan disabled:opacity-50 dark:border-white/15`}>
+          {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-5 w-5" />}
+        </button>
+      ) : (
+        <span title="Sin portada: Meta elige un fotograma del video." className={`${MEDIA_TILE} flex items-center justify-center border border-dashed border-zinc-200 px-2 text-center text-xs text-zinc-400 dark:border-white/10`}>Sin portada</span>
+      )}
+      {input}
+      {open && cover && (
+        <Dialog open onOpenChange={setOpen}>
+          <DialogContent data-cover-viewer closeLabel="Cerrar la portada" className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col gap-4 overflow-y-auto rounded-2xl p-5 sm:max-w-md">
+            <DialogTitle className="pr-10 text-base">Portada del reel</DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">Sale en la pestaña Reels. En la cuadrícula del perfil, Meta recorta su cuadrado central.</DialogDescription>
+            <div className="flex min-h-36 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-950">
+              {previewUrl
+                ? <img src={previewUrl} alt={cover.name || 'Portada'} className="h-auto max-h-[calc(100dvh-16rem)] w-auto max-w-full object-contain" />
+                : <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />}
             </div>
-          )}
-          {!isEditing && !cover && <span className="text-xs text-zinc-400">Sin portada.</span>}
-        </div>
-      </div>
+            {isEditing && (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" disabled={isBusy} onClick={() => inputRef.current?.click()}>{isBusy ? 'Guardando…' : 'Cambiar'}</Button>
+                <Button type="button" variant="ghost" disabled={isBusy} onClick={() => { onRemove(item.id); setOpen(false); }}
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive">Quitar</Button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 };
@@ -334,7 +340,7 @@ const measureTilePlaces = (grid) => {
  * Soltar fuera de la rejilla, o pulsar Escape, lo deja todo como estaba.
  * El archivo heredado de las columnas antiguas no tiene fila propia: va primero y no se mueve.
  */
-export const FinalAssetGrid = ({ item, finalAssets, isEditing, reorderable = isEditing, onDelete, isDeleting, onReorder, assetUrls, onOpenAsset }) => {
+export const FinalAssetGrid = ({ item, finalAssets, isEditing, reorderable = isEditing, onDelete, isDeleting, onReorder, assetUrls, onOpenAsset, className = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3' }) => {
   const gridRef = useRef(null);
   const dragIdRef = useRef(null);
   const previewRef = useRef(null);
@@ -423,7 +429,7 @@ export const FinalAssetGrid = ({ item, finalAssets, isEditing, reorderable = isE
   return (
     <div
       ref={gridRef}
-      className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+      className={className}
       onDragEnter={allowDrop}
       onDragOver={allowDrop}
       onDrop={(event) => {

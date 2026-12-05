@@ -1,5 +1,5 @@
 import Select from '@/components/ui/Select';
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,8 +9,8 @@ import { getContentPlanMonthName, planPeriodName, planPeriodRange, periodMoveMes
 import { planFinalAssetUpload } from '@/lib/uploadLimits';
 import { uploadFinalPiece } from '@/lib/contentFinalDelivery';
 import { driveLinkProblem } from '@/lib/driveLinks';
-import { MultiLinkInput, CoverField, FinalAssetGrid } from '@/components/modules/ContentPlan/PieceMedia';
-import PieceTrash from '@/components/modules/ContentPlan/PieceTrash';
+import { MultiLinkInput } from '@/components/modules/ContentPlan/PieceMedia';
+import PieceFinalWidget from '@/components/modules/ContentPlan/PieceFinalWidget';
 import { WEEKDAY_LABELS, buildMonthGrid, buildCycleGrid, groupItemsByDay } from '@/lib/contentPlanCalendar';
 import { defaultPieceDay, cycleRangeLabel } from '@/lib/publicationPeriod';
 import { bogotaDayKey } from '@/lib/dashboardTips';
@@ -21,8 +21,8 @@ import {
   ChevronLeft, ChevronRight, Plus, Send, Save, Trash2,
   MoreVertical, CheckCircle2, Circle, Clock, Loader2,
   Calendar, User, LayoutGrid, Video,
-  Edit2, Check, AlertCircle, Sparkles, StickyNote, ChevronUp, Share,
-  MessageSquare, Table2, UploadCloud, Link2, Eye
+  Edit2, Check, AlertCircle, Sparkles, Share,
+  MessageSquare, Table2, Link2, Eye
 } from '@/components/ui/icons';
 import PageHeader from '@/components/ui/PageHeader';
 import TeamAvatar from '@/components/ui/TeamAvatar';
@@ -38,7 +38,6 @@ import SocialPublishingPanel from '@/components/modules/ContentPlan/SocialPublis
 import { pieceAccountLabel } from '@/lib/socialPublishing';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import BriaContentPlanReview from '@/components/modules/ContentPlan/BriaContentPlanReview';
-import { parsePlanInternalNotes, serializePlanInternalNotes } from '@/lib/planInternalNotes';
 import { planReadinessProblem } from '@/lib/planReadiness';
 import PlanProgress, { WIDGET } from '@/components/modules/ContentPlan/PlanProgress';
 import PieceTextHistory from '@/components/modules/ContentPlan/PieceTextHistory';
@@ -497,13 +496,13 @@ const ContentItemCard = ({
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <PieceBriaFindings findings={briaFindings} planId={item.planId} canFix={item.status !== 'PUBLICADO'} />
+        <PieceBriaFindings findings={briaFindings} planId={item.planId} />
         <section aria-label="Textos" className={`${WIDGET} flex flex-col xl:flex-1`}>
           <h4 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">Textos</h4>
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:flex-1">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`guion-${item.id}`} className={FIELD_LABEL}>Guion</label>
+              <label htmlFor={`guion-${item.id}`} className={FIELD_LABEL}>Copy</label>
               {/* El cliente ve el guion en el portal desde el 30 de octubre de 2026: se escribe sabiendo que lo lee. */}
               <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
                 <Eye className="h-3 w-3" /> Lo ve el cliente
@@ -528,7 +527,7 @@ const ContentItemCard = ({
 
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`texto-${item.id}`} className={FIELD_LABEL}>Texto de la publicación</label>
+              <label htmlFor={`texto-${item.id}`} className={FIELD_LABEL}>Caption</label>
               <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
                 <Eye className="h-3 w-3" /> Lo ve el cliente
               </span>
@@ -553,11 +552,33 @@ const ContentItemCard = ({
 
         <PieceTextHistory itemId={item.id} planId={item.planId} stamp={item.updatedAt} canRestore={item.status !== 'PUBLICADO'} />
         </section>
+        <section aria-label="Recursos de producción" className={`${WIDGET} grid grid-cols-1 content-start gap-4 sm:grid-cols-2`}>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={FIELD_LABEL}>Referencias</span>
+            <MultiLinkInput
+              values={item.mediaUrl}
+              isEditing={isEditing}
+              placeholder="Enlace de Drive o Pinterest"
+              onChange={(links) => onUpdate({ id: item.id, mediaUrl: links })}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={FIELD_LABEL}>Insumos</span>
+            <MultiLinkInput
+              values={item.assetsLinks}
+              isEditing={isEditing}
+              placeholder="Enlace de fotos, logos, etc."
+              onChange={(links) => onUpdate({ id: item.id, assetsLinks: links })}
+            />
+          </div>
+        </section>
         {/* La nota interna tiene su propia banda, a todo el ancho (Rodny, 25 de septiembre de 2026).
             Estaba metida en la franja de la ficha con alto fijo, así que una nota larga se salía por
-            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. */}
-        <div>
-          <div className="rounded-3xl border border-brand-yellow/50 bg-brand-yellow/[0.08] p-5 dark:bg-brand-yellow/[0.08]">
+            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. Con feedback del cliente,
+            van lado a lado (Rodny, 5 de diciembre de 2026). */}
+        <div className={`grid min-w-0 grid-cols-1 gap-4 ${item.comments ? 'md:grid-cols-2' : ''}`}>
+          <div className="min-w-0 rounded-3xl border border-brand-yellow/50 bg-brand-yellow/[0.08] p-5 dark:bg-brand-yellow/[0.08]">
             <label htmlFor={`nota-${item.id}`} className="mb-2 block text-sm font-semibold text-zinc-700 dark:text-zinc-200">
               Nota interna
             </label>
@@ -577,8 +598,8 @@ const ContentItemCard = ({
               </p>
             )}
           </div>
+          {item.comments && <div className={WIDGET}><FeedbackHistory comments={item.comments} /></div>}
         </div>
-        {item.comments && <div className={WIDGET}><FeedbackHistory comments={item.comments} /></div>}
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
@@ -635,7 +656,7 @@ const ContentItemCard = ({
           </div>
 
           <div className="flex min-w-0 flex-col gap-1.5">
-            <span className={`flex items-center justify-between gap-2 ${FIELD_LABEL}`}>Estado <PieceStatusBadge item={item} /></span>
+            <span className={FIELD_LABEL}>Estado</span>
             {/* Con una publicación esperando salir el estado es de la cola: el desplegable explica en vez
                 de escribir, porque ponerla en «Publicado» a mano mataba la publicación (15 de octubre de
                 2026). No lleva `disabled`: sí hace algo, y apagarlo lo esconde del teclado y del lector
@@ -705,116 +726,10 @@ const ContentItemCard = ({
         serverProblems={publicationProblems}
       />
         </section>
-        <section aria-label="Entrega final" className={`${WIDGET} grid grid-cols-1 gap-5`}>
-          <div className="flex min-w-0 flex-col gap-2.5">
-            <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">Pieza final</h4>
-
-            {finalAssets.length > 0 && (
-              <FinalAssetGrid
-                item={item}
-                finalAssets={finalAssets}
-                isEditing={isEditing}
-                onDelete={onFinalAssetDelete}
-                isDeleting={isFinalAssetDeleting}
-                onReorder={onFinalAssetReorder}
-              />
-            )}
-
-            <PieceTrash itemId={item.id} count={item.retiredFiles || 0} />
-
-            {/* La zona grande es el estado vacío. Con material ya cargado se encoge a una línea: un
-                rectángulo enorme pesaba más que la propia pieza (Rodny, 25 de septiembre de 2026). */}
-            {isEditing ? (
-              <div className={`rounded-xl border border-dashed border-zinc-300 bg-white dark:border-white/15 dark:bg-zinc-900 ${
-                finalAssets.length
-                  ? 'flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5'
-                  : 'flex min-h-[144px] flex-col items-center justify-center gap-2.5 p-5 text-center'
-              }`}>
-                {isFinalAssetUploading
-                  ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" />
-                  : <UploadCloud className={finalAssets.length ? 'h-4 w-4 text-zinc-400' : 'h-5 w-5 text-zinc-400'} />}
-                {/* Con material ya cargado no hace falta anunciar «añadir más»: el propio botón
-                    dice «Añadir archivos» (Rodny, 25 de septiembre de 2026). */}
-                {finalAssets.length === 0 && (
-                  <span className="text-sm text-zinc-500 dark:text-zinc-400">Arrastra la pieza aquí</span>
-                )}
-                <div className={finalAssets.length ? 'flex items-center gap-2.5' : 'flex flex-col items-center gap-1'}>
-                  <label className="cursor-pointer text-sm font-bold text-brand-cyan-deep hover:underline dark:text-brand-cyan">
-                    Añadir archivos
-                    <input
-                      type="file"
-                      multiple
-                      accept="image/*,video/*"
-                      className="hidden"
-                      disabled={isFinalAssetUploading}
-                      onChange={(event) => {
-                        const files = Array.from(event.target.files || []);
-                        if (files.length) onFinalAssetUpload(item.id, files);
-                        event.target.value = '';
-                      }}
-                    />
-                  </label>
-                  {finalAssets.length > 0 && <span className="text-zinc-300 dark:text-zinc-600">·</span>}
-                  <button
-                    type="button"
-                    onClick={() => onDriveLink(item.id)}
-                    className="text-sm font-bold text-brand-cyan-deep hover:underline dark:text-brand-cyan"
-                    title="Para un video que pesa demasiado para subirlo"
-                  >
-                    Enlace de Drive
-                  </button>
-                </div>
-              </div>
-            ) : finalAssets.length === 0 && (
-              <p className="flex min-h-[144px] items-center justify-center rounded-xl border border-dashed border-zinc-200 p-4 text-sm text-zinc-400 dark:border-white/10">
-                Sin pieza final cargada.
-              </p>
-            )}
-
-            {directUploadPercent !== null && (
-              <div className="space-y-1.5 pt-1" role="status" aria-live="polite">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/10">
-                  <div className="h-full rounded-full bg-brand-cyan transition-all" style={{ width: `${directUploadPercent}%` }} />
-                </div>
-                <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400">
-                  Subiendo al almacenamiento… {directUploadPercent}%
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* La portada se prepara en cualquier orden y sigue siendo opcional al programar. */}
-          {acceptsCover && (
-            <CoverField
-              item={item}
-              isEditing={isEditing}
-              onUpload={onCoverUpload}
-              onRemove={onCoverRemove}
-              isBusy={isCoverBusy}
-            />
-          )}
-        </section>
-        <section aria-label="Recursos de producción" className={`${WIDGET} grid grid-cols-1 content-start gap-4 xl:flex-1`}>
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className={FIELD_LABEL}>Referencias</span>
-            <MultiLinkInput
-              values={item.mediaUrl}
-              isEditing={isEditing}
-              placeholder="Enlace de Drive o Pinterest"
-              onChange={(links) => onUpdate({ id: item.id, mediaUrl: links })}
-            />
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className={FIELD_LABEL}>Insumos</span>
-            <MultiLinkInput
-              values={item.assetsLinks}
-              isEditing={isEditing}
-              placeholder="Enlace de fotos, logos, etc."
-              onChange={(links) => onUpdate({ id: item.id, assetsLinks: links })}
-            />
-          </div>
-        </section>
+        <PieceFinalWidget item={item} finalAssets={finalAssets} isEditing={isEditing} acceptsCover={acceptsCover}
+          onFinalAssetUpload={onFinalAssetUpload} onFinalAssetDelete={onFinalAssetDelete} onFinalAssetReorder={onFinalAssetReorder}
+          isFinalAssetUploading={isFinalAssetUploading} isFinalAssetDeleting={isFinalAssetDeleting} onDriveLink={onDriveLink}
+          directUploadPercent={directUploadPercent} onCoverUpload={onCoverUpload} onCoverRemove={onCoverRemove} isCoverBusy={isCoverBusy} />
       </div>
     </div>
   );
@@ -1003,11 +918,8 @@ const ContentPlanDetail = () => {
   });
   const [editingItemId, setEditingItemId] = useState(null);
   const [dispatchItemId, setDispatchItemId] = useState(null);
-  const [showInternalNotes, setShowInternalNotes] = useState(false);
   // Los hallazgos de Bria los carga su panel; aquí se reparten por pieza para verlos en la lista, el calendario y la ficha.
   const [briaFindings, setBriaFindings] = useState([]);
-  const findingsOfItems = useMemo(() => findingsByItem(briaFindings), [briaFindings]);
-  const [newPlanInternalNote, setNewPlanInternalNote] = useState('');
   const [newlyCreatedItemId, setNewlyCreatedItemId] = useState(null);
   // `null` mientras no haya una subida directa en curso; un número entre 0 y 99 mientras la hay.
   const [directUploadPercent, setDirectUploadPercent] = useState(null);
@@ -1080,7 +992,6 @@ const ContentPlanDetail = () => {
 
   const currentPlanId = plan?.id || planId;
   usePageLabel(plan ? `Parrilla · ${plan.client?.name || 'Cliente'} · ${planPeriodName(plan)}` : null);
-  const planInternalNotes = parsePlanInternalNotes(plan?.internalNotes);
 
   // Mutations
   const updatePlanMutation = useMutation({
@@ -1470,16 +1381,6 @@ const ContentPlanDetail = () => {
     });
   };
 
-  const handleAddPlanInternalNote = () => {
-    const note = newPlanInternalNote.trim();
-    if (!note) return;
-
-    updatePlanMutation.mutate({
-      internalNotes: serializePlanInternalNotes([...planInternalNotes, note])
-    });
-    setNewPlanInternalNote('');
-  };
-
   const handleFinalAssetUpload = (itemId, files) => {
     // Avisar antes de gastar la subida: el servidor vuelve a comprobarlo, pero el peso ya se sabe aquí.
     // Y el peso decide el camino: lo que cabe por el servidor sigue yendo por donde siempre funcionó.
@@ -1503,12 +1404,6 @@ const ContentPlanDetail = () => {
       confirmLabel: 'Eliminar'
     });
     if (accepted) deleteItemMutation.mutate(itemId);
-  };
-
-  const handleRemovePlanInternalNote = (indexToRemove) => {
-    updatePlanMutation.mutate({
-      internalNotes: serializePlanInternalNotes(planInternalNotes.filter((_, index) => index !== indexToRemove))
-    });
   };
 
   /**
@@ -1597,6 +1492,7 @@ const ContentPlanDetail = () => {
         ...(plan.items || []).filter(item => item.id !== newlyCreatedItemId)
       ]
     : (plan.items || []);
+  const findingsOfItems = findingsByItem(briaFindings, new Set(orderedPlanItems.filter(item => item.status === 'PUBLICADO').map(item => item.id)));
 
   // Si el enlace no nombra ninguna pieza, o nombra una que ya no está, se abre la primera.
   const selectedItem = orderedPlanItems.find(item => item.id === linkedItemId)
@@ -1746,68 +1642,6 @@ const ContentPlanDetail = () => {
           className="w-full min-h-[76px] bg-zinc-50/80 dark:bg-white/5 border border-zinc-200/70 dark:border-white/10 rounded-2xl p-4 text-sm text-zinc-800 dark:text-zinc-200 focus:ring-4 focus:ring-brand-cyan/10 outline-none transition-all"
         />
         </section>
-      </div>
-
-      {/* Internal Notes Panel */}
-      <div className="bg-white/40 dark:bg-zinc-900/30 border border-zinc-200/60 dark:border-white/5 rounded-3xl overflow-hidden">
-        <button
-          onClick={() => setShowInternalNotes(!showInternalNotes)}
-          className="w-full flex items-center justify-between p-6 hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-brand-cyan/10 dark:bg-brand-cyan/15 text-brand-cyan-deep dark:text-brand-cyan rounded-xl">
-              <StickyNote className="w-5 h-5" />
-            </div>
-            <div className="text-left">
-              <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Notas internas</h3>
-              <p className="text-xs text-zinc-500 font-medium">Solo visible para el equipo interno</p>
-            </div>
-          </div>
-          {showInternalNotes ? <ChevronUp className="w-5 h-5 text-zinc-400" /> : <Plus className="w-5 h-5 text-zinc-400" />}
-        </button>
-
-        {showInternalNotes && (
-          <div className="px-6 pb-6 space-y-4 animate-in slide-in-from-top-2 duration-300">
-            {planInternalNotes.length > 0 && (
-              <div className="space-y-2">
-                {planInternalNotes.map((note, index) => (
-                  <div
-                    key={`${note}-${index}`}
-                    className="group flex items-start gap-3 rounded-2xl border border-zinc-200/70 dark:border-white/10 bg-zinc-50/70 dark:bg-white/5 p-4"
-                  >
-                    <span className="mt-0.5 text-xs font-semibold text-brand-cyan-deep dark:text-brand-cyan">#{index + 1}</span>
-                    <p className="flex-1 whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">{note}</p>
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePlanInternalNote(index)}
-                      className="brain-danger-button-icon rounded-lg p-1.5 opacity-0 group-hover:opacity-100"
-                      aria-label="Eliminar nota interna"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <input
-                value={newPlanInternalNote}
-                onChange={(e) => setNewPlanInternalNote(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleAddPlanInternalNote();
-                }}
-                placeholder="Añade una nota interna..."
-                className="flex-1 min-h-[46px] bg-zinc-50/80 dark:bg-white/5 border border-zinc-200/70 dark:border-white/10 rounded-2xl px-4 py-3 text-sm text-zinc-800 dark:text-zinc-200 focus:ring-4 focus:ring-brand-cyan/10 outline-none transition-all"
-              />
-              <Button type="button" onClick={handleAddPlanInternalNote} className="sm:w-auto">
-                <Plus className="w-4 h-4 mr-2" />
-                Añadir
-              </Button>
-            </div>
-
-          </div>
-        )}
       </div>
 
       {/* El mes a la izquierda, la pieza elegida a la derecha; o el mes como calendario. */}
