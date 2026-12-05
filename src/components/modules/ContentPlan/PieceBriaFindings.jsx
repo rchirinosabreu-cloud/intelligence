@@ -17,16 +17,21 @@ const TONE = {
   WARNING: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-200',
   INFO: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200'
 };
-export const FIELD = { objective: 'Objetivo', format: 'Formato', copyText: 'Guion o copy', captionText: 'Texto de la publicación', publishDate: 'Fecha' };
+export const FIELD = { objective: 'Objetivo', format: 'Formato', copyText: 'Copy', captionText: 'Caption', publishDate: 'Fecha' };
 
-/** Los hallazgos vigentes de cada pieza, del más grave al más leve. */
-export const findingsByItem = (findings = []) => {
+export const MAX_FINDINGS_PER_PIECE = 3;
+
+/**
+ * Los hallazgos vigentes de cada pieza, del más grave al más leve. Rodny, 5 de diciembre de 2026: una pieza ya
+ * publicada no lleva revisión (`publishedIds`), y por pieza se muestran como mucho tres: precisos, no una lista.
+ */
+export const findingsByItem = (findings = [], publishedIds = new Set()) => {
   const map = new Map();
   for (const finding of findings) {
-    if (!finding?.itemId || !['OPEN', 'VERIFYING'].includes(finding.status || 'OPEN')) continue;
+    if (!finding?.itemId || publishedIds.has(finding.itemId) || !['OPEN', 'VERIFYING'].includes(finding.status || 'OPEN')) continue;
     map.set(finding.itemId, [...(map.get(finding.itemId) || []), finding]);
   }
-  for (const list of map.values()) list.sort((a, b) => (RANK[a.severity] ?? 3) - (RANK[b.severity] ?? 3));
+  for (const [itemId, list] of map) map.set(itemId, list.sort((a, b) => (RANK[a.severity] ?? 3) - (RANK[b.severity] ?? 3)).slice(0, MAX_FINDINGS_PER_PIECE));
   return map;
 };
 

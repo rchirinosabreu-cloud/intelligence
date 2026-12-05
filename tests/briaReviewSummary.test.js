@@ -51,7 +51,7 @@ test('changing how the review is written also changes the version, or the old te
   const { CONTENT_PLAN_REVIEW_PROMPT_VERSION } = await import('../src/services/briaContentPlanReviewGenerator.js');
   // La versión entra en el hash con el que se reutiliza una revisión guardada:
   // sin subirla, una parrilla sin cambios nunca vuelve a redactar su resumen.
-  assert.equal(CONTENT_PLAN_REVIEW_PROMPT_VERSION, 'content-plan-review-v5');
+  assert.equal(CONTENT_PLAN_REVIEW_PROMPT_VERSION, 'content-plan-review-v6');
   const service = await read('src/services/briaContentPlanReviewService.js');
   assert.match(service, /buildContentPlanAnalysisHash\(\{ revisionHash, evidence, promptVersion/);
 });

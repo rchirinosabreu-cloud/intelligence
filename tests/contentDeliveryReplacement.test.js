@@ -359,7 +359,7 @@ test('the piece trash is mounted where files are retired, with touch-sized resto
   assert.match(trash, /delivery\/restore/);
   assert.match(trash, /min-h-11[^"]*"[\s\S]{0,200}Restaurar/);
   assert.doesNotMatch(trash, /storageKey/);
-  assert.match(read('../src/components/modules/ContentPlan/PieceFinalWidget.jsx'), /<PieceTrash itemId=\{item\.id\} count=\{item\.retiredFiles \|\| 0\} \/>/);
+  assert.match(read('../src/components/modules/ContentPlan/PieceFinalWidget.jsx'), /<PieceTrash itemId=\{item\.id\} count=\{item\.retiredFiles \|\| 0\} iconOnly \/>/);
   assert.match(read('../src/components/modules/Clients/operations/PiecePeekDialog.jsx'), /<PieceTrash itemId=\{item\.id\}/);
   assert.match(read('../src/services/contentService.js'), /withRetiredFiles\(items\)/);
 });

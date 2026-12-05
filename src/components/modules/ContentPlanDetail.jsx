@@ -1,5 +1,5 @@
 import Select from '@/components/ui/Select';
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useNavigateFrom, usePageLabel } from '@/components/layout/BackToOrigin';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -496,13 +496,13 @@ const ContentItemCard = ({
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <PieceBriaFindings findings={briaFindings} planId={item.planId} canFix={item.status !== 'PUBLICADO'} />
+        <PieceBriaFindings findings={briaFindings} planId={item.planId} />
         <section aria-label="Textos" className={`${WIDGET} flex flex-col xl:flex-1`}>
           <h4 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">Textos</h4>
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:flex-1">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`guion-${item.id}`} className={FIELD_LABEL}>Guion</label>
+              <label htmlFor={`guion-${item.id}`} className={FIELD_LABEL}>Copy</label>
               {/* El cliente ve el guion en el portal desde el 30 de octubre de 2026: se escribe sabiendo que lo lee. */}
               <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
                 <Eye className="h-3 w-3" /> Lo ve el cliente
@@ -527,7 +527,7 @@ const ContentItemCard = ({
 
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`texto-${item.id}`} className={FIELD_LABEL}>Texto de la publicación</label>
+              <label htmlFor={`texto-${item.id}`} className={FIELD_LABEL}>Caption</label>
               <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
                 <Eye className="h-3 w-3" /> Lo ve el cliente
               </span>
@@ -552,11 +552,33 @@ const ContentItemCard = ({
 
         <PieceTextHistory itemId={item.id} planId={item.planId} stamp={item.updatedAt} canRestore={item.status !== 'PUBLICADO'} />
         </section>
+        <section aria-label="Recursos de producción" className={`${WIDGET} grid grid-cols-1 content-start gap-4 sm:grid-cols-2`}>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={FIELD_LABEL}>Referencias</span>
+            <MultiLinkInput
+              values={item.mediaUrl}
+              isEditing={isEditing}
+              placeholder="Enlace de Drive o Pinterest"
+              onChange={(links) => onUpdate({ id: item.id, mediaUrl: links })}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={FIELD_LABEL}>Insumos</span>
+            <MultiLinkInput
+              values={item.assetsLinks}
+              isEditing={isEditing}
+              placeholder="Enlace de fotos, logos, etc."
+              onChange={(links) => onUpdate({ id: item.id, assetsLinks: links })}
+            />
+          </div>
+        </section>
         {/* La nota interna tiene su propia banda, a todo el ancho (Rodny, 25 de septiembre de 2026).
             Estaba metida en la franja de la ficha con alto fijo, así que una nota larga se salía por
-            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. */}
-        <div>
-          <div className="rounded-3xl border border-brand-yellow/50 bg-brand-yellow/[0.08] p-5 dark:bg-brand-yellow/[0.08]">
+            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. Con feedback del cliente,
+            van lado a lado (Rodny, 5 de diciembre de 2026). */}
+        <div className={`grid min-w-0 grid-cols-1 gap-4 ${item.comments ? 'md:grid-cols-2' : ''}`}>
+          <div className="min-w-0 rounded-3xl border border-brand-yellow/50 bg-brand-yellow/[0.08] p-5 dark:bg-brand-yellow/[0.08]">
             <label htmlFor={`nota-${item.id}`} className="mb-2 block text-sm font-semibold text-zinc-700 dark:text-zinc-200">
               Nota interna
             </label>
@@ -576,8 +598,8 @@ const ContentItemCard = ({
               </p>
             )}
           </div>
+          {item.comments && <div className={WIDGET}><FeedbackHistory comments={item.comments} /></div>}
         </div>
-        {item.comments && <div className={WIDGET}><FeedbackHistory comments={item.comments} /></div>}
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
@@ -708,27 +730,6 @@ const ContentItemCard = ({
           onFinalAssetUpload={onFinalAssetUpload} onFinalAssetDelete={onFinalAssetDelete} onFinalAssetReorder={onFinalAssetReorder}
           isFinalAssetUploading={isFinalAssetUploading} isFinalAssetDeleting={isFinalAssetDeleting} onDriveLink={onDriveLink}
           directUploadPercent={directUploadPercent} onCoverUpload={onCoverUpload} onCoverRemove={onCoverRemove} isCoverBusy={isCoverBusy} />
-        <section aria-label="Recursos de producción" className={`${WIDGET} grid grid-cols-1 content-start gap-4 xl:flex-1`}>
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className={FIELD_LABEL}>Referencias</span>
-            <MultiLinkInput
-              values={item.mediaUrl}
-              isEditing={isEditing}
-              placeholder="Enlace de Drive o Pinterest"
-              onChange={(links) => onUpdate({ id: item.id, mediaUrl: links })}
-            />
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className={FIELD_LABEL}>Insumos</span>
-            <MultiLinkInput
-              values={item.assetsLinks}
-              isEditing={isEditing}
-              placeholder="Enlace de fotos, logos, etc."
-              onChange={(links) => onUpdate({ id: item.id, assetsLinks: links })}
-            />
-          </div>
-        </section>
       </div>
     </div>
   );
@@ -919,7 +920,6 @@ const ContentPlanDetail = () => {
   const [dispatchItemId, setDispatchItemId] = useState(null);
   // Los hallazgos de Bria los carga su panel; aquí se reparten por pieza para verlos en la lista, el calendario y la ficha.
   const [briaFindings, setBriaFindings] = useState([]);
-  const findingsOfItems = useMemo(() => findingsByItem(briaFindings), [briaFindings]);
   const [newlyCreatedItemId, setNewlyCreatedItemId] = useState(null);
   // `null` mientras no haya una subida directa en curso; un número entre 0 y 99 mientras la hay.
   const [directUploadPercent, setDirectUploadPercent] = useState(null);
@@ -1492,6 +1492,7 @@ const ContentPlanDetail = () => {
         ...(plan.items || []).filter(item => item.id !== newlyCreatedItemId)
       ]
     : (plan.items || []);
+  const findingsOfItems = findingsByItem(briaFindings, new Set(orderedPlanItems.filter(item => item.status === 'PUBLICADO').map(item => item.id)));
 
   // Si el enlace no nombra ninguna pieza, o nombra una que ya no está, se abre la primera.
   const selectedItem = orderedPlanItems.find(item => item.id === linkedItemId)

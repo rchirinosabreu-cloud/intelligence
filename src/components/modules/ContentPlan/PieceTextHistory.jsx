@@ -53,12 +53,12 @@ const PieceTextHistory = ({ itemId, planId, stamp, canRestore = true }) => {
   return (
     <section data-piece-text-history aria-label="Historial de textos de la pieza" className="-mx-5 -mb-5 mt-4 border-t border-zinc-100 px-5 py-3 dark:border-white/5">
       <Button type="button" variant="ghost" aria-expanded={open} onClick={() => setOpen((value) => !value)} className={`${ACTION} -ml-3`}>
-        {open ? 'Ocultar el historial de textos' : 'Ver el historial de textos'}
+        {open ? 'Ocultar' : 'Historial'}
       </Button>
       {open && error && <p role="alert" className="mt-2 text-xs leading-5 text-destructive">{error}</p>}
       {open && !error && versions === null && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Cargando el historial…</p>}
       {open && !error && versions?.length === 0 && (
-        <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Todavía no hay cambios guardados. Desde ahora, cada vez que cambie el objetivo, el guion o el texto de la publicación, aquí queda cómo estaba.</p>
+        <p className="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Todavía no hay cambios guardados. Desde ahora, cada vez que cambie el objetivo, el copy o el caption, aquí queda cómo estaba.</p>
       )}
       {open && !error && versions?.length > 0 && (
         <ol className="mt-3 grid gap-3">

@@ -53,7 +53,9 @@ test('cada campo dice si lo ve el cliente o solo el equipo', async () => {
   // La etiqueta se acortó a «Lo ve el cliente» al rediseñar la tarjeta (25 de septiembre de 2026):
   // va pegada al rótulo del campo y una frase entera lo empujaba a dos líneas.
   assert.match(editor, /Lo ve el cliente/, 'el texto de la publicación se marca como visible');
-  assert.match(editor, /Texto de la publicación/, 'deja de llamarse «Caption (Post)»');
+  // Rodny, 5 de diciembre de 2026: en el editor interno son «Copy» y «Caption»; el enlace del cliente conserva sus nombres.
+  assert.match(editor, />Caption<\/label>/);
+  assert.match(editor, />Copy<\/label>/);
 
   // Rodny, 24 de septiembre de 2026: «no me interesa ver la sección de vista del cliente». La mirilla
   // que la mostraba dentro del editor se quitó; las etiquetas de cada campo ya dicen qué sale y qué no.

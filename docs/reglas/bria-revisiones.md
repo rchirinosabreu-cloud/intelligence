@@ -85,3 +85,5 @@ Rodny: «necesitamos manejar un historial de versiones para saber cómo estaba a
 
 
 **Corregir con Bria, idioma y campo (5 de diciembre de 2026).** Rodny vio a Bria poner el texto de la publicación dentro del guion, y en español para un cliente que publica en inglés. La corrección va siempre en el idioma en que publica el cliente (se le pasan textos de otras piezas para reconocerlo), contiene solo el campo del hallazgo y, si trae rótulos de otro campo («Guion:», «Texto de publicación:»), se rechaza en vez de ofrecerse.
+
+**Precisa y efectiva (Rodny, 5 de diciembre de 2026).** Como máximo tres hallazgos por pieza, los más graves (`focusFindings` en el servidor y `findingsByItem` en la pantalla), y ninguno sobre una pieza ya publicada: ni se reportan ni se muestran. La revisión y «Corregir con Bria» las hace un modelo fuerte de la API de Claude (`src/services/briaReviewBrain.js`, variable `BRIA_REVIEW_MODEL`); si Claude no responde, no hay `ANTHROPIC_API_KEY` o `BRIA_REVIEW_BRAIN=off`, siguen por el modelo de siempre para que ninguna parrilla se quede sin revisar. El resto de la plataforma sigue usando OpenAI como proveedor principal.

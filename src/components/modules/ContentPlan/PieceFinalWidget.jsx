@@ -33,7 +33,7 @@ export default function PieceFinalWidget({
   const label = total > 1 ? `Ver la pieza final, ${total} archivos` : 'Ver la pieza final';
 
   return (
-    <section aria-label="Entrega final" data-piece-final className={`${WIDGET} flex flex-col gap-3`}>
+    <section aria-label="Entrega final" data-piece-final className={`${WIDGET} flex flex-col gap-3 xl:flex-1`}>
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-col gap-2">
           <h4 className="flex h-5 items-center text-sm font-semibold text-zinc-900 dark:text-white">Pieza final</h4>
@@ -63,16 +63,17 @@ export default function PieceFinalWidget({
         {/* La portada se prepara en cualquier orden y sigue siendo opcional al programar. */}
         {acceptsCover && <CoverField item={item} isEditing={isEditing} onUpload={onCoverUpload} onRemove={onCoverRemove} isBusy={isCoverBusy} />}
 
-        {isEditing && (
-          <div className="ml-auto flex gap-2 pt-7">
+        <div className="ml-auto flex gap-2 pt-7">
+          <PieceTrash itemId={item.id} count={item.retiredFiles || 0} iconOnly />
+          {isEditing && <>
             <Button type="button" variant="outline" size="icon" onClick={pickFiles} disabled={isFinalAssetUploading} aria-label="Añadir archivos" title="Añadir archivos">
               {isFinalAssetUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
             </Button>
             <Button type="button" variant="outline" size="icon" onClick={() => onDriveLink(item.id)} aria-label="Enlace de Drive" title="Enlace de Drive, para un video que pesa demasiado para subirlo">
               <Link2 className="h-4 w-4" />
             </Button>
-          </div>
-        )}
+          </>}
+        </div>
       </div>
 
       <input ref={fileInput} type="file" multiple accept="image/*,video/*" className="hidden" disabled={isFinalAssetUploading}
@@ -81,8 +82,6 @@ export default function PieceFinalWidget({
           if (files.length) onFinalAssetUpload(item.id, files);
           event.target.value = '';
         }} />
-
-      <PieceTrash itemId={item.id} count={item.retiredFiles || 0} />
 
       {directUploadPercent !== null && (
         <div className="space-y-1.5" role="status" aria-live="polite">

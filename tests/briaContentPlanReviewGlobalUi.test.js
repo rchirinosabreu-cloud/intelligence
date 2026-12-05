@@ -178,7 +178,8 @@ test('"Corregir con Bria" shows the proposal and only changes the piece when the
   assert.match(apply, /expectedPlanId: planId/);
   assert.doesNotMatch(piece.slice(piece.indexOf('const propose'), piece.indexOf('const apply')), /axios\.patch/, 'proposing changes nothing');
   assert.match(piece, /FIXABLE = new Set\(\['objective', 'copyText', 'captionText'\]\)/, 'never a date or a format');
-  assert.match(detail, /canFix=\{item\.status !== 'PUBLICADO'\}/);
+  // Una pieza publicada ya no muestra revisión de Bria (Rodny, 5 de diciembre de 2026).
+  assert.match(detail, /findingsByItem\(briaFindings, new Set\(orderedPlanItems\.filter\(item => item\.status === 'PUBLICADO'\)/);
   assert.match(panel, /addEventListener\(REVIEW_REFRESH_EVENT/);
 });
 
