@@ -21,7 +21,9 @@ test('content plan API exposes strategic objectives to the client portal', async
 test('content plan editor separates strategic objectives from multiple internal notes', async () => {
   const editor = await read('src/components/modules/ContentPlanDetail.jsx');
 
-  assert.match(editor, /Objetivos estrat\S*gicos/);
+  // Rediseño por widgets (5 de diciembre de 2026): el objetivo es un widget al lado del avance.
+  assert.match(editor, /Objetivo del período/);
+  assert.match(editor, /<PlanProgress items=\{orderedPlanItems\} \/>/);
   assert.match(editor, /strategicObjectives/);
   assert.match(editor, /Notas internas/);
   assert.doesNotMatch(editor, /Notas Internas \/ Cerebro del Proyecto/);
@@ -129,8 +131,9 @@ test('new content editor stays spacious and pinned first until its date changes'
   assert.match(editor, /orderedPlanItems/);
   assert.match(editor, /setNewlyCreatedItemId\(newItem\.id\)/);
   assert.match(editor, /publishDate[\s\S]*setNewlyCreatedItemId\(null\)/);
-  assert.match(editor, /overflow-visible/);
-  assert.match(editor, /min-h-\[520px\]/);
+  // Desde el rediseño por widgets (5 de diciembre de 2026) la pieza no es una sola tarjeta con alto mínimo:
+  // cada tema es un widget y ninguno recorta su contenido.
+  assert.match(editor, /data-piece-widgets/);
   // El rediseño del 25 de septiembre de 2026 dio el ancho de la columna de metadatos a la escritura:
   // el guion y el texto de publicación pasaron de 120 px de alto mínimo a 260.
   assert.match(editor, /min-h-\[260px\]/);

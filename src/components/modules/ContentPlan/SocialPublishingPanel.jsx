@@ -124,7 +124,7 @@ export default function SocialPublishingPanel({ item, accounts = [], onSchedule,
 
   if (!connected.length) {
     return (
-      <div className="border-t border-zinc-100 px-6 py-4 dark:border-white/5" data-social-publishing-panel>
+      <div className="-mx-5 -mb-5 mt-4 border-t border-zinc-100 px-5 py-4 dark:border-white/5" data-social-publishing-panel>
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
           <span className="font-medium text-zinc-700 dark:text-zinc-300">Publicación en redes:</span> este cliente no tiene redes conectadas. Se conectan desde la ficha del cliente.
         </p>
@@ -133,7 +133,7 @@ export default function SocialPublishingPanel({ item, accounts = [], onSchedule,
   }
 
   return (
-    <div className="border-t border-zinc-100 px-6 py-5 dark:border-white/5" data-social-publishing-panel>
+    <div className="-mx-5 -mb-5 mt-4 border-t border-zinc-100 px-5 py-4 dark:border-white/5" data-social-publishing-panel>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Publicación en redes</span>

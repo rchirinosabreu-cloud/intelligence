@@ -61,7 +61,7 @@ const scrollAnimationDuration = 420;
 
 const authConfig = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } });
 
-const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings }) => {
+const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings, compact = false }) => {
   // Cerrado por defecto (Rodny, 25 de septiembre de 2026): el panel se abre al
   // pulsarlo, o solo cuando hay algo que la persona tiene que ver (un fallo o
   // el resultado de un reintento suyo).
@@ -214,6 +214,7 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings }
   // Quien sabe abrir una pieza es la parrilla: se lo pedimos a ella. El salto
   // por ancla se conserva para cuando el panel se usa suelto (muestras locales).
   const openFindingItem = (itemId) => {
+    if (compact) setIsExpanded(false);
     if (onOpenItem) return onOpenItem(itemId);
     const target = document.getElementById(`item-${itemId}`);
     if (!target) return;
@@ -273,11 +274,44 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings }
     ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(result.meta.reviewedAt))
     : null;
 
+  // En modo compacto la revisión completa vive en una ventana; en el otro, debajo de la cabecera.
+  const inWindow = (body) => (compact ? (
+    <Dialog open onOpenChange={setIsExpanded}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border-zinc-200 bg-white p-0 dark:border-zinc-800 dark:bg-zinc-950 sm:max-w-5xl">
+        <DialogHeader className="px-5 pt-5 sm:px-6"><DialogTitle>Revisión de Bria</DialogTitle><DialogDescription>Lo que Bria encontró en toda la parrilla.</DialogDescription></DialogHeader>
+        {body}
+      </DialogContent>
+    </Dialog>
+  ) : body);
+
   return (
     <section
       aria-busy={isReviewing || result?.meta?.state === 'RUNNING'}
+      data-bria-review-widget={compact ? 'compact' : 'full'}
       className="overflow-hidden rounded-3xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950"
     >
+      {/* En la ficha de la pieza Bria es un widget pequeño (Rodny, 5 de diciembre de 2026: «lo dejaría simplemente como
+          "revisar con Bria" y pequeño, encima del widget de publicación»). La revisión completa se abre en una ventana. */}
+      {compact ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Bria3D mood="trabajando" alt="" aria-hidden="true" data-bria-review className="w-12 shrink-0" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-zinc-900 dark:text-white">Revisar con Bria</span>
+              <span className="block text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+                {isReviewing ? 'Revisando la parrilla…' : isPending ? 'Hay cambios por revisar' : reviewedDate ? `Última revisión: ${reviewedDate}` : 'Aún no ha revisado esta parrilla'}
+                {result?.review && !isReviewing ? ` · ${result.review.score ?? 0}/100` : ''}
+              </span>
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {result?.review && <Button type="button" variant="ghost" onClick={() => setIsExpanded(true)} className="min-h-11 text-xs">Ver revisión</Button>}
+            <Button type="button" variant="outline" onClick={runReview} disabled={isReviewing || !planId} className="min-h-11 text-xs">
+              {isReviewing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Revisar
+            </Button>
+          </div>
+        </div>
+      ) : (
       <div className="relative overflow-hidden bg-gradient-to-br from-[#00AC8A] to-[#009EB9] px-5 py-5 text-white sm:px-6">
         <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-1 items-center gap-3" aria-label="Revisión de Bria">
@@ -337,8 +371,9 @@ const BriaContentPlanReview = ({ planId, planUpdatedAt, onOpenItem, onFindings }
           </div>
         </div>
       </div>
+      )}
 
-      {isExpanded && (
+      {isExpanded && inWindow(
         <div id="bria-content-plan-review-body" aria-live="polite" className="space-y-5 px-5 pb-6 pt-5 sm:px-6">
           <div className="flex flex-wrap justify-end gap-2"><BriaScoreDetails review={result?.review} onViewItem={openFindingItem} /><BriaClientCriteria key={planId} planId={planId} onChanged={loadReview} /></div>
           {result?.meta?.state === 'STALE' && <p className="text-sm text-zinc-600 dark:text-zinc-300">Los criterios del cliente cambiaron. Este puntaje corresponde a una versión anterior; puedes revisar nuevamente esta parrilla finalizada.</p>}

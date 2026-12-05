@@ -40,6 +40,7 @@ import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import BriaContentPlanReview from '@/components/modules/ContentPlan/BriaContentPlanReview';
 import { parsePlanInternalNotes, serializePlanInternalNotes } from '@/lib/planInternalNotes';
 import { planReadinessProblem } from '@/lib/planReadiness';
+import PlanProgress, { WIDGET } from '@/components/modules/ContentPlan/PlanProgress';
 import PieceTextHistory from '@/components/modules/ContentPlan/PieceTextHistory';
 import PieceBriaFindings, { PieceFindingMark, findingsByItem } from '@/components/modules/ContentPlan/PieceBriaFindings';
 import PlanPeriodSelector from '@/components/modules/ContentPlan/PlanPeriodSelector';
@@ -192,7 +193,7 @@ const PlanPieceRail = ({ items, selectedId, onSelect, onAdd, accounts = [], find
     </div>
 
     {/* `min-h-0`: sin él un hijo flexible no se encoge por debajo de su contenido y no hay scroll. */}
-    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
       {items.map((item, index) => {
         const isSelected = item.id === selectedId;
         // Con varias cuentas en el cliente (PromoGroup y Endova en una misma parrilla), cada pieza dice
@@ -204,11 +205,11 @@ const PlanPieceRail = ({ items, selectedId, onSelect, onAdd, accounts = [], find
             type="button"
             onClick={() => onSelect(item.id)}
             aria-current={isSelected ? 'true' : undefined}
-            className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors ${
-              isSelected ? 'bg-zinc-100 dark:bg-white/10' : 'hover:bg-zinc-50 dark:hover:bg-white/5'
+            className={`flex items-start gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-colors ${
+              isSelected ? 'border-brand-cyan bg-brand-cyan-soft/40 ring-1 ring-brand-cyan dark:bg-brand-cyan/10' : 'border-zinc-200 hover:bg-zinc-50 dark:border-white/10 dark:hover:bg-white/5'
             }`}
           >
-            <span aria-hidden="true" className={`h-9 w-1 shrink-0 rounded-full ${pieceStatusPresentation(item).dot}`} />
+            <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${pieceStatusPresentation(item).dot}`} />
             <span className="min-w-0 flex-grow">
               <span className={`block truncate text-sm leading-tight ${isSelected ? 'font-bold text-zinc-900 dark:text-zinc-50' : 'font-medium text-zinc-700 dark:text-zinc-300'}`}>
                 {item.objective || `Pieza ${index + 1}`}
@@ -406,6 +407,7 @@ const ContentItemCard = ({
   onDriveLink,
   directUploadPercent,
   briaFindings = [],
+  briaSlot = null,
   socialAccounts = [],
   onSchedulePublication,
   onCancelPublication,
@@ -429,19 +431,9 @@ const ContentItemCard = ({
   const latestTask = item.tasks?.[0];
 
   return (
-    <div
-      ref={itemRef}
-      id={`item-${item.id}`}
-      className={`group relative overflow-hidden rounded-3xl border bg-white transition-all dark:bg-zinc-900 ${
-        isEditing
-          ? 'min-h-[520px] overflow-visible border-brand-cyan/30'
-          : isDevuelto
-          ? 'border-destructive/30'
-          : 'border-zinc-200 dark:border-white/10'
-      }`}
-    >
-      {/* La ficha, en una franja: se lee de un vistazo y deja de robar una columna */}
-      <div className="flex flex-col gap-4 border-b border-zinc-100 px-6 py-5 dark:border-white/5">
+    <div ref={itemRef} id={`item-${item.id}`} data-piece-widgets className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      {/* La pieza por widgets, cada uno con un solo tema (Rodny, 5 de diciembre de 2026). */}
+      <div className={`${WIDGET} xl:col-span-2 ${isEditing ? 'border-brand-cyan/40' : isDevuelto ? 'border-destructive/30' : ''}`}>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-bold tabular-nums text-zinc-400">#{String(index + 1).padStart(2, '0')}</span>
 
@@ -502,11 +494,99 @@ const ContentItemCard = ({
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
+      </div>
 
+      <div className="flex min-w-0 flex-col gap-4">
         <PieceBriaFindings findings={briaFindings} planId={item.planId} canFix={item.status !== 'PUBLICADO'} />
+        <section aria-label="Textos" className={`${WIDGET} flex flex-col xl:flex-1`}>
+          <h4 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">Textos</h4>
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:flex-1">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={`guion-${item.id}`} className={FIELD_LABEL}>Guion</label>
+              {/* El cliente ve el guion en el portal desde el 30 de octubre de 2026: se escribe sabiendo que lo lee. */}
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
+                <Eye className="h-3 w-3" /> Lo ve el cliente
+              </span>
+            </div>
+            {isEditing ? (
+              <AutoResizeTextarea
+                id={`guion-${item.id}`}
+                defaultValue={item.copyText}
+                onBlur={(e) => {
+                  if (e.target.value !== item.copyText) onUpdate({ id: item.id, copyText: e.target.value });
+                }}
+                placeholder="Escribe el guion aquí…"
+                className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 overflow-y-auto w-full rounded-xl border border-zinc-200 bg-white p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
+              />
+            ) : (
+              <div id={`guion-${item.id}`} className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
+                {item.copyText || <span className="italic text-zinc-400">Sin guion…</span>}
+              </div>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="flex w-36 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={`texto-${item.id}`} className={FIELD_LABEL}>Texto de la publicación</label>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
+                <Eye className="h-3 w-3" /> Lo ve el cliente
+              </span>
+            </div>
+            {isEditing ? (
+              <AutoResizeTextarea
+                id={`texto-${item.id}`}
+                defaultValue={item.captionText}
+                onBlur={(e) => {
+                  if (e.target.value !== item.captionText) onUpdate({ id: item.id, captionText: e.target.value });
+                }}
+                placeholder="Escribe el texto que se va a publicar…"
+                className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 overflow-y-auto w-full rounded-xl border-[1.5px] border-brand-cyan/30 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:bg-brand-cyan/5"
+              />
+            ) : (
+              <div id={`texto-${item.id}`} className="min-h-[260px] max-h-[320px] xl:max-h-none xl:flex-1 xl:basis-0 min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border-[1.5px] border-brand-cyan/20 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-brand-cyan/5 dark:text-zinc-300">
+                {item.captionText || <span className="italic text-zinc-400">Sin texto de publicación…</span>}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <PieceTextHistory itemId={item.id} planId={item.planId} stamp={item.updatedAt} canRestore={item.status !== 'PUBLICADO'} />
+        </section>
+        {/* La nota interna tiene su propia banda, a todo el ancho (Rodny, 25 de septiembre de 2026).
+            Estaba metida en la franja de la ficha con alto fijo, así que una nota larga se salía por
+            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. */}
+        <div>
+          <div className="rounded-3xl border border-brand-yellow/50 bg-brand-yellow/[0.08] p-5 dark:bg-brand-yellow/[0.08]">
+            <label htmlFor={`nota-${item.id}`} className="mb-2 block text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+              Nota interna
+            </label>
+            {isEditing ? (
+              <AutoResizeTextarea
+                id={`nota-${item.id}`}
+                defaultValue={item.internalNotes}
+                onBlur={(e) => {
+                  if (e.target.value !== item.internalNotes) onUpdate({ id: item.id, internalNotes: e.target.value });
+                }}
+                placeholder="Instrucciones para el equipo…"
+                className="min-h-[72px] max-h-[132px] w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3.5 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
+              />
+            ) : (
+              <p className="max-h-[132px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+                {item.internalNotes || <span className="text-zinc-400">Sin notas internas.</span>}
+              </p>
+            )}
+          </div>
+        </div>
+        {item.comments && <div className={WIDGET}><FeedbackHistory comments={item.comments} /></div>}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        {briaSlot}
+        <section aria-label="Publicación" className={`${WIDGET} overflow-hidden`}>
+          <h4 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">Publicación</h4>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <span className={FIELD_LABEL}>Formato</span>
             <Select
               value={item.format}
@@ -521,7 +601,7 @@ const ContentItemCard = ({
             </Select>
           </div>
 
-          <div className="flex w-40 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <span className={FIELD_LABEL}>Publicación</span>
             <DatePicker
               {...brainDatePickerProps}
@@ -554,7 +634,7 @@ const ContentItemCard = ({
             />
           </div>
 
-          <div className="flex w-44 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <span className={`flex items-center justify-between gap-2 ${FIELD_LABEL}`}>Estado <PieceStatusBadge item={item} /></span>
             {/* Con una publicación esperando salir el estado es de la cola: el desplegable explica en vez
                 de escribir, porque ponerla en «Publicado» a mano mataba la publicación (15 de octubre de
@@ -612,113 +692,22 @@ const ContentItemCard = ({
           </div>
 
         </div>
-      </div>
-
-      {/* Escribir se queda con el ancho entero; el material baja (Rodny, 25 de septiembre de 2026) */}
-      <div>
-        <div className="grid min-w-0 grid-cols-1 gap-5 p-6 xl:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`guion-${item.id}`} className={FIELD_LABEL}>Guion</label>
-              {/* El cliente ve el guion en el portal desde el 30 de octubre de 2026: se escribe sabiendo que lo lee. */}
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
-                <Eye className="h-3 w-3" /> Lo ve el cliente
-              </span>
-            </div>
-            {isEditing ? (
-              <AutoResizeTextarea
-                id={`guion-${item.id}`}
-                defaultValue={item.copyText}
-                onBlur={(e) => {
-                  if (e.target.value !== item.copyText) onUpdate({ id: item.id, copyText: e.target.value });
-                }}
-                placeholder="Escribe el guion aquí…"
-                className="min-h-[260px] max-h-[320px] overflow-y-auto w-full rounded-xl border border-zinc-200 bg-white p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
-              />
-            ) : (
-              <div id={`guion-${item.id}`} className="min-h-[260px] max-h-[320px] min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl bg-zinc-50 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-white/5 dark:text-zinc-300">
-                {item.copyText || <span className="italic text-zinc-400">Sin guion…</span>}
-              </div>
-            )}
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`texto-${item.id}`} className={FIELD_LABEL}>Texto de la publicación</label>
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan">
-                <Eye className="h-3 w-3" /> Lo ve el cliente
-              </span>
-            </div>
-            {isEditing ? (
-              <AutoResizeTextarea
-                id={`texto-${item.id}`}
-                defaultValue={item.captionText}
-                onBlur={(e) => {
-                  if (e.target.value !== item.captionText) onUpdate({ id: item.id, captionText: e.target.value });
-                }}
-                placeholder="Escribe el texto que se va a publicar…"
-                className="min-h-[260px] max-h-[320px] overflow-y-auto w-full rounded-xl border-[1.5px] border-brand-cyan/30 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:bg-brand-cyan/5"
-              />
-            ) : (
-              <div id={`texto-${item.id}`} className="min-h-[260px] max-h-[320px] min-w-0 overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border-[1.5px] border-brand-cyan/20 bg-brand-cyan-soft/30 p-4 text-sm leading-relaxed text-zinc-700 dark:bg-brand-cyan/5 dark:text-zinc-300">
-                {item.captionText || <span className="italic text-zinc-400">Sin texto de publicación…</span>}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <PieceTextHistory itemId={item.id} planId={item.planId} stamp={item.updatedAt} canRestore={item.status !== 'PUBLICADO'} />
-        <section aria-label="Recursos de producción" className="grid min-w-0 grid-cols-1 items-start gap-5 border-t border-zinc-100 px-6 py-5 dark:border-white/5 md:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className={FIELD_LABEL}>Referencias</span>
-            <MultiLinkInput
-              values={item.mediaUrl}
-              isEditing={isEditing}
-              placeholder="Enlace de Drive o Pinterest"
-              onChange={(links) => onUpdate({ id: item.id, mediaUrl: links })}
-            />
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className={FIELD_LABEL}>Insumos</span>
-            <MultiLinkInput
-              values={item.assetsLinks}
-              isEditing={isEditing}
-              placeholder="Enlace de fotos, logos, etc."
-              onChange={(links) => onUpdate({ id: item.id, assetsLinks: links })}
-            />
-          </div>
+      <SocialPublishingPanel
+        key={`${item.id}-${item.publishTime || ''}-${(item.socialPageIds || []).join('+')}-${(item.publications || []).map((row) => `${row.socialAccountId || row.platform}:${row.status}`).join(',')}`}
+        item={item}
+        accounts={socialAccounts}
+        onSchedule={onSchedulePublication}
+        onCancel={onCancelPublication}
+        onRetry={onRetryPublication}
+        onReopen={onReopenPublication}
+        onChangePages={onChangeSocialPages}
+        isBusy={isPublicationBusy}
+        serverProblems={publicationProblems}
+      />
         </section>
-
-        {/* La nota interna tiene su propia banda, a todo el ancho (Rodny, 25 de septiembre de 2026).
-            Estaba metida en la franja de la ficha con alto fijo, así que una nota larga se salía por
-            encima del resto de la tarjeta. Aquí crece hacia abajo y no empuja a nadie. */}
-        <div className="border-t border-zinc-100 px-6 py-5 dark:border-white/5">
-          <div className="rounded-r-xl border-l-[3px] border-brand-yellow bg-brand-yellow/[0.08] p-4 dark:bg-brand-yellow/[0.08]">
-            <label htmlFor={`nota-${item.id}`} className="mb-2 block text-sm font-semibold text-zinc-700 dark:text-zinc-200">
-              Nota interna
-            </label>
-            {isEditing ? (
-              <AutoResizeTextarea
-                id={`nota-${item.id}`}
-                defaultValue={item.internalNotes}
-                onBlur={(e) => {
-                  if (e.target.value !== item.internalNotes) onUpdate({ id: item.id, internalNotes: e.target.value });
-                }}
-                placeholder="Instrucciones para el equipo…"
-                className="min-h-[72px] max-h-[132px] w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3.5 text-sm leading-relaxed outline-none transition focus:border-brand-cyan dark:border-white/10 dark:bg-zinc-900"
-              />
-            ) : (
-              <p className="max-h-[132px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-                {item.internalNotes || <span className="text-zinc-400">Sin notas internas.</span>}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <section aria-label="Entrega final" className={`grid min-w-0 grid-cols-1 items-start gap-6 border-t border-zinc-100 px-6 py-5 dark:border-white/5 ${acceptsCover ? 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' : ''}`}>
+        <section aria-label="Entrega final" className={`${WIDGET} grid grid-cols-1 gap-5`}>
           <div className="flex min-w-0 flex-col gap-2.5">
-            <span className={FIELD_LABEL}>Pieza final</span>
+            <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">Pieza final</h4>
 
             {finalAssets.length > 0 && (
               <FinalAssetGrid
@@ -805,26 +794,28 @@ const ContentItemCard = ({
             />
           )}
         </section>
+        <section aria-label="Recursos de producción" className={`${WIDGET} grid grid-cols-1 content-start gap-4 xl:flex-1`}>
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={FIELD_LABEL}>Referencias</span>
+            <MultiLinkInput
+              values={item.mediaUrl}
+              isEditing={isEditing}
+              placeholder="Enlace de Drive o Pinterest"
+              onChange={(links) => onUpdate({ id: item.id, mediaUrl: links })}
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className={FIELD_LABEL}>Insumos</span>
+            <MultiLinkInput
+              values={item.assetsLinks}
+              isEditing={isEditing}
+              placeholder="Enlace de fotos, logos, etc."
+              onChange={(links) => onUpdate({ id: item.id, assetsLinks: links })}
+            />
+          </div>
+        </section>
       </div>
-
-      <SocialPublishingPanel
-        key={`${item.id}-${item.publishTime || ''}-${(item.socialPageIds || []).join('+')}-${(item.publications || []).map((row) => `${row.socialAccountId || row.platform}:${row.status}`).join(',')}`}
-        item={item}
-        accounts={socialAccounts}
-        onSchedule={onSchedulePublication}
-        onCancel={onCancelPublication}
-        onRetry={onRetryPublication}
-        onReopen={onReopenPublication}
-        onChangePages={onChangeSocialPages}
-        isBusy={isPublicationBusy}
-        serverProblems={publicationProblems}
-      />
-
-      {item.comments && (
-        <div className="border-t border-zinc-100 px-6 py-5 dark:border-white/5">
-          <FeedbackHistory comments={item.comments} />
-        </div>
-      )}
     </div>
   );
 };
@@ -1619,8 +1610,12 @@ const ContentPlanDetail = () => {
   const misplacedTargets = [...new Map(misplaced.map(row => [`${row.to.year}-${row.to.month}`, row.to])).values()]
     .map(to => `${String(to.label || '').toLowerCase()} ${to.year}${to.mixed ? ` (${cycleRangeLabel(to)})` : ''}`).join(' y ');
 
+  // Abrir una pieza desde un hallazgo es lo mismo que abrirla desde el calendario: seleccionarla y volver al editor.
+  const briaPanel = <BriaContentPlanReview compact planId={currentPlanId} planUpdatedAt={plan.updatedAt} onFindings={setBriaFindings}
+    onOpenItem={(id) => { scrolledForRef.current = null; selectPiece(id, { view: 'editor' }); }} />;
+
   return (
-    <div className="space-y-8 pb-20 animate-in fade-in duration-500">
+    <div className="space-y-5 pb-20 animate-in fade-in duration-500">
       <PageHeader
         title={planPeriodName(plan).replace(/^./, letter => letter.toUpperCase())}
         subtitle={planPeriodRange(plan) ? `Del ${planPeriodRange(plan)}, según el día de corte del contrato.` : 'Planificación estratégica de contenidos digitales.'}
@@ -1733,17 +1728,13 @@ const ContentPlanDetail = () => {
         </div>
       )}
 
-      <div className="bg-white/60 dark:bg-zinc-900/40 border border-zinc-200/60 dark:border-white/5 rounded-3xl p-6">
-        <div className="flex items-start gap-3 mb-5">
-          <div className="p-2 bg-brand-cyan/10 dark:bg-brand-cyan/15 text-brand-cyan-deep dark:text-brand-cyan rounded-xl">
-            <Table2 className="w-5 h-5" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]" data-plan-widgets>
+        <PlanProgress items={orderedPlanItems} />
+        <section aria-label="Objetivo del período" className={WIDGET}>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Objetivo del período</h3>
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cyan-soft px-2 py-0.5 text-xs font-bold text-brand-cyan-deep dark:bg-brand-cyan/15 dark:text-brand-cyan"><Eye className="h-3 w-3" /> Lo ve el cliente</span>
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Objetivos estratégicos</h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">Visible para el cliente en el portal de revisión.</p>
-          </div>
-        </div>
-
         <AutoResizeTextarea
           defaultValue={plan.strategicObjectives}
           onBlur={(e) => {
@@ -1752,19 +1743,10 @@ const ContentPlanDetail = () => {
             }
           }}
           placeholder="Escribe los objetivos estratégicos del mes..."
-          className="w-full min-h-[116px] bg-zinc-50/80 dark:bg-white/5 border border-zinc-200/70 dark:border-white/10 rounded-2xl p-4 text-sm text-zinc-800 dark:text-zinc-200 focus:ring-4 focus:ring-brand-cyan/10 outline-none transition-all"
+          className="w-full min-h-[76px] bg-zinc-50/80 dark:bg-white/5 border border-zinc-200/70 dark:border-white/10 rounded-2xl p-4 text-sm text-zinc-800 dark:text-zinc-200 focus:ring-4 focus:ring-brand-cyan/10 outline-none transition-all"
         />
+        </section>
       </div>
-
-      {/* Abrir una pieza desde un hallazgo es lo mismo que abrirla desde el
-          calendario: seleccionarla y volver al editor. Se suelta `scrolledForRef`
-          para que la página baje hasta ella aunque ya estuviera elegida. */}
-      <BriaContentPlanReview
-        planId={currentPlanId}
-        planUpdatedAt={plan.updatedAt}
-        onOpenItem={(id) => { scrolledForRef.current = null; selectPiece(id, { view: 'editor' }); }}
-        onFindings={setBriaFindings}
-      />
 
       {/* Internal Notes Panel */}
       <div className="bg-white/40 dark:bg-zinc-900/30 border border-zinc-200/60 dark:border-white/5 rounded-3xl overflow-hidden">
@@ -1830,6 +1812,7 @@ const ContentPlanDetail = () => {
 
       {/* El mes a la izquierda, la pieza elegida a la derecha; o el mes como calendario. */}
       <div className="space-y-6">
+        {(planView === 'calendar' || !selectedItem) && <div className="max-w-xl">{briaPanel}</div>}
         {orderedPlanItems.length > 0 && (
           <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1 w-fit dark:border-white/10 dark:bg-zinc-900">
             {[
@@ -1903,6 +1886,7 @@ const ContentPlanDetail = () => {
                 onDriveLink={setDriveLinkItemId}
                 directUploadPercent={finalAssetUploadMutation.variables?.itemId === selectedItem.id ? directUploadPercent : null}
                 briaFindings={findingsOfItems.get(selectedItem.id)}
+                briaSlot={briaPanel}
                 socialAccounts={plan?.client?.socialAccounts || []}
                 onSchedulePublication={(itemId, accountIds, extra = {}) => schedulePublicationMutation.mutate({ itemId, accountIds, tiktokOptions: extra.tiktokOptions || null })}
                 onChangeSocialPages={(itemId, pageIds) => socialPagesMutation.mutate({ itemId, pageIds })}
