@@ -38,6 +38,7 @@ import SocialPublishingPanel from '@/components/modules/ContentPlan/SocialPublis
 import { pieceAccountLabel } from '@/lib/socialPublishing';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import BriaContentPlanReview from '@/components/modules/ContentPlan/BriaContentPlanReview';
+import { parsePlanInternalNotes, serializePlanInternalNotes } from '@/lib/planInternalNotes';
 import PieceBriaFindings, { PieceFindingMark, findingsByItem } from '@/components/modules/ContentPlan/PieceBriaFindings';
 import PlanPeriodSelector from '@/components/modules/ContentPlan/PlanPeriodSelector';
 import PieceStatusBadge from '@/components/modules/ContentPlan/PieceStatusBadge';
@@ -75,22 +76,6 @@ const AutoResizeTextarea = ({ id, defaultValue, onBlur, placeholder, disabled, c
       rows={1}
     />
   );
-};
-
-const parsePlanInternalNotes = (value) => {
-  if (!value || typeof value !== 'string') return [];
-
-  try {
-    const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) {
-      return parsed.map(note => String(note || '').trim()).filter(Boolean);
-    }
-  } catch (error) {
-    // Legacy plans stored one plain textarea. Show that as the first note.
-  }
-
-  const legacyNote = value.trim();
-  return legacyNote ? [legacyNote] : [];
 };
 
 /**
@@ -355,10 +340,6 @@ const PlanCalendar = ({ items, year, month, cycle = null, onOpenPiece, onAdd, ac
     </div>
   );
 };
-
-const serializePlanInternalNotes = (notes) => JSON.stringify(
-  notes.map(note => String(note || '').trim()).filter(Boolean)
-);
 
 const FeedbackHistory = ({ comments }) => {
   if (!comments) return null;
