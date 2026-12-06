@@ -122,7 +122,7 @@ test('missing required read arguments cannot produce a consultation receipt', as
   let step = 0;
   await runAssistant({ user, question: 'Investiga la entrega', tools: [briaInvestigationTools[1], { name: 'tareas_de_cliente', allowed: () => true, parameters: { type: 'object', required: ['clientId'], properties: { clientId: { type: 'string' } } }, run: async () => ({ data: { tareas: [], mensaje: 'Falta el cliente' } }) }], ai: { generate: async request => {
     if (!step++) return { output: [], functionCalls: [{ id: 'missing', name: 'tareas_de_cliente', args: {} }] };
-    const output = JSON.parse(request.input.at(-1).output);
+    const output = JSON.parse(request.input.at(-1).content.find(block => block.type === 'tool_result').content);
     assert.equal(output.comprobanteConsulta, undefined);
     return { text: 'Falta resolver el cliente.' };
   } } });

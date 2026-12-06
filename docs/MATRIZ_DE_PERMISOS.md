@@ -2,7 +2,7 @@
 
 El inventario recorre los routers Express montados bajo `/api` y los endpoints literales registrados directamente en `server.js`. Lee el orden de montaje, los prefijos, la sesión, los guardianes y la configuración del catálogo. Cada fila corresponde a un método registrado. Express también atiende HEAD para las lecturas GET y gestiona el preflight de CORS.
 
-Hay **656 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
+Hay **657 operaciones**. **90** pasan por sesión sin un permiso personal identificado en la tabla. Un guion en esa columna exige revisar el controlador y su servicio antes de conceder acceso nuevo. El inventario incluye controles por recurso conocidos y deja visible la cobertura pendiente.
 
 ## Permisos al asignar un cargo
 
@@ -103,6 +103,8 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | GET | `/ai-governance/usage` | Sesión | completo | — |
 | GET | `/ai-governance/usage/export` | Sesión | completo | — |
 | GET | `/ai-governance/usage/summary` | Sesión | completo | — |
+| POST | `/ai/completions` | Sesión | completo | módulo manager |
+| POST | `/ai/transcriptions` | Sesión | completo | módulo minutas |
 | GET | `/announcement-files/:id` | Pase personal del archivo | — | — |
 | GET | `/auth/me` | Sesión | — | cuenta propia |
 | GET | `/boards` | Sesión | — | módulo inspiracion |
@@ -481,7 +483,6 @@ Estas son las casillas que Equipo propone al elegir el cargo. Una persona con PR
 | PATCH | `/notifications/:id/read` | Sesión | completo | — |
 | PATCH | `/notifications/preferences` | Sesión | completo | — |
 | POST | `/notifications/read-all` | Sesión | completo | — |
-| POST | `/openai/v1/chat/completions` | Sesión | completo | módulo manager |
 | POST | `/password-reset/confirm` | Código de recuperación | — | — |
 | POST | `/password-reset/request` | Solicitud pública de recuperación | — | — |
 | GET | `/platform-health` | Sesión | completo | ADMIN |

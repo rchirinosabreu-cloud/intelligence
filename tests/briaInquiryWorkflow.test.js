@@ -40,10 +40,10 @@ test('saving investigation requires the provider to include every evidence field
 test('binding receipt ids never constrains uncertainty prose through a shared schema object', () => {
   const declarations = toolDeclarations(briaInvestigationTools);
   const tool = inquiryDeclarations(declarations, [{ id: 'consulta-actual' }]).find(tool => tool.name === 'actualizar_seguimiento');
-  assert.deepEqual(tool.input_schema.properties.alternativas.items.properties.consultas.items.enum, ['consulta-actual']);
-  assert.deepEqual(tool.input_schema.properties.relato.items.properties.consultas.items.enum, ['consulta-actual']);
-  assert.equal(tool.input_schema.properties.relato.items.properties.texto.enum, undefined);
-  assert.equal(tool.input_schema.properties.incertidumbres.items.enum, undefined);
+  assert.deepEqual(tool.parameters.properties.alternativas.items.properties.consultas.items.enum, ['consulta-actual']);
+  assert.deepEqual(tool.parameters.properties.relato.items.properties.consultas.items.enum, ['consulta-actual']);
+  assert.equal(tool.parameters.properties.relato.items.properties.texto.enum, undefined);
+  assert.equal(tool.parameters.properties.incertidumbres.items.enum, undefined);
   assert.equal(declarations.find(tool => tool.name === 'actualizar_seguimiento').parameters.properties.alternativas.items.properties.consultas.items.enum, undefined);
 });
 
