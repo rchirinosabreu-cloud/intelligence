@@ -221,7 +221,7 @@ test('the next hour does not repeat a fact already said this workday, respects t
 
 test('when the model fails Bria still says the most important fact, marked as a rule; a kind hidden three times is muted', async () => {
   const repository = memoryRepo();
-  const broken = build({ repository, generate: async () => { throw new Error('OpenAI 503'); } });
+  const broken = build({ repository, generate: async () => { throw new Error('Claude 503'); } });
   const result = await broken.service.run();
   assert.equal(result.spoke, 2);
   assert.deepEqual([repository.messages[0].source, repository.messages[0].model, repository.messages[0].factIds], ['REGLA', null, ['OPERACION_ROJA:aristea']]);

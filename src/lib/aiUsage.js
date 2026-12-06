@@ -8,18 +8,22 @@ const number = value => {
 
 export const normalizeAiUsage = raw => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const inputTokens = number(raw.inputTokens ?? raw.input_tokens ?? raw.prompt_tokens);
+  // Claude informa aparte lo leído de caché y lo escrito en caché; `input_tokens` es solo lo no cacheado.
+  const cacheRead = number(raw.cache_read_input_tokens), cacheWrite = number(raw.cache_creation_input_tokens);
+  const baseInput = number(raw.inputTokens ?? raw.input_tokens ?? raw.prompt_tokens);
+  const inputTokens = baseInput === null && cacheRead === null && cacheWrite === null ? null : (baseInput ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0);
   const outputTokens = number(raw.outputTokens ?? raw.output_tokens ?? raw.completion_tokens);
   if (inputTokens === null && outputTokens === null) return null;
   const input = inputTokens ?? 0;
   const output = outputTokens ?? 0;
+  const written = number(raw.cacheWriteTokens) ?? cacheWrite;
   return {
     inputTokens: input,
     outputTokens: output,
     totalTokens: number(raw.totalTokens ?? raw.total_tokens) ?? input + output,
-    cachedTokens: number(raw.cachedTokens ?? raw.input_tokens_details?.cached_tokens) ?? 0,
-    ...(number(raw.cacheWriteTokens ?? raw.input_tokens_details?.cache_write_tokens) !== null ? { cacheWriteTokens: number(raw.cacheWriteTokens ?? raw.input_tokens_details?.cache_write_tokens) } : {}),
-    reasoningTokens: number(raw.reasoningTokens ?? raw.output_tokens_details?.reasoning_tokens) ?? 0
+    cachedTokens: number(raw.cachedTokens) ?? cacheRead ?? 0,
+    ...(written !== null ? { cacheWriteTokens: written } : {}),
+    reasoningTokens: number(raw.reasoningTokens) ?? 0
   };
 };
 

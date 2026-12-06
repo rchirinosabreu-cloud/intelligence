@@ -44,7 +44,7 @@ const TermsOfService = () => (
 
       <H2>4. Uso de inteligencia artificial</H2>
       <ul className="list-disc space-y-2 pl-6">
-        <li>Algunas funciones usan modelos de inteligencia artificial de proveedores externos (actualmente OpenAI) para analizar, resumir, revisar o proponer contenidos, minutas y reportes.</li>
+        <li>Algunas funciones usan modelos de inteligencia artificial de proveedores externos (actualmente Anthropic) para analizar, resumir, revisar o proponer contenidos, minutas y reportes.</li>
         <li>Los resultados generados con IA son <strong>asistencia, no decisiones</strong>: pueden contener errores y siempre deben ser revisados por una persona antes de usarse, entregarse o publicarse. Las aprobaciones relevantes corresponden a responsables autorizados.</li>
         <li>Brainstudio usa estos servicios mediante acceso empresarial por API, bajo condiciones en las que el proveedor no utiliza la información enviada para entrenar sus modelos.</li>
         <li>No se usan sistemas de IA para tomar decisiones con efectos jurídicos o significativos sobre personas sin intervención humana.</li>
@@ -71,7 +71,7 @@ const TermsOfService = () => (
 
       <H2>8. Servicios de terceros</H2>
       <p>
-        La plataforma se integra con servicios de terceros (por ejemplo Meta, LinkedIn, TikTok, Google, Fireflies y OpenAI). Su disponibilidad y la exactitud de los datos que entregan dependen de esos proveedores. Brainstudio no responde por fallas, cambios o demoras atribuibles a ellos, sin perjuicio de actuar con diligencia para mitigarlas.
+        La plataforma se integra con servicios de terceros (por ejemplo Meta, LinkedIn, TikTok, Google, Fireflies, Anthropic y OpenAI). Su disponibilidad y la exactitud de los datos que entregan dependen de esos proveedores. Brainstudio no responde por fallas, cambios o demoras atribuibles a ellos, sin perjuicio de actuar con diligencia para mitigarlas.
       </p>
 
       <H2>9. Disponibilidad y responsabilidad</H2>

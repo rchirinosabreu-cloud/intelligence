@@ -1,6 +1,6 @@
 import prisma from '../lib/prisma.js';
 import { AI_MODELS } from '../config/aiConfig.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { documentStorage } from './documentStorageService.js';
 import { firefliesClient } from './firefliesService.js';
 import { parseJsonFromAiResponse } from '../utils/jsonParser.js';
@@ -232,7 +232,7 @@ export const permanentlyDeleteMeetingMinute = async ({ db = prisma, storage = do
   return tombstone;
 };
 
-const getDefaultAi = () => createOpenAIClient({ models: AI_MODELS });
+const getDefaultAi = () => createClaudeClient({ models: AI_MODELS });
 
 // A minute that exhausts its attempts is skipped forever, so an outage of the
 // provider must never spend them: it parks the minute until the service is back.

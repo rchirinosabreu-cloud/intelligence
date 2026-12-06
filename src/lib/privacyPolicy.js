@@ -80,4 +80,6 @@
 // 2.32 (4 de diciembre de 2026): las notas de voz que manda un prospecto por WhatsApp, Instagram o Messenger, solo
 // después de su autorización, se transcriben con el servicio del dictado (OpenAI) para que Bria responda a lo que dijo;
 // el audio no se guarda y el texto queda en la conversación de la oportunidad.
-export const PRIVACY_POLICY_VERSION = '2.32 · 2026-12-04';
+// 2.33 (5 de diciembre de 2026): los modelos de inteligencia artificial de la plataforma pasan a ser los de Anthropic
+// (Claude). OpenAI queda solo como servicio del dictado y de los índices de búsqueda de la memoria de reuniones.
+export const PRIVACY_POLICY_VERSION = '2.33 · 2026-12-05';

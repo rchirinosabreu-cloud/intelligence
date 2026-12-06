@@ -13,7 +13,7 @@ El repositorio contiene frontend y backend en una sola base de codigo:
 - Base de datos: PostgreSQL via Prisma.
 - Produccion: Railway conectado a GitHub.
 - Archivos: Google Cloud Storage como storage principal y S3 compatible para algunos flujos.
-- IA: OpenAI es el único proveedor (Responses API, siempre a través de `src/services/aiEgress.js`); Fireflies para transcripciones de reuniones. Gemini se retiró por completo.
+- IA: Claude (API de Anthropic) es el proveedor de toda la inteligencia de la plataforma, por un único conector (`src/services/claudeClient.js`) y siempre a través de `src/services/aiEgress.js`. OpenAI queda solo para el dictado (`src/services/speechToText.js`) y los vectores de la memoria de reuniones (`src/services/embeddingClient.js`). Fireflies para transcripciones de reuniones. Gemini se retiró por completo.
 
 ## Diagrama
 
@@ -25,7 +25,8 @@ flowchart TD
     Prisma --> Postgres["PostgreSQL Railway"]
 
     Backend -->|uploads, downloads, image proxy| GCS["Google Cloud Storage"]
-    Backend -->|generacion y analisis IA + proxy de Minutas| OpenAI["OpenAI API"]
+    Backend -->|generacion y analisis IA + Minutas| Claude["Claude API (Anthropic)"]
+    Backend -->|dictado y vectores de memoria| OpenAI["OpenAI API"]
     Backend -->|proxy GraphQL| Fireflies["Fireflies"]
     Backend -->|adjuntos/evidencias legacy| S3["AWS S3 compatible / T3"]
     Backend -->|Calendar, Sheets, Discovery| GoogleWorkspace["Google Workspace / Discovery Engine"]
@@ -146,8 +147,9 @@ Variables backend criticas:
 
 - `DATABASE_URL`: conexion PostgreSQL.
 - `JWT_SECRET`: firma/verificacion de tokens.
-- `OPENAI_API_KEY`: acceso a OpenAI, el único proveedor de IA.
-- `OPENAI_MODEL` y sus variantes por rol (`OPENAI_MODEL_CHAT`, `OPENAI_MODEL_FAST`, `OPENAI_MODEL_VISION`, `OPENAI_MODEL_NARRATIVE`, `OPENAI_MODEL_REPORT_VISION`): modelos IA (ver `src/config/aiConfig.js`).
+- `ANTHROPIC_API_KEY`: acceso a Claude, el proveedor de IA de la plataforma.
+- `CLAUDE_MODEL` y sus variantes por rol (`CLAUDE_MODEL_CHAT`, `CLAUDE_MODEL_FAST`, `CLAUDE_MODEL_VISION`, `CLAUDE_MODEL_QUICK`, `CLAUDE_MODEL_NARRATIVE`, `CLAUDE_MODEL_REPORT_VISION`, `CLAUDE_MODEL_REPORT_NARRATIVE`): modelos IA, opcionales (ver `src/config/aiConfig.js`). Un valor que no empiece por `claude-` se ignora.
+- `OPENAI_API_KEY`: solo para el dictado y los vectores de la memoria de reuniones (`OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_MEMORY_EMBEDDING_MODEL`).
 - `GOOGLE_APPLICATION_CREDENTIALS_JSON`: service account Google en JSON.
 - `GOOGLE_CLOUD_PROJECT`: proyecto GCP.
 - `GCS_BUCKET_NAME`: bucket GCS, por defecto `brainstudio-unstructured-v2`.
@@ -177,8 +179,8 @@ Variable frontend critica:
 - Frontend depende del backend para datos protegidos.
 - Backend depende de PostgreSQL para casi todo el estado de aplicacion.
 - Backend depende de GCS para archivos, avatares, imagenes de reportes y moodboards.
-- Reportes, parrillas (Bria), minutas y cotizaciones dependen de OpenAI.
-- Fireflies y OpenAI solo funcionan si sus API keys existen.
+- Reportes, parrillas (Bria), minutas y cotizaciones dependen de Claude. El dictado y la búsqueda por significado en la memoria de reuniones dependen de OpenAI.
+- Fireflies, Claude y OpenAI solo funcionan si sus API keys existen.
 - Algunos scripts financieros/evidencias dependen de S3 compatible.
 - Google Calendar y Sheets dependen del service account de Google.
 
@@ -270,13 +272,19 @@ Los avatares se sirven mediante proxy backend:
 
 Advertencia operativa: actualmente el servicio intenta configurar CORS del bucket al cargar el modulo si hay credenciales. Esto puede tocar infraestructura al arrancar local o produccion. Debe tratarse con cuidado y preferiblemente moverse a un script manual explicito.
 
-## OpenAI Y Fireflies
+## Claude, OpenAI Y Fireflies
 
-OpenAI:
+Claude (Anthropic):
 
-- Único proveedor de IA: reportes, insights, revisiones de Bria, minutas y borradores de cotización. La clasificación de tareas es determinista y no usa IA.
-- Toda llamada sale por `governedFetch` (`src/services/aiEgress.js`), que solo admite los destinos de OpenAI y Fireflies y deja registro en `AiUsageEvent`.
-- Proxy compatible en `/api/openai/v1/chat/completions` (lo usa Minutas).
+- Proveedor de IA de la plataforma: Bria, reportes, insights, revisiones, minutas y borradores de cotización. La clasificación de tareas es determinista y no usa IA.
+- Un solo conector, `src/services/claudeClient.js` (`generate`), con el SDK oficial. Modelos por rol en `src/config/aiConfig.js`: Opus 5.5 para el trabajo de fondo y la lectura de capturas, Sonnet 5.5 para el trabajo ágil y la conversación con Bria, Haiku 5.5 para la respuesta rápida en voz.
+- Toda llamada sale por `governedFetch` (`src/services/aiEgress.js`), que solo admite los destinos inventariados y deja registro en `AiUsageEvent`.
+- Minutas usa `POST /api/ai/completions` (texto por partes) y `POST /api/ai/transcriptions` (audio a texto).
+- Usa `ANTHROPIC_API_KEY`.
+
+OpenAI (solo dos usos, decisión de Rodny del 5 de diciembre de 2026):
+
+- Dictado y notas de voz a texto (`src/services/speechToText.js`) y vectores de la memoria de reuniones (`src/services/embeddingClient.js`). Ningún otro archivo puede llamar a OpenAI: lo comprueba `tests/claudeClient.test.js`.
 - Usa `OPENAI_API_KEY`.
 
 Fireflies:

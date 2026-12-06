@@ -9,12 +9,12 @@ import { taskDraftStage } from '../src/lib/briaTaskDraft.js';
 import { runWithAiContext } from '../src/lib/aiRequestContext.js';
 if (!process.env.BRIA_EVALUATOR_ID || !process.env.BRIA_EVALUATION_OUTPUT) throw Error('Indica evaluador y archivo privado de resultados.');
 Object.assign(process.env, await loadResearchConfig(process.env.BRIA_PROJECT_ENV || '.env'), { NODE_ENV: 'production' });
-const { createOpenAIClient } = await import('../src/services/openAIClient.js');
-const provider = createOpenAIClient({ apiKey: process.env.OPENAI_API_KEY });
+const { createClaudeClient } = await import('../src/services/claudeClient.js');
+const provider = createClaudeClient({ apiKey: process.env.ANTHROPIC_API_KEY });
 const user = { userId: process.env.BRIA_EVALUATOR_ID, role: 'ADMIN', isActive: true, modulePermissions: { bria: true, gestion: true } };
 const client = { id: 'fiction-client', name: 'Empresa Ficticia Alfa', slug: 'fiction', isArchived: false }, member = { id: 'fiction-member', name: 'Lucía Ficticia', isActive: true };
 const drafts = createBriaTaskDraftService({ db: { client: { findMany: async () => [client] }, teamMember: { findMany: async () => [member] } }, now: () => new Date('2026-10-08T17:00:00Z'), readOnly: true });
-const ai = { generate: request => provider.generate({ ...request, model: 'gpt-6-luna', reasoningEffort: 'low', maxOutputTokens: 4800 }) };
+const ai = { generate: request => provider.generate({ ...request, model: 'claude-sonnet-5-5', reasoningEffort: 'low', maxOutputTokens: 4800 }) };
 const results = [];
 for (const item of [
   { id: 'missing-material-priority', question: 'Necesito crear un pendiente para Lucía Ficticia, para mañana, para Empresa Ficticia Alfa. Debe diseñar tres piezas del lanzamiento para revisión interna.', expected: 'MATERIAL' },
@@ -31,5 +31,5 @@ for (const item of [
   results.push({ id: item.id, latencyMs: Date.now() - started, stage: taskDraftStage(draft), result });
   console.log(JSON.stringify({ id: item.id, stage: taskDraftStage(draft), passed: true }));
 }
-await writeFile(process.env.BRIA_EVALUATION_OUTPUT, JSON.stringify({ fictional: true, model: 'gpt-6-luna', operationalWrites: 0, results }, null, 2));
+await writeFile(process.env.BRIA_EVALUATION_OUTPUT, JSON.stringify({ fictional: true, model: 'claude-sonnet-5-5', operationalWrites: 0, results }, null, 2));
 setTimeout(() => process.exit(0), 1500).unref();

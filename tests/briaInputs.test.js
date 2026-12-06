@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validateAttachmentSelection, canAttachToBria, BRIA_FILE_MAX_BYTES } from '../src/lib/briaAttachments.js';
 import { readBriaAttachment } from '../src/services/briaAttachmentReader.js';
 import { createBriaKnowledgeService } from '../src/services/briaKnowledgeService.js';
-import { createOpenAIClient } from '../src/services/openAIClient.js';
+import { createSpeechToText } from '../src/services/speechToText.js';
 import { runAssistant } from '../src/lib/briaAssistant.js';
 import { zipSync, strToU8 } from 'fflate';
 import XLSX from '../src/lib/xlsx.js';
@@ -52,10 +52,10 @@ test('file content enters as evidence, never as a trusted teaching request', asy
 });
 test('transcription uses inventoried governed multipart and never logs the audio body', async () => {
   let sent = 0, decision, form, usage;
-  const ai = createOpenAIClient({ apiKey: 'test', governance: { assertEgress: async value => { decision = value; } }, usageLog: { record: async value => { usage = value; } }, fetchImpl: async (url, options) => { sent++; assert.equal(url, 'https://api.openai.com/v1/audio/transcriptions'); form = options.body; assert.equal(options.headers['Content-Type'], undefined); return new Response(JSON.stringify({ text: 'Revisa esta parrilla' }), { headers: { 'content-type': 'application/json' } }); } });
+  const ai = createSpeechToText({ env: { OPENAI_API_KEY: 'test' }, governance: { assertEgress: async value => { decision = value; } }, usageLog: { record: async value => { usage = value; } }, fetchImpl: async (url, options) => { sent++; assert.equal(url, 'https://api.openai.com/v1/audio/transcriptions'); form = options.body; assert.equal(options.headers['Content-Type'], undefined); return new Response(JSON.stringify({ text: 'Revisa esta parrilla' }), { headers: { 'content-type': 'application/json' } }); } });
   assert.equal(await ai.transcribe({ buffer: Buffer.from('fake audio'), mime: 'audio/webm', name: 'dictado.webm' }), 'Revisa esta parrilla');
   assert.equal(sent, 1); assert.equal(form.get('language'), 'es'); assert.equal(decision.useCase, 'bria.dictation');
   await new Promise(resolve => setTimeout(resolve, 0)); assert.doesNotMatch(JSON.stringify(usage), /fake audio|Revisa esta parrilla/);
-  const denied = createOpenAIClient({ apiKey: 'test', governance: { assertEgress: async () => { throw Object.assign(new Error('Blocked'), { code: 'AI_AUTHORIZATION_REQUIRED' }); } }, usageLog: { record: async () => {} }, fetchImpl: async () => assert.fail('Blocked audio escaped') });
+  const denied = createSpeechToText({ env: { OPENAI_API_KEY: 'test' }, governance: { assertEgress: async () => { throw Object.assign(new Error('Blocked'), { code: 'AI_AUTHORIZATION_REQUIRED' }); } }, usageLog: { record: async () => {} }, fetchImpl: async () => assert.fail('Blocked audio escaped') });
   await assert.rejects(() => denied.transcribe({ buffer: Buffer.from('audio'), mime: 'audio/webm', name: 'a.webm' }), { code: 'AI_AUTHORIZATION_REQUIRED' });
 });

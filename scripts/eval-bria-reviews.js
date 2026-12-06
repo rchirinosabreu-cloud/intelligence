@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { briaReviewCases } from '../evals/bria/editorial-cases.js';
 import { validateBriaEvaluationCases, runBriaReviewEvaluation } from '../src/evals/briaReviewEvaluation.js';
-import { createOpenAIClient } from '../src/services/openAIClient.js';
+import { createClaudeClient } from '../src/services/claudeClient.js';
 import { buildContentPlanReviewBatches } from '../src/services/briaReviewBatches.js';
 
 export const parseBriaEvalArgs = argv => {
@@ -31,8 +31,8 @@ const main = async () => {
     console.log(JSON.stringify({ ...validation, mode: 'VALIDATE_ONLY', providerCalls: 0, modelQualityMeasured: false, plannedCalls, variant: options.variant }, null, 2));
     return;
   }
-  if (!process.env.OPENAI_API_KEY) throw new Error('Para --live se necesita OPENAI_API_KEY. No se cargan credenciales automáticamente.');
-  const result = await runBriaReviewEvaluation({ ...options, ai: createOpenAIClient(), signal: AbortSignal.timeout(20 * 60 * 1000) });
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('Para --live se necesita ANTHROPIC_API_KEY. No se cargan credenciales automáticamente.');
+  const result = await runBriaReviewEvaluation({ ...options, ai: createClaudeClient(), signal: AbortSignal.timeout(20 * 60 * 1000) });
   // Fixed ignored output directory, exclusive creation. No customer data or database writes.
   const outputDirectory = fileURLToPath(new URL('../output/bria-evals/', import.meta.url));
   await mkdir(outputDirectory, { recursive: true });

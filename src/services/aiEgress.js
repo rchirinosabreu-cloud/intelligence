@@ -27,23 +27,25 @@ export const createGovernedFetch = ({ fetchImpl, governance, usageLog, clock = (
 
   try { target = new URL(url); } catch { reject('Destino de IA no inventariado.', 'AI_DESTINATION_INVALID', 'dirección no válida'); }
   const multipart = options.body instanceof FormData;
-  if (target.origin === 'https://api.openai.com' && ['/v1/responses', '/v1/embeddings', '/v1/chat/completions', '/v1/audio/transcriptions'].includes(target.pathname) && (!multipart || target.pathname === '/v1/audio/transcriptions')) {
-    provider = 'openai';
-  } else if (target.origin === 'https://api.fireflies.ai' && target.pathname === '/graphql') {
+  if (target.origin === 'https://api.fireflies.ai' && target.pathname === '/graphql') {
     provider = 'fireflies'; model = 'graphql';
   } else if (target.origin === 'https://api.elevenlabs.io' && (/^\/v1\/text-to-speech\/[A-Za-z0-9]{10,40}\/stream$/.test(target.pathname) || target.pathname === '/v1/text-to-dialogue/stream') && !multipart) {
     // La voz de Bria (20 de noviembre de 2026): solo texto a voz, con el modelo que viaja en `model_id`. Los modelos
     // v3 y v4 se piden por la ruta de diálogo (21 de noviembre de 2026); sigue siendo texto a voz.
     provider = 'elevenlabs';
+  } else if (target.origin === 'https://api.openai.com' && (target.pathname === '/v1/embeddings' && !multipart || target.pathname === '/v1/audio/transcriptions' && multipart)) {
+    // Lo único que queda en OpenAI (5 de diciembre de 2026): los vectores de la memoria de reuniones y el paso de
+    // audio a texto, que Claude no ofrece. Nada que piense o escriba sale por aquí.
+    provider = 'openai';
   } else if (target.origin === 'https://api.anthropic.com' && target.pathname === '/v1/messages' && !multipart) {
-    // La vía rápida de la voz de Bria (21 de noviembre de 2026): solo mensajes, con el modelo que viaja en `model`.
+    // La API de Claude: solo mensajes, con el modelo que viaja en `model`. Es el proveedor de toda la plataforma.
     provider = 'anthropic';
   } else {
     reject('Destino de IA no inventariado.', 'AI_DESTINATION_INVALID', `${target.host}${target.pathname}`);
   }
   let body = {};
   try { body = multipart ? { model: options.body.get('model') } : JSON.parse(options.body || '{}') || {}; } catch { body = {}; }
-  if (provider === 'openai' || provider === 'anthropic') model = body.model;
+  if (provider === 'anthropic' || provider === 'openai') model = body.model;
   if (provider === 'elevenlabs') model = body.model_id;
   if (typeof model !== 'string' || !model.trim()) { model = undefined; reject('Modelo de IA no identificado.', 'AI_SCOPE_REQUIRED'); }
 

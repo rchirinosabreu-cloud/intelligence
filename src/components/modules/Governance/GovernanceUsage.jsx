@@ -8,9 +8,10 @@ import { displayDate } from './GovernanceRecords';
 
 const PERIODS = [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['90', 'Últimos 90 días'], ['365', 'Último año']];
 const OUTCOME_LABELS = { ALLOWED: 'Permitida', BLOCKED: 'Bloqueada', ERROR: 'Error' };
+// `openai` es el nombre con el que quedó guardado el flujo del asistente en los registros anteriores al 5 de diciembre de 2026.
 const FLOW_LABELS = {
   'parrillas.review': 'Revisión de parrillas', content: 'Parrillas', reports: 'Reportes', minutes: 'Minutas',
-  'minutes-automatic': 'Minutas automáticas', chat: 'Chat', openai: 'Asistente', fireflies: 'Fireflies',
+  'minutes-automatic': 'Minutas automáticas', chat: 'Chat', ai: 'Asistente', openai: 'Asistente', fireflies: 'Fireflies',
   'talent-radar': 'Radar de talento', activity: 'Calendario', drive: 'Drive', automatico: 'Automático (sin persona)'
 };
 const flowLabel = (flow) => FLOW_LABELS[flow] || flow;

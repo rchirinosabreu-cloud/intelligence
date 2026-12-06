@@ -38,14 +38,23 @@ test('Bria attachments have a dedicated read-only storage probe without shared c
   assert.equal(input.bucket, 'bria-chat-files'); assert.equal(input.command, 'HeadBucketCommand'); assert.equal(input.config.accessKeyId, 'bria');
 });
 
-test('OpenAI health also checks the independently configured Bria model without generating content', async () => {
-  const { probes, requests } = build({ env: { ...baseEnv, BRIA_CHAT_MODEL: 'gpt-6-luna' } });
-  assert.equal((await probes.openai()).status, 'OK');
-  assert.ok(requests.some(row => row.url === 'https://api.openai.com/v1/models/gpt-6-luna'));
+test('Claude health also checks the independently configured Bria model without generating content', async () => {
+  const { probes, requests } = build({ env: { ...baseEnv, BRIA_CHAT_MODEL: 'claude-opus-5-5' } });
+  assert.equal((await probes.claude()).status, 'OK');
+  assert.ok(requests.some(row => row.url === 'https://api.anthropic.com/v1/models/claude-opus-5-5'));
   assert.ok(requests.every(row => row.options?.method === 'GET'));
 });
 
+test('a Bria model inherited from another provider is ignored, and OpenAI is only probed for dictation and memory', async () => {
+  const { probes, requests } = build({ env: { ...baseEnv, BRIA_CHAT_MODEL: 'gpt-6-luna' } });
+  assert.equal((await probes.claude()).status, 'OK');
+  assert.ok(requests.every(row => !row.url.includes('gpt-6-luna')));
+  assert.equal((await probes.openai()).status, 'OK');
+  assert.ok(requests.some(row => row.url === 'https://api.openai.com/v1/models/text-embedding-3-small'));
+});
+
 const baseEnv = {
+  ANTHROPIC_API_KEY: 'sk-ant-test',
   OPENAI_API_KEY: 'sk-test',
   FIREFLIES_API_KEY: 'ff-test',
   META_SYSTEM_USER_TOKEN: 'meta-test',
@@ -129,18 +138,31 @@ test('OpenAI without credit is red at once and says so', async () => {
   assert.match(result.message, /crédito/);
 });
 
-test('OpenAI that answers but fails real calls is yellow with the share of failures', async () => {
+test('Claude that answers but fails real calls is yellow with the share of failures', async () => {
   const db = fakeDb({ aiUsageEvent: { groupBy: async () => [{ outcome: 'ALLOWED', _count: { _all: 6 } }, { outcome: 'ERROR', _count: { _all: 4 } }] } });
   const { probes } = build({ db, fetchImpl: () => jsonResponse(200, {}) });
-  const result = await probes.openai();
+  const result = await probes.claude();
   assert.equal(result.status, 'WARN');
   assert.match(result.message, /4 de 10/);
 });
 
-test('minutes waiting for the AI provider turn OpenAI yellow', async () => {
+test('Claude is checked by reading the model with its own key, and a billing problem is red at once', async () => {
+  const ok = build({ fetchImpl: () => jsonResponse(200, { id: 'claude-sonnet-5-5' }) });
+  assert.equal((await ok.probes.claude()).status, 'OK');
+  assert.match(ok.requests[0].url, /^https:\/\/api\.anthropic\.com\/v1\/models\//);
+  assert.equal(ok.requests[0].options.headers['x-api-key'], 'sk-ant-test');
+  assert.equal(ok.requests[0].options.body, undefined);
+  const broke = build({ fetchImpl: () => jsonResponse(402, { type: 'error', error: { type: 'billing_error', message: 'credit' } }) });
+  const result = await broke.probes.claude();
+  assert.deepEqual({ status: result.status, critical: result.critical }, { status: 'FAIL', critical: true });
+  assert.match(result.message, /crédito/);
+  assert.equal((await build({ env: { ...baseEnv, ANTHROPIC_API_KEY: '' } }).probes.claude()).status, 'NOT_CONFIGURED');
+});
+
+test('minutes waiting for the AI provider turn Claude yellow', async () => {
   const db = fakeDb({ meetingMinute: { count: async ({ where }) => (where.status === 'PENDING_PROVIDER' ? 3 : 0) } });
   const { probes } = build({ db, fetchImpl: () => jsonResponse(200, {}) });
-  const result = await probes.openai();
+  const result = await probes.claude();
   assert.equal(result.status, 'WARN');
   assert.match(result.message, /3 minutas/);
 });

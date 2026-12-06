@@ -258,7 +258,7 @@ router.post('/member/:memberId/ai-insights', requireManagerRole, async (req, res
         const returnedTasks = allTasks.filter(t => (t.returnCount || 0) > 0);
 
         const aiClient = getAIInstance();
-        if (!aiClient) return res.status(503).json({ error: "OPENAI_NOT_AVAILABLE" });
+        if (!aiClient) return res.status(503).json({ error: "AI_NOT_AVAILABLE" });
 
         // Aggregate metrics for dynamic analysis
         const categoryStats = allTasks.reduce((acc, t) => {
@@ -297,11 +297,7 @@ TAREA DE ANÁLISIS V2:
 
 Responde directamente con el análisis (máximo 2 párrafos). NO incluyas introducciones como "Aquí tienes el análisis...".`;
 
-        const result = await aiClient.models.generateContent({
-            model: MODEL_NAME,
-            contents: [{ role: 'user', parts: [{ text: prompt }] }]
-        });
-        console.log("================ DEPURACIÓN IA RAW (Talent Insight) ================", JSON.stringify(result, null, 2));
+        const result = await aiClient.generate({ model: MODEL_NAME, prompt, maxOutputTokens: 2000 });
 
         const insight = result.text;
 

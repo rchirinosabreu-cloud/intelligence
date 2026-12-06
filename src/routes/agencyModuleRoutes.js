@@ -22,7 +22,7 @@ export function registerAgencyRoutes(router) {
     '/dashboard/personal', '/dashboard/operational-health', '/dashboard/operational-trace',
     '/bria', '/whatsapp', '/league', '/recognitions', '/important-notices', '/notifications', '/push',
     '/manager/bria-memory', '/manager/observer-signals', '/manager/decisions', '/manager/rhythm/reading',
-    '/ai-governance', '/service-health', '/platform-health', '/vault', '/openai',
+    '/ai-governance', '/service-health', '/platform-health', '/vault', '/ai',
     '/client-profitability', '/client-operations'
   ], requireFullAgencyCatalog);
 }

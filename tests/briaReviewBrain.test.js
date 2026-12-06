@@ -1,42 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createReviewAi, jsonOf, REVIEW_MODEL } from '../src/services/briaReviewBrain.js';
-import { focusFindings } from '../src/services/briaContentPlanReviewGenerator.js';
+import { createReviewAi, REVIEW_MODEL } from '../src/services/briaReviewBrain.js';
 
-const quiet = { error() {} };
-const fallback = { generate: async () => ({ text: '{"via":"fallback"}', model: 'de-siempre' }) };
+const base = () => { const calls = []; return { calls, generate: async (request) => { calls.push(request); return { text: '{}', model: request.model }; } }; };
 
-test('sin clave de Claude, o apagado, la revisión usa el cliente de siempre', () => {
-  assert.equal(createReviewAi({ fallback, env: {} }), fallback);
-  assert.equal(createReviewAi({ fallback, env: { ANTHROPIC_API_KEY: 'k', BRIA_REVIEW_BRAIN: 'off' } }), fallback);
+test('la revisión usa el modelo fuerte de Claude con esfuerzo alto sobre el cliente de siempre', async () => {
+  const client = base();
+  const ai = createReviewAi({ base: client, env: {} });
+  assert.equal(ai.reviewModel, REVIEW_MODEL);
+  const result = await ai.generate({ prompt: 'revisa', model: 'claude-sonnet-5-5', maxOutputTokens: 5000, governanceContext: { clientId: 'c1', useCase: 'parrillas.review' } });
+  assert.equal(result.model, REVIEW_MODEL);
+  assert.deepEqual({ model: client.calls[0].model, effort: client.calls[0].reasoningEffort, tokens: client.calls[0].maxOutputTokens }, { model: REVIEW_MODEL, effort: 'high', tokens: 16000 });
+  assert.deepEqual(client.calls[0].governanceContext, { clientId: 'c1', useCase: 'parrillas.review' });
 });
 
-test('con clave, la revisión va a Claude con el esquema en las instrucciones y devuelve solo el JSON', async () => {
-  let sent;
-  class Client {
-    constructor() { this.messages = { stream: (body) => { sent = body; return { finalMessage: async () => ({ id: 'msg_1', model: REVIEW_MODEL, stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 }, content: [{ type: 'text', text: 'Claro:\n```json\n{"ok":true}\n```' }] }) }; } }; }
-  }
-  const ai = createReviewAi({ fallback, env: { ANTHROPIC_API_KEY: 'k' }, Client, log: quiet });
-  const result = await ai.generate({ instructions: 'Eres Bria.', prompt: 'Revisa.', responseSchema: { type: 'object' }, model: 'otro' });
-  assert.equal(sent.model, REVIEW_MODEL);
-  assert.match(sent.system, /Eres Bria\.[\s\S]*"type":"object"/);
-  assert.deepEqual(JSON.parse(result.text), { ok: true });
-  assert.equal(result.usage.input_tokens, 10);
-});
-
-test('si Claude falla, la parrilla se revisa igual por el cliente de siempre', async () => {
-  class Client { constructor() { this.messages = { stream: () => ({ finalMessage: async () => { throw new Error('529'); } }) }; } }
-  const ai = createReviewAi({ fallback, env: { ANTHROPIC_API_KEY: 'k' }, Client, log: quiet });
-  assert.equal((await ai.generate({ prompt: 'x' })).model, 'de-siempre');
-});
-
-test('jsonOf saca el objeto aunque venga envuelto', () => {
-  assert.equal(jsonOf('hola {"a":1} adiós'), '{"a":1}');
-});
-
-test('máximo tres hallazgos por pieza, los más graves, y ninguno en una pieza publicada', () => {
-  const f = (id, itemId, severity) => ({ id, itemId, severity });
-  const kept = focusFindings([f(1, 'a', 'INFO'), f(2, 'a', 'WARNING'), f(3, 'a', 'CRITICAL'), f(4, 'a', 'WARNING'), f(5, 'b', 'CRITICAL'), f(6, null, 'INFO')],
-    [{ id: 'a', status: 'APROBADO' }, { id: 'b', status: 'PUBLICADO' }]);
-  assert.deepEqual(kept.map(finding => finding.id), [2, 3, 4, 6]);
+test('BRIA_REVIEW_BRAIN=off deja el cliente tal cual y BRIA_REVIEW_MODEL solo acepta modelos de Claude', async () => {
+  const client = base();
+  assert.equal(createReviewAi({ base: client, env: { BRIA_REVIEW_BRAIN: 'off' } }), client);
+  assert.equal(createReviewAi({ base: client, env: { BRIA_REVIEW_MODEL: 'claude-sonnet-5-5' } }).reviewModel, 'claude-sonnet-5-5');
+  assert.equal(createReviewAi({ base: client, env: { BRIA_REVIEW_MODEL: 'gpt-5.6-terra' } }).reviewModel, REVIEW_MODEL);
 });

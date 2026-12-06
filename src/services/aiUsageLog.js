@@ -17,7 +17,8 @@ export const extractUsage = (json) => {
     const usage = json && typeof json === 'object' ? json.usage : null;
     if (!usage || typeof usage !== 'object') return { inputTokens: null, outputTokens: null };
     return {
-        inputTokens: int(usage.input_tokens ?? usage.prompt_tokens),
+        // Claude informa aparte lo leído y lo escrito en caché: la entrada real es la suma.
+        inputTokens: usage.input_tokens == null && usage.prompt_tokens == null ? null : int((usage.input_tokens ?? usage.prompt_tokens) + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0)),
         outputTokens: int(usage.output_tokens ?? usage.completion_tokens)
     };
 };

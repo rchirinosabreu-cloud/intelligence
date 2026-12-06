@@ -44,7 +44,7 @@ test('errors with a status keep their message; server errors hide their cause', 
   const thrower = (error) => ({ ask: async () => { throw error; } });
   const cases = [
     [Object.assign(new Error('Escribe una pregunta.'), { status: 400, code: 'BRIA_QUESTION_REQUIRED' }), 400, /Escribe una pregunta/],
-    [Object.assign(new Error('Bria no está disponible en este momento.'), { status: 503, code: 'OPENAI_NOT_AVAILABLE' }), 503, /no está disponible/],
+    [Object.assign(new Error('Bria no está disponible en este momento.'), { status: 503, code: 'AI_NOT_AVAILABLE' }), 503, /no está disponible/],
     [Object.assign(new Error('Uso de IA bloqueado: hay una empresa protegida.'), { status: 403, code: 'AI_SCOPE_REQUIRED' }), 403, /empresa protegida/],
     [new Error('connect ECONNREFUSED postgres://secret'), 500, /no pudo responder/]
   ];

@@ -1,11 +1,19 @@
-import { governedFetch as fetch } from './aiEgress.js';
 import { parseJsonResponse } from './aiService.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { adaptDatasetForChart } from '../lib/reportChartData.js';
 import { filterTopContentRows, hasPublishableValue } from '../lib/reportPresentation.js';
 import { normalizeReportObservations } from '../lib/reportEvidence.js';
-export const REPORT_VISION_DEFAULT_MODEL = 'gpt-5.6-sol';
-const reportVisionModel = () => process.env.OPENAI_MODEL_REPORT_VISION?.trim() || REPORT_VISION_DEFAULT_MODEL;
+import { AI_MODELS } from '../config/aiConfig.js';
+export const REPORT_VISION_DEFAULT_MODEL = AI_MODELS.vision;
+const claudeModel = (value, fallback) => (/^claude-/.test(String(value || '').trim()) ? String(value).trim() : fallback);
+const reportVisionModel = () => claudeModel(process.env.CLAUDE_MODEL_REPORT_VISION, REPORT_VISION_DEFAULT_MODEL);
+const reportNarrativeModel = () => claudeModel(process.env.CLAUDE_MODEL_NARRATIVE, AI_MODELS.chat);
+const requireAiKey = () => {
+    if (process.env.ANTHROPIC_API_KEY) return;
+    const error = new Error('Missing ANTHROPIC_API_KEY in server configuration');
+    error.isAIUnavailable = true;
+    throw error;
+};
 
 export { filterTopContentRows as filterExtractedTopContentRows };
 
@@ -334,72 +342,55 @@ const hasUsableExtractionSignal = (extracted) => {
 };
 
 /**
- * Analyzes a report screenshot with OpenAI Responses API and Structured Outputs.
+ * Lee una captura de un informe con Claude (visión) y devuelve las métricas con la forma del esquema.
  */
-export const extractMetricsWithOpenAI = async (imageBuffer, mimeType = 'image/jpeg', context = {}) => {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-        const error = new Error('Missing OPENAI_API_KEY in server configuration');
-        error.isAIUnavailable = true;
-        throw error;
-    }
-
+export const extractMetricsWithAI = async (imageBuffer, mimeType = 'image/jpeg', context = {}, { client } = {}) => {
+    if (!client) requireAiKey();
+    const ai = client || createClaudeClient();
     const model = reportVisionModel();
-    console.log(`[Vision Service] Sending image to OpenAI using model ${model}...`);
+    console.log(`[Vision Service] Sending image to Claude using model ${model}...`);
 
-    const response = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
-            'User-Agent': 'BrainStudioIntelligence/2.0'
-        },
-        body: JSON.stringify({
+    let result;
+    try {
+        result = await ai.generate({
             model,
             instructions: SYSTEM_PROMPT,
             input: [{
                 role: 'user',
                 content: [
-                    { type: 'input_text', text: extractionContextPrompt(context) },
-                    { type: 'input_image', image_url: `data:${mimeType};base64,${imageBuffer.toString('base64')}`, detail: 'high' }
+                    { type: 'image', source: { type: 'base64', media_type: mimeType, data: imageBuffer.toString('base64') } },
+                    { type: 'text', text: extractionContextPrompt(context) }
                 ]
             }],
-            text: {
-                format: {
-                    type: 'json_schema',
-                    name: 'report_metrics_extraction',
-                    schema: visionExtractionSchema,
-                    strict: false
-                }
-            },
-            max_output_tokens: 16384
-        })
-    });
-
-    const payloadText = await response.text();
-    if (!response.ok) {
-        const error = new Error(`OpenAI vision extraction failed (${response.status}): ${payloadText.slice(0, 500)}`);
-        error.isAIUnavailable = response.status >= 500 || response.status === 429 || response.status === 401 || response.status === 403;
+            responseSchema: visionExtractionSchema,
+            maxOutputTokens: 16384
+        });
+    } catch (failure) {
+        const status = Number(failure?.status) || 0;
+        const error = new Error(`Claude vision extraction failed (${status || failure?.code || 'error'}): ${String(failure?.message || '').slice(0, 500)}`);
+        error.isAIUnavailable = status >= 500 || status === 429 || status === 401 || status === 403 || ['AI_TIMEOUT', 'AI_NOT_CONFIGURED'].includes(failure?.code);
+        if (failure?.code) error.code = failure.code;
         throw error;
     }
 
-    const payload = JSON.parse(payloadText);
-    if (payload.status === 'incomplete' || payload.incomplete_details) {
+    if (result.incomplete) {
         throw new Error('JSON de extracción incompleto: el proveedor interrumpió la respuesta.');
     }
-    const content = extractOpenAIResponseText(payload);
+    if (!result.text) throw new Error('Claude vision response content is empty');
     const usageNumber = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const usage = result.usage;
+    const inputTokens = usage ? (usage.input_tokens || 0) + (usage.cache_read_input_tokens || 0) + (usage.cache_creation_input_tokens || 0) : null;
     return {
-        ...parseExtractionResponse(content),
+        ...parseExtractionResponse(result.text),
         extractionMetadata: {
-            provider: 'openai', model: payload.model || model, responseId: payload.id || null,
-            promptVersion: 'report-vision-2026-09-15.2',
-            usage: payload.usage ? {
-                inputTokens: usageNumber(payload.usage.input_tokens),
-                outputTokens: usageNumber(payload.usage.output_tokens),
-                totalTokens: usageNumber(payload.usage.total_tokens),
-                cachedInputTokens: usageNumber(payload.usage.input_tokens_details?.cached_tokens),
-                reasoningTokens: usageNumber(payload.usage.output_tokens_details?.reasoning_tokens)
+            provider: 'anthropic', model: result.model || model, responseId: result.id || null,
+            promptVersion: 'report-vision-2026-12-05.1',
+            usage: usage ? {
+                inputTokens: usageNumber(inputTokens),
+                outputTokens: usageNumber(usage.output_tokens),
+                totalTokens: usageNumber(inputTokens + (usage.output_tokens || 0)),
+                cachedInputTokens: usageNumber(usage.cache_read_input_tokens ?? 0),
+                reasoningTokens: null
             } : null
         }
     };
@@ -729,7 +720,7 @@ const formatOfficialReportPeriod = (normalizedMetrics = {}) => {
     return period.start && period.end ? `${period.start} a ${period.end}` : 'periodo seleccionado por el usuario';
 };
 
-const buildOpenAINarrativePrompt = (normalizedMetrics, sections = [], clientName = 'el cliente') => `Analiza estas metricas validadas y escribe una narrativa ejecutiva para cliente.
+const buildNarrativePrompt = (normalizedMetrics, sections = [], clientName = 'el cliente') => `Analiza estas metricas validadas y escribe una narrativa ejecutiva para cliente.
 
 PERIODO OFICIAL DEL INFORME:
 ${formatOfficialReportPeriod(normalizedMetrics)}
@@ -769,7 +760,7 @@ Devuelve solo JSON con esta forma:
   "granularNarratives": [{"sectionKey": string, "title": string, "consultativeComment": string}]
 }`;
 
-const openAINarrativeSchema = {
+const narrativeSchema = {
     type: "object",
     properties: {
         headline: { type: "string" },
@@ -848,74 +839,37 @@ const openAINarrativeSchema = {
     additionalProperties: false
 };
 
-const extractOpenAIResponseText = (payload) => {
-    if (typeof payload?.output_text === 'string' && payload.output_text.trim()) return payload.output_text;
-    const contentItems = (payload?.output || []).flatMap((item) => item?.content || []);
-    const text = contentItems
-        .map((item) => item?.text || item?.content || '')
-        .filter(Boolean)
-        .join('');
-    if (text.trim()) return text;
-    throw new Error('OpenAI narrative response content is empty');
-};
-
-export const generateNarrativeWithOpenAI = async (normalizedMetrics, sections = [], clientName = 'el cliente') => {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-        throw new Error("Missing OPENAI_API_KEY in server configuration");
-    }
-
-    const model = process.env.OPENAI_MODEL_NARRATIVE || process.env.OPENAI_MODEL || "gpt-5";
-    const response = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
-            'User-Agent': 'BrainStudioIntelligence/2.0'
-        },
-        body: JSON.stringify({
-            model,
-            instructions: 'Eres un Director Editorial de Estrategia Digital en Brainstudio. Devuelve solo JSON valido y escribe analisis consultivo para clientes de agencia.',
-            input: [{
-                role: 'user',
-                content: [{ type: 'input_text', text: buildOpenAINarrativePrompt(normalizedMetrics, sections, clientName) }]
-            }],
-            text: {
-                format: {
-                    type: 'json_schema',
-                    name: 'report_narrative',
-                    schema: openAINarrativeSchema,
-                    strict: false
-                }
-            }
-        })
+export const generateNarrativeWithAI = async (normalizedMetrics, sections = [], clientName = 'el cliente', { client } = {}) => {
+    if (!client) requireAiKey();
+    const result = await (client || createClaudeClient()).generate({
+        model: reportNarrativeModel(),
+        reasoningEffort: 'medium',
+        instructions: 'Eres un Director Editorial de Estrategia Digital en Brainstudio. Devuelve solo JSON valido y escribe analisis consultivo para clientes de agencia.',
+        prompt: buildNarrativePrompt(normalizedMetrics, sections, clientName),
+        responseSchema: narrativeSchema,
+        maxOutputTokens: 16000
     });
-
-    const payloadText = await response.text();
-    if (!response.ok) {
-        throw new Error(`OpenAI narrative generation failed (${response.status}): ${payloadText.slice(0, 500)}`);
-    }
-
-    return parseNarrativeResponse(extractOpenAIResponseText(JSON.parse(payloadText)), sections, clientName);
+    if (!result.text) throw new Error('Claude narrative response content is empty');
+    return parseNarrativeResponse(result.text, sections, clientName);
 };
 
 export const generateNarrativeWithAIProvider = async (normalizedMetrics, sections = [], clientName = 'el cliente', deps = {}) => {
     const env = deps.env || process.env;
-    const openaiGenerator = deps.openaiGenerator || generateNarrativeWithOpenAI;
-    if (!env.OPENAI_API_KEY) throw new Error('Missing OPENAI_API_KEY in server configuration');
-    return await openaiGenerator(normalizedMetrics, sections, clientName);
+    const generator = deps.generator || generateNarrativeWithAI;
+    if (!env.ANTHROPIC_API_KEY) throw new Error('Missing ANTHROPIC_API_KEY in server configuration');
+    return await generator(normalizedMetrics, sections, clientName);
 };
 
-export const repairNarrativeJsonWithOpenAI = async ({ rawContent, normalizedMetrics, sections = [], clientName = 'el cliente', error } = {}) => {
+export const repairNarrativeJsonWithAI = async ({ rawContent, normalizedMetrics, sections = [], clientName = 'el cliente', error } = {}) => {
     if (!rawContent) {
         const missingRawError = new Error('Narrative JSON repair skipped because rawContent is unavailable');
         missingRawError.recoverable = true;
         throw missingRawError;
     }
 
-    const client = createOpenAIClient();
+    const client = createClaudeClient();
     const result = await client.generate({
-        model: process.env.OPENAI_MODEL_NARRATIVE || process.env.OPENAI_MODEL || 'gpt-5.6-terra',
+        model: reportNarrativeModel(),
         instructions: 'Eres un reparador estricto de JSON editorial. Responde exclusivamente con JSON válido parseable.',
         prompt: `Repara la siguiente respuesta JSON rota para una narrativa de reportes. Devuelve SOLO JSON válido, sin markdown ni explicación. No inventes métricas ni modifiques IDs de secciones.
 
@@ -933,10 +887,10 @@ ${JSON.stringify(sections || [], null, 2)}
 
 CLIENTE:
 ${clientName}`,
-        responseSchema: openAINarrativeSchema
+        responseSchema: narrativeSchema
     });
 
-    if (!result.text) throw new Error('OpenAI JSON repair response content is empty');
+    if (!result.text) throw new Error('Claude JSON repair response content is empty');
     return parseNarrativeResponse(result.text, sections, clientName);
 };
 
@@ -1008,7 +962,7 @@ const findInvalidNarrativeSections = (narrativeSections = [], sourceSections = [
 
 const parseNarrativeCandidate = (candidate, sections = [], clientName = 'el cliente') => typeof candidate === 'string' ? parseNarrativeResponse(candidate, sections, clientName) : candidate;
 
-const isFatalNarrativeDependencyError = (error) => /Missing OPENAI_API_KEY/i.test(error?.message || '');
+const isFatalNarrativeDependencyError = (error) => /Missing ANTHROPIC_API_KEY/i.test(error?.message || '');
 
 const mergeRegeneratedSections = (narrative, regeneratedSections = []) => {
     const replacements = new Map(regeneratedSections.map(section => [section.sectionId, section]));
@@ -1046,8 +1000,8 @@ export const buildNarrativeFailureUpdate = (attempts = [], technicalDraft = null
 
 export const generatePublishableNarrative = async (normalizedMetrics, sections = [], clientName = 'el cliente', deps = {}, timeoutContext = { cancelled: false }) => {
     const attempts = [];
-    const fullGenerator = deps.generateFullNarrative || generateNarrativeWithOpenAI;
-    const repairGenerator = deps.repairNarrativeJson || repairNarrativeJsonWithOpenAI;
+    const fullGenerator = deps.generateFullNarrative || generateNarrativeWithAI;
+    const repairGenerator = deps.repairNarrativeJson || repairNarrativeJsonWithAI;
     const sectionRegenerator = deps.regenerateSections || (async (invalidSections) => generateFallbackNarrative(normalizedMetrics, invalidSections, clientName).sections);
 
     let candidate;

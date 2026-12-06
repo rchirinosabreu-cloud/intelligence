@@ -1,3 +1,4 @@
+import { toolResults, toolUses } from './support/claudeConversation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { briaAssistantTools } from '../src/services/briaAssistantTools.js';
@@ -83,9 +84,9 @@ test('memory sources are reauthorized when a conversation is reused', async () =
 test('a follow-up rereads context and delivers a later agreement even if the counters have not changed', async () => {
   let step = 0, turns = 0;
   const fixture = createDecisionContextFixture({ generate: async request => {
-    if (!request.input.some(row => row.type === 'function_call_output')) { step = 0; turns++; }
+    if (!toolResults(request).length) { step = 0; turns++; }
     if (step++ === 0) return { output: [], functionCalls: [{ id: `read-${turns}`, name: 'cartera_de_operacion', args: {} }] };
-    const output = request.input.findLast(row => row.type === 'function_call_output').output;
+    const output = toolResults(request).at(-1).content;
     assert.match(output, turns === 1 ? /la pausa de septiembre terminó/ : /reprogramar esas siete piezas para noviembre/);
     assert.match(output, /"vencidas":7/, 'no operational mutation disguises the change of meaning');
     return { text: turns === 1 ? 'Lago tiene un compromiso vigente; Roble es una propuesta.' : 'La nueva pausa cambia el orden: Faro pasa primero. Lago queda separado por el acuerdo posterior.' };

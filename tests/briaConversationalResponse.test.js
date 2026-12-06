@@ -1,3 +1,4 @@
+import { toolResults, toolUses } from './support/claudeConversation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runAssistant } from '../src/lib/briaAssistant.js';
@@ -26,7 +27,7 @@ test('a missing field is explained by the model, without replacing its answer wi
   assert.equal(result.pendingAction.id, 'draft');
   assert.equal(result.approvalReview, undefined);
   assert.equal(requests.length, 2, 'the existing final generation is reused');
-  const output = JSON.parse(requests[1].input.find(row => row.type === 'function_call_output').output);
+  const output = JSON.parse(toolResults(requests[1])[0].content);
   assert.equal(output.message, undefined, 'the tool does not dictate conversational copy');
 });
 

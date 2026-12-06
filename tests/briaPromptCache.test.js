@@ -1,5 +1,5 @@
 // Lo fijo primero y lo que cambia al final (9 de octubre de 2026): dos personas con los mismos permisos, en días
-// distintos, comparten el principio de las instrucciones y OpenAI lo reutiliza.
+// distintos, comparten el principio de las instrucciones y Claude lo reutiliza.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInstructions } from '../src/lib/briaAssistant.js';

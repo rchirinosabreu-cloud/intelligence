@@ -126,12 +126,12 @@ export const createBriaAssistantService = ({
       const text = normalizeQuestion(question);
       if (!text) throw httpError(400, 'Escribe una pregunta.', 'BRIA_QUESTION_REQUIRED');
       const client = typeof ai === 'function' ? ai() : ai;
-      // En la demo no hay llave de OpenAI: Bria responde con ejemplos sobre la agencia inventada (13 de noviembre de 2026).
+      // En la demo no hay llave de IA: Bria responde con ejemplos sobre la agencia inventada (13 de noviembre de 2026).
       if (!client && isDemoMode()) {
         const person = await loadPerson(user);
         return { answer: demoBriaAnswer(text, person), sources: [], toolsUsed: [], failures: [] };
       }
-      if (!client) throw httpError(503, 'Bria no está disponible en este momento.', 'OPENAI_NOT_AVAILABLE');
+      if (!client) throw httpError(503, 'Bria no está disponible en este momento.', 'AI_NOT_AVAILABLE');
       const person = await loadPerson(user);
       const facts = typeof agencyFacts === 'function' ? agencyFacts() : agencyFacts;
       const remembered = typeof knowledge === 'function' ? knowledge() : knowledge;

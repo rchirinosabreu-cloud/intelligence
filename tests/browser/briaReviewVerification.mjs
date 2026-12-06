@@ -11,8 +11,8 @@ const base = {
   evidence: [], meta: { planId: 'verification-fixture', state: 'FAILED', cached: true, memorySourcesUsed: 0, reviewedAt: '2026-09-05T15:00:00Z',
     error: 'No se pudo completar la revisión. Puedes revisar nuevamente.',
     diagnostics: [
-      { attempt: 2, at: '2026-09-05T14:55:00Z', code: 'HTTP_503', status: 503, message: 'OpenAI respondió HTTP 503', requestId: 'req-2', retry: true },
-      { attempt: 3, at: '2026-09-05T15:00:00Z', code: 'OPENAI_TIMEOUT', status: 504, message: 'OpenAI superó el tiempo máximo de respuesta.', requestId: null, retry: false }
+      { attempt: 2, at: '2026-09-05T14:55:00Z', code: 'HTTP_503', status: 503, message: 'Claude respondió HTTP 503', requestId: 'req-2', retry: true },
+      { attempt: 3, at: '2026-09-05T15:00:00Z', code: 'AI_TIMEOUT', status: 504, message: 'Claude superó el tiempo máximo de respuesta.', requestId: null, retry: false }
     ] }
 };
 const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, open: false } });
@@ -69,7 +69,7 @@ try {
     const diagnostic = page.locator('[data-bria-review-diagnostic]');
     await diagnostic.waitFor({ timeout: 5000 });
     assert.match(await diagnostic.textContent(), /Intento 3 de 3/);
-    assert.match(await diagnostic.textContent(), /OPENAI_TIMEOUT/);
+    assert.match(await diagnostic.textContent(), /AI_TIMEOUT/);
     assert.equal(await diagnostic.count(), 1);
     await page.getByRole('button', { name: 'Revisar nuevamente', exact: true }).click();
     await page.getByText('Bria no pudo completar la revisión en este intento', { exact: false }).waitFor({ timeout: 5000 });

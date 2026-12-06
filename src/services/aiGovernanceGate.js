@@ -5,7 +5,7 @@ import { governanceError } from '../lib/aiGovernance.js';
 export async function prepareGovernedReview({ ai, clientId, governance }) {
   if (!governance) return { ai, useHistoricalMemory: true };
   const initiallyEnabled = (await governance.policy(clientId)).enabled;
-  const context = model => ({ clientId, provider: 'openai', model, useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'] });
+  const context = model => ({ clientId, provider: 'anthropic', model, useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'] });
   if (initiallyEnabled) await governance.assertUse(context(AI_MODELS.fast));
   return {
     useHistoricalMemory: !initiallyEnabled,

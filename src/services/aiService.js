@@ -1,19 +1,19 @@
 import aiConfig from '../config/aiConfig.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 
 let aiClient = null;
 let aiHealth = {
-    provider: 'openai',
+    provider: 'anthropic',
     model: aiConfig.models.chat,
     status: aiConfig.apiKey ? 'unchecked' : 'unavailable',
     checkedAt: null,
     latencyMs: null,
     requestId: null,
-    error: aiConfig.apiKey ? null : 'OPENAI_NOT_CONFIGURED'
+    error: aiConfig.apiKey ? null : 'AI_NOT_CONFIGURED'
 };
 
 /**
- * Adaptador estable de Brainstudio sobre OpenAI.
+ * Adaptador estable de Brainstudio sobre la API de Claude.
  */
 export const BrainstudioAI = {
     isReady: aiConfig.isReady,
@@ -24,17 +24,17 @@ export const BrainstudioAI = {
     async initialize() {
         if (aiClient && aiHealth.status === 'healthy') return aiClient;
         if (!aiConfig.apiKey) {
-            console.error("[BrainstudioAI] CRITICAL: OPENAI_API_KEY no está configurada.");
+            console.error("[BrainstudioAI] CRITICAL: ANTHROPIC_API_KEY no está configurada.");
             this.isReady = false;
-            aiHealth = { ...aiHealth, status: 'unavailable', checkedAt: new Date().toISOString(), error: 'OPENAI_NOT_CONFIGURED' };
+            aiHealth = { ...aiHealth, status: 'unavailable', checkedAt: new Date().toISOString(), error: 'AI_NOT_CONFIGURED' };
             return null;
         }
 
         try {
-            aiClient = createOpenAIClient({ apiKey: aiConfig.apiKey, models: aiConfig.models });
-            console.log(`[BrainstudioAI] Verificando OpenAI con el modelo rápido ${aiConfig.models.fast}...`);
+            aiClient = createClaudeClient({ apiKey: aiConfig.apiKey, models: aiConfig.models });
+            console.log(`[BrainstudioAI] Verificando la API de Claude con el modelo ${aiConfig.models.fast}...`);
             const health = await aiClient.healthCheck();
-            if (!health.ok) throw new Error('OpenAI no devolvió contenido en la comprobación.');
+            if (!health.ok) throw new Error('Claude no respondió a la comprobación.');
 
             aiHealth = {
                 ...health,
@@ -45,7 +45,7 @@ export const BrainstudioAI = {
             this.isReady = true;
             return aiClient;
         } catch (e) {
-            console.error("[BrainstudioAI] CRITICAL: Falló la comprobación real de OpenAI:", {
+            console.error("[BrainstudioAI] CRITICAL: Falló la comprobación real de Claude:", {
                 message: e.message,
                 code: e.code,
                 status: e.status,
@@ -53,7 +53,7 @@ export const BrainstudioAI = {
             });
             this.isReady = false;
             aiHealth = {
-                provider: 'openai',
+                provider: 'anthropic',
                 model: aiConfig.models.fast,
                 status: 'degraded',
                 checkedAt: new Date().toISOString(),

@@ -82,7 +82,7 @@ test('Bria review isolates client evidence, uses the economical model and preser
       assert.doesNotMatch(request.prompt, /descuentos todos los viernes/);
       assert.doesNotMatch(request.prompt, /Otro cliente pidió una promoción/);
       return {
-        model: 'gpt-5.6-luna',
+        model: 'claude-sonnet-5-5',
         requestId: 'req-review-1',
         text: '```json\n' + JSON.stringify(reviewPayload(request, { findings: [{ category: 'MARCA', severity: 'WARNING', title: 'Evitar competir por precio', detail: 'La palabra barato contradice el posicionamiento.', recommendation: 'Reformular desde diseño y durabilidad.', itemId: 'piece-1', evidenceIds: ['chunk-own', 'chunk-wrong', 'missing'] }] })) + '\n```'
       };
@@ -101,11 +101,11 @@ test('Bria review isolates client evidence, uses the economical model and preser
   });
 
   assert.equal(calls.search.clientId, 'client-andino');
-  assert.equal(calls.ai.model, 'gpt-5.6-luna');
+  assert.equal(calls.ai.model, 'claude-sonnet-5-5');
   assert.equal(result.review.findings[0].evidenceIds.length, 1);
   assert.deepEqual(result.review.findings[0].evidenceIds, ['chunk-own']);
   assert.deepEqual(result.evidence.map((item) => item.id), ['chunk-own', 'chunk-legacy-own']);
-  assert.equal(result.meta.model, 'gpt-5.6-luna');
+  assert.equal(result.meta.model, 'claude-sonnet-5-5');
   assert.equal(result.meta.reviewedAt, '2026-09-01T15:00:00.000Z');
 });
 

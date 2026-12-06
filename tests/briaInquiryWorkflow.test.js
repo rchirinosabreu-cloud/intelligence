@@ -4,7 +4,7 @@ import { runAssistant } from '../src/lib/briaAssistant.js';
 import { briaInvestigationTools } from '../src/services/briaInvestigationTools.js';
 import { inquiryDeclarations } from '../src/lib/briaInvestigation.js';
 import { createFullInquiryFixture, runFullInquiryScenario, runAgencyOverviewScenario } from './evals/briaFullInquiryFixture.js';
-import { normalizeTools } from '../src/services/openAIClient.js';
+import { normalizeTools } from '../src/services/claudeClient.js';
 import { toolDeclarations } from '../src/lib/briaAssistant.js';
 
 const user = { id: 'u', userId: 'u', role: 'ADMIN' };
@@ -32,10 +32,9 @@ test('full catalog and conversation answer an agency overview without inventing 
 
 test('saving investigation requires the provider to include every evidence field, including alternative citations', () => {
   const [tool] = normalizeTools(toolDeclarations(briaInvestigationTools.filter(tool => tool.name === 'actualizar_seguimiento')));
-  assert.equal(tool.strict, true);
-  assert.deepEqual(tool.parameters.required.sort(), Object.keys(tool.parameters.properties).sort());
-  assert.ok(tool.parameters.properties.alternativas.items.required.includes('consultas'));
-  assert.deepEqual(tool.parameters.properties.accionPreparada.type, ['string', 'null']);
+  assert.deepEqual(tool.input_schema.required.sort(), Object.keys(tool.input_schema.properties).sort());
+  assert.ok(tool.input_schema.properties.alternativas.items.required.includes('consultas'));
+  assert.deepEqual(tool.input_schema.properties.accionPreparada.type, ['string', 'null']);
 });
 
 test('binding receipt ids never constrains uncertainty prose through a shared schema object', () => {

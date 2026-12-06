@@ -1,5 +1,5 @@
 // Evaluación multivuelta con proveedor real, servicios de conversación/borrador reales y datos ficticios.
-// Inyectar OPENAI_API_KEY y BRIA_EVAL_OUTPUT; no lee .env, no usa una base real ni envía mensajes.
+// Inyectar ANTHROPIC_API_KEY y BRIA_EVAL_OUTPUT; no lee .env, no usa una base real ni envía mensajes.
 // node scripts/eval-bria-conversation-continuity.mjs --repeticiones 2
 // Añade --solo <id> para ejecutar un recorrido reservado por separado.
 import assert from 'node:assert/strict';
@@ -88,12 +88,12 @@ const output = process.env.BRIA_EVAL_OUTPUT;
 if (!output) throw new Error('Indica BRIA_EVAL_OUTPUT para conservar la evidencia.');
 if (process.env.DATABASE_URL || process.env.DIRECT_URL) throw new Error('La evaluación ficticia no admite conexiones de base de datos.');
 const config = await loadCaseEvalConfig({ load: async () => { throw new Error('Inyecta la credencial del modelo; esta evaluación no abre archivos de entorno.'); } });
-if (!config.OPENAI_API_KEY) throw new Error('Falta la credencial del modelo.');
+if (!config.ANTHROPIC_API_KEY) throw new Error('Falta la credencial del modelo.');
 const { AI_MODELS } = await import('../src/config/aiConfig.js');
 const usage = [], results = [];
-const ai = await createCaseEvalProvider({ apiKey: config.OPENAI_API_KEY, models: AI_MODELS, usage, fetchImpl: (url, init) => {
+const ai = await createCaseEvalProvider({ apiKey: config.ANTHROPIC_API_KEY, models: AI_MODELS, usage, fetchImpl: (url, init) => {
   const target = new URL(url);
-  if (target.origin !== 'https://api.openai.com' || target.pathname !== '/v1/responses') throw new Error('La evaluación solo permite contactar al proveedor del modelo.');
+  if (target.origin !== 'https://api.anthropic.com' || target.pathname !== '/v1/messages') throw new Error('La evaluación solo permite contactar al proveedor del modelo.');
   return fetch(url, init);
 } });
 await mkdir(path.dirname(path.resolve(output)), { recursive: true });
@@ -116,7 +116,7 @@ for (let repeat = 1; repeat <= repetitions; repeat++) {
       }
     } catch (error) {
       entry.pass = false;
-      entry.failures.push(String(error.message).replaceAll(config.OPENAI_API_KEY, '[REDACTADO]'));
+      entry.failures.push(String(error.message).replaceAll(config.ANTHROPIC_API_KEY, '[REDACTADO]'));
     }
     Object.assign(entry, { turns: fixture.traces, calls: fixture.calls, created: fixture.created, apiReads: fixture.apiReads, platformAttempts: fixture.platformAttempts });
     results.push(entry); await save();

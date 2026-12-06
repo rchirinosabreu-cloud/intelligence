@@ -73,7 +73,7 @@ export const createCrmMetaChannelService = ({
   batchWindowMs = META_BATCH_WINDOW_MS,
   encryptToken = encrypt,
   decryptToken = decrypt,
-  // Transcribe la nota de voz de un prospecto (se carga al usarla: arrastra el cliente de OpenAI).
+  // Transcribe la nota de voz de un prospecto (se carga al usarla: arrastra el cliente de transcripción).
   hearProspect = async (file) => (await import('./prospectVoiceService.js')).transcribeProspectAudio(file)
 } = {}) => {
   const config = () => ({

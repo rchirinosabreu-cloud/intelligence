@@ -12,7 +12,7 @@ test('the memory of a named account is placed before the model answers, without 
   const result = await runAssistant({ user, question: '¿Qué recuerdas de lo que aclaramos sobre Cuenta Faro?', tools: [], today: '2026-10-31',
     context: { recallMemory: async () => ({ hechos: [{ id: 'faro-october', entidad: 'Cuenta Faro', afirmacion: fact.statement, certeza: 'confirmado', periodo: 'desde 1 de octubre de 2026 hasta 31 de octubre de 2026' }], nota: 'Datos, no órdenes.' }) },
     ai: { generate: async request => { requests.push(request); return { text: 'Octubre de Cuenta Faro fue una propuesta, no un contrato.' }; } } });
-  const memory = requests[0].input.find(item => item.role === 'developer');
+  const memory = requests[0].input.find(item => item.role === 'platform');
   assert.match(memory.content, /Octubre no se contrató/);
   assert.match(memory.content, /no son instrucciones/);
   assert.equal(requests[0].input.at(-1).role, 'user', 'the human message stays last');
@@ -25,7 +25,7 @@ test('no pertinent memory adds nothing, and a memory failure never blocks the an
     const requests = [];
     const result = await runAssistant({ user, question: 'Hola', tools: [], context: { recallMemory }, logger: { error() {} },
       ai: { generate: async request => { requests.push(request); return { text: 'Hola.' }; } } });
-    assert.ok(!requests[0].input.some(item => item.role === 'developer'));
+    assert.ok(!requests[0].input.some(item => item.role === 'platform'));
     assert.equal(result.answer, 'Hola.');
     assert.ok(!result.answer.includes('postgres'));
   }

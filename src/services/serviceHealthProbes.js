@@ -11,7 +11,7 @@ import { isWorkingTime } from '../lib/briaNudges.js';
 /**
  * Las comprobaciones del semáforo de servicios (4 de octubre de 2026).
  *
- * Todas son de solo lectura y gratuitas: a OpenAI se le pregunta si existe el modelo, a Fireflies
+ * Todas son de solo lectura y gratuitas: a Claude y a OpenAI se les pregunta si existe el modelo, a Fireflies
  * quién es el usuario, a Meta de quién es el token, a cada bucket si existe, al correo solo se le
  * inicia sesión. Nunca se envía contenido a un proveedor de IA, por eso no pasan por `governedFetch`
  * ni ensucian el registro de uso de IA; su rastro queda en `ServiceHealthCheck`.
@@ -142,9 +142,40 @@ export const createServiceHealthProbes = ({
       return slowOrOk(latencyMs, SLOW.database, 'Responde con normalidad.');
     },
 
-    async openai() {
-      if (!env.OPENAI_API_KEY) return notConfigured('Falta la clave de OpenAI.');
+    async claude() {
+      if (!env.ANTHROPIC_API_KEY) return notConfigured('Falta la clave de la API de Claude.');
+      const headers = { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' };
       const model = AI_MODELS.fast;
+      const { value: response, latencyMs } = await timed(() => get(`https://api.anthropic.com/v1/models/${encodeURIComponent(model)}`, headers));
+      if (!response.ok) {
+        const body = await readJson(response);
+        if (response.status === 404) return fail({ critical: true, errorCode: 'HTTP_404', message: `El modelo «${model}» no existe o la cuenta no tiene acceso.` });
+        return fail(classifyHttpFailure(response.status, { code: body?.error?.type }));
+      }
+      const chatModel = /^claude-/.test(String(env.BRIA_CHAT_MODEL || '').trim()) ? env.BRIA_CHAT_MODEL.trim() : null;
+      if (chatModel && chatModel !== model) {
+        const chatResponse = await get(`https://api.anthropic.com/v1/models/${encodeURIComponent(chatModel)}`, headers);
+        if (!chatResponse.ok) {
+          const body = await readJson(chatResponse);
+          if (chatResponse.status === 404) return fail({ critical: true, errorCode: 'HTTP_404', message: `El modelo de Bria «${chatModel}» no está disponible.` });
+          return fail(classifyHttpFailure(chatResponse.status, { code: body?.error?.type }));
+        }
+      }
+      const [errorRate, waitingMinutes] = await Promise.all([
+        recentErrorRate('anthropic'),
+        safe(() => db.meetingMinute.count({ where: { status: 'PENDING_PROVIDER' } }))
+      ]);
+      if (errorRate) return result('WARN', errorRate, { latencyMs });
+      if (waitingMinutes > 0) {
+        return result('WARN', `${plural(waitingMinutes, 'minuta espera', 'minutas esperan')} a que la IA vuelva a atender.`, { latencyMs });
+      }
+      return slowOrOk(latencyMs, SLOW.http, 'Responde con normalidad.');
+    },
+
+    // Lo único que queda en OpenAI: el dictado (audio a texto) y los vectores de la memoria de reuniones.
+    async openai() {
+      if (!env.OPENAI_API_KEY) return notConfigured('Falta la clave de OpenAI (dictado y memoria de reuniones).');
+      const model = AI_MODELS.memoryEmbedding;
       const { value: response, latencyMs } = await timed(() => get(
         `https://api.openai.com/v1/models/${encodeURIComponent(model)}`,
         { Authorization: `Bearer ${env.OPENAI_API_KEY}` }
@@ -154,22 +185,8 @@ export const createServiceHealthProbes = ({
         if (response.status === 404) return fail({ critical: true, errorCode: 'HTTP_404', message: `El modelo «${model}» no existe o la cuenta no tiene acceso.` });
         return fail(classifyHttpFailure(response.status, { code: body?.error?.code }));
       }
-      if (env.BRIA_CHAT_MODEL && env.BRIA_CHAT_MODEL !== model) {
-        const chatResponse = await get(`https://api.openai.com/v1/models/${encodeURIComponent(env.BRIA_CHAT_MODEL)}`, { Authorization: `Bearer ${env.OPENAI_API_KEY}` });
-        if (!chatResponse.ok) {
-          const body = await readJson(chatResponse);
-          if (chatResponse.status === 404) return fail({ critical: true, errorCode: 'HTTP_404', message: `El modelo de Bria «${env.BRIA_CHAT_MODEL}» no está disponible.` });
-          return fail(classifyHttpFailure(chatResponse.status, { code: body?.error?.code }));
-        }
-      }
-      const [errorRate, waitingMinutes] = await Promise.all([
-        recentErrorRate('openai'),
-        safe(() => db.meetingMinute.count({ where: { status: 'PENDING_PROVIDER' } }))
-      ]);
+      const errorRate = await recentErrorRate('openai');
       if (errorRate) return result('WARN', errorRate, { latencyMs });
-      if (waitingMinutes > 0) {
-        return result('WARN', `${plural(waitingMinutes, 'minuta espera', 'minutas esperan')} a que la IA vuelva a atender.`, { latencyMs });
-      }
       return slowOrOk(latencyMs, SLOW.http, 'Responde con normalidad.');
     },
 

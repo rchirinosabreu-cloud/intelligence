@@ -5,6 +5,7 @@ import { createBriaConversationRepository } from './briaConversationRepository.j
 import { createBriaConversationService } from './briaConversationService.js';
 import { briaAssistantService } from './briaAssistantService.js';
 import { getAIInstance } from './aiService.js';
+import { getSpeechToText } from './speechToText.js';
 import { canReadAgencyMemory } from './briaLivingService.js';
 import { getBriaChatStorage } from './briaChatStorage.js';
 import { startBriaChatPurgeWorker } from './briaChatPurge.js';
@@ -18,5 +19,5 @@ export const getApplicationConversationService = () => {
   const pool = getSidecarPool();
   const storage = getBriaChatStorage();
   startBriaChatPurgeWorker({ pool, storage });
-  return instance = createBriaConversationService({ repository: createBriaConversationRepository({ pool, storage, requireStorage: process.env.NODE_ENV === 'production', workspace: 'application' }), resolveActor: resolveKnowledgeActor, assistant: briaAssistantService, taskDrafts: briaTaskDrafts, dispatchDrafts: briaDispatchDrafts, deleteDrafts: briaDeleteDrafts, actions: briaActions, ai: getAIInstance, authorizeTurn });
+  return instance = createBriaConversationService({ repository: createBriaConversationRepository({ pool, storage, requireStorage: process.env.NODE_ENV === 'production', workspace: 'application' }), resolveActor: resolveKnowledgeActor, assistant: briaAssistantService, taskDrafts: briaTaskDrafts, dispatchDrafts: briaDispatchDrafts, deleteDrafts: briaDeleteDrafts, actions: briaActions, ai: getAIInstance, speech: getSpeechToText, authorizeTurn });
 };

@@ -4,7 +4,7 @@
 //
 //   BRIA_EVAL_OUTPUT=tmp/bria-casos.json npm run eval:bria-casos -- [--solo <id>] [--repeticiones 2]
 //
-// Usa OPENAI_API_KEY inyectada (y el modelo de chat); si falta, lee `.env` o BRIA_PROJECT_ENV. Escribe un informe JSON con cada
+// Usa ANTHROPIC_API_KEY inyectada (y el modelo de chat); si falta, lee `.env` o BRIA_PROJECT_ENV. Escribe un informe JSON con cada
 // respuesta y su veredicto, imprime el resumen y termina con código 1 si algún caso falló.
 import { writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,13 +21,13 @@ const output = process.env.BRIA_EVAL_OUTPUT;
 if (!output) throw new Error('Indica BRIA_EVAL_OUTPUT (ruta del informe JSON).');
 
 const config = await loadCaseEvalConfig();
-if (!config.OPENAI_API_KEY) throw new Error('No hay OPENAI_API_KEY en el archivo de entorno.');
+if (!config.ANTHROPIC_API_KEY) throw new Error('No hay ANTHROPIC_API_KEY en el archivo de entorno.');
 // Solo la llave y el modelo: ninguna conexión a base de datos entra al proceso.
-process.env.OPENAI_API_KEY = config.OPENAI_API_KEY;
+process.env.ANTHROPIC_API_KEY = config.ANTHROPIC_API_KEY;
 // El modelo declarado en el presupuesto manda sobre el del archivo de entorno: así se compara otro modelo sin tocar `.env`.
-if (process.env.BRIA_EVAL_MODEL) process.env.OPENAI_MODEL_CHAT = process.env.BRIA_EVAL_MODEL;
-else if (config.OPENAI_MODEL_CHAT) process.env.OPENAI_MODEL_CHAT = config.OPENAI_MODEL_CHAT;
-if (config.OPENAI_MODEL) process.env.OPENAI_MODEL = config.OPENAI_MODEL;
+if (process.env.BRIA_EVAL_MODEL) process.env.CLAUDE_MODEL_CHAT = process.env.BRIA_EVAL_MODEL;
+else if (config.CLAUDE_MODEL_CHAT) process.env.CLAUDE_MODEL_CHAT = config.CLAUDE_MODEL_CHAT;
+if (config.CLAUDE_MODEL) process.env.CLAUDE_MODEL = config.CLAUDE_MODEL;
 
 const { createReadingEvalFixture } = await import(root + 'tests/evals/briaReadingFixture.js');
 const { runAssistant } = await import(root + 'src/lib/briaAssistant.js');
@@ -159,7 +159,7 @@ const budget = Number.isFinite(maxUsd) && maxUsd > 0
   : null;
 const usdOf = (u) => (!u || !prices.every(Number.isFinite) ? null
   : ((u.inputTokens - (u.cachedTokens || 0) - (u.cacheWriteTokens || 0)) * prices[0] + (u.cachedTokens || 0) * prices[1] + (u.cacheWriteTokens || 0) * prices[2] + u.outputTokens * prices[3]) / 1e6);
-const provider = await createCaseEvalProvider({ apiKey: config.OPENAI_API_KEY, models: AI_MODELS, usage, ...(budget ? { fetchImpl: budget.fetch } : {}) });
+const provider = await createCaseEvalProvider({ apiKey: config.ANTHROPIC_API_KEY, models: AI_MODELS, usage, ...(budget ? { fetchImpl: budget.fetch } : {}) });
 const ai = { generate: (request) => provider.generate({ ...request, ...(effort ? { reasoningEffort: effort } : {}) }) };
 const selected = EVAL_CASES.filter((item) => !only || item.id === only);
 if (!selected.length) throw new Error(`No hay un caso con id «${only}».`);
@@ -187,7 +187,7 @@ for (let repeat = 0; repeat < repetitions; repeat += 1) for (const item of selec
     results.push({ case: item.id, repeat, ms: Date.now() - start, usage: answer.usage || null, usd: usd === null ? null : Number(usd.toFixed(5)), toolsUsed: answer.toolsUsed, toolCalls, decisionRecords: readingFixture.records, answer: answer.answer, ...verdict });
     console.log(`${verdict.pass ? 'OK ' : 'FALLA'} ${item.id}${repetitions > 1 ? ` #${repeat + 1}` : ''} (${Date.now() - start} ms${usd === null ? '' : `, USD ${usd.toFixed(4)}`})${verdict.failures.length ? `\n   - ${verdict.failures.join('\n   - ')}` : ''}`);
   } catch (error) {
-    const errorText = `${error.code || error.status || error.name}: ${error.message}`.replaceAll(config.OPENAI_API_KEY, '[REDACTADO]').replace(/\bsk-[\w-]+\b/g, '[REDACTADO]');
+    const errorText = `${error.code || error.status || error.name}: ${error.message}`.replaceAll(config.ANTHROPIC_API_KEY, '[REDACTADO]').replace(/\bsk-[\w-]+\b/g, '[REDACTADO]');
     results.push({ case: item.id, repeat, ms: Date.now() - start, toolCalls, decisionRecords: readingFixture.records, pass: false, failures: [`error: ${errorText}`] });
     console.log(`ERROR ${item.id}: ${errorText}`);
   }

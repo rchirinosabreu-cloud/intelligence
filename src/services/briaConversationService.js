@@ -28,7 +28,9 @@ export const lastCreatedTaskClient = (turns = []) => {
   }
   return null;
 };
-export const createBriaConversationService = ({ repository, resolveActor, assistant, ai, taskDrafts, dispatchDrafts, deleteDrafts, actions = createBriaActionService({ taskDrafts, dispatchDrafts, deleteDrafts }), prepareAttachment = readBriaAttachment, authorizeTurn = async () => true, logger = console }) => {
+export const createBriaConversationService = ({ repository, resolveActor, assistant, ai, speech, taskDrafts, dispatchDrafts, deleteDrafts, actions = createBriaActionService({ taskDrafts, dispatchDrafts, deleteDrafts }), prepareAttachment = readBriaAttachment, authorizeTurn = async () => true, logger = console }) => {
+  // El audio a texto es un servicio aparte (ElevenLabs); sin él se usa lo que ofrezca `ai`, como en las pruebas.
+  const speechClient = () => { const source = speech ?? ai; return typeof source === 'function' ? source() : source; };
   const pending = new Set();
   const previews = new Set(); // quién tiene un adelanto de dictado en curso: uno a la vez por persona
   const authorizeInput = async user => { const actor = await resolveActor(user); if (!['ADMIN', 'PROJECT_MANAGER'].includes(actor.role)) throw knowledgeError('Solo Admin y Project Manager pueden adjuntar o dictar.', 403); return actor; };
@@ -65,7 +67,7 @@ export const createBriaConversationService = ({ repository, resolveActor, assist
     async transcribe(user, file) {
       await authorizeInput(user);
       if (!file?.buffer?.length || file.buffer.length > BRIA_AUDIO_MAX_BYTES || !/^(audio\/(webm|ogg|wav|x-wav|mpeg|mp4)|video\/(webm|mp4))(;.*)?$/.test(file.mimetype || '')) throw knowledgeError('Graba un audio compatible de hasta 20 MB.');
-      const client = typeof ai === 'function' ? ai() : ai;
+      const client = speechClient();
       if (!client?.transcribe) throw knowledgeError('La transcripción no está disponible ahora.', 503);
       let text;
       try { text = await client.transcribe({ buffer: file.buffer, mime: file.mimetype, name: file.originalname }); }
@@ -84,7 +86,7 @@ export const createBriaConversationService = ({ repository, resolveActor, assist
     async previewTranscription(user, file) {
       await authorizeInput(user);
       if (!file?.buffer?.length || file.buffer.length > BRIA_PREVIEW_MAX_BYTES || !/^(audio\/(webm|ogg|wav|x-wav|mpeg|mp4)|video\/(webm|mp4))(;.*)?$/.test(file.mimetype || '')) return { text: '' };
-      const actor = await resolveActor(user), client = typeof ai === 'function' ? ai() : ai;
+      const actor = await resolveActor(user), client = speechClient();
       if (!client?.transcribe || previews.has(actor.ref)) return { text: '' };
       previews.add(actor.ref);
       try { return { text: String(await client.transcribe({ buffer: file.buffer, mime: file.mimetype, name: file.originalname }) || '').slice(0, 12000) }; }

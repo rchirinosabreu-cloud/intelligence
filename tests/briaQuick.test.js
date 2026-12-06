@@ -211,7 +211,7 @@ test('Bria puede descartar el borrador en curso cuando se lo piden con cualquier
   assert.equal(result.answer, 'Listo, lo descarté.', 'sin documento de aprobación pegado');
   assert.deepEqual({ status: result.pendingAction.status, draft: result.pendingAction.draft.status }, { status: 'CANCELLED', draft: 'CANCELLED' });
   assert.equal(result.quickReplies, undefined, 'no ofrece confirmar algo descartado');
-  const output = JSON.parse(seen[1].input.at(-1).output);
+  const output = JSON.parse(seen[1].input.at(-1).content[0].content);
   assert.equal(output.descartado, true); assert.equal(output.instruccionRespuesta, undefined);
   const service = (await import('node:fs')).readFileSync('src/services/briaAssistantService.js', 'utf8');
   assert.match(service, /conversationChoiceTool, discardDraftTool/); assert.match(service, /llama descartar_borrador/);

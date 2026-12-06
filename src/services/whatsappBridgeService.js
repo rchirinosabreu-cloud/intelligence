@@ -57,7 +57,7 @@ export const createWhatsAppBridgeService = ({
   // Prospectos (26 de noviembre de 2026): quien no es del equipo entra al CRM. Sin esto, se le explica una vez
   // que el número es solo del equipo, como antes. WHATSAPP_PROSPECTS=off vuelve a ese comportamiento.
   prospects = null,
-  // Transcribe la nota de voz de un prospecto (se carga al usarla: arrastra el cliente de OpenAI).
+  // Transcribe la nota de voz de un prospecto (se carga al usarla: arrastra el cliente de transcripción).
   hearProspect = async (file) => (await import('./prospectVoiceService.js')).transcribeProspectAudio(file),
   signSession = signWhatsAppSession,
   // Lo que alguien manda seguido (la foto y enseguida «regístralo») se junta en una sola respuesta.
@@ -525,7 +525,7 @@ const applicationConversations = () => {
   if (!applicationConversationsInstance) throw httpError(503, 'Bria todavía no está lista.', 'BRIA_NOT_READY');
   return applicationConversationsInstance;
 };
-// El motor de Bria se carga aparte (arrastra OpenAI, almacenamiento y la base) y se conecta al arrancar el servidor.
+// El motor de Bria se carga aparte (arrastra el cliente de IA, almacenamiento y la base) y se conecta al arrancar el servidor.
 export const connectWhatsAppBridge = async () => {
   const { getApplicationConversationService } = await import('./briaConversationApplication.js');
   applicationConversationsInstance = getApplicationConversationService();

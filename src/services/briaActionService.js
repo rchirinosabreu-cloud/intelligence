@@ -30,7 +30,7 @@ import { dayLabel } from '../lib/teamLoad.js';
 import { minuteItems, guessClient, matchOwner, minuteLabel, minuteTaskContext } from '../lib/minuteTasks.js';
 import { buildPlanDraftDigest, buildPlanDraftRequest, parsePlanDraft, validatePlanDraft, pieceLine, monthLabel as planMonthLabel, PLAN_DRAFT_DEFAULT_PIECES, PLAN_DRAFT_MAX_PIECES } from '../lib/planDraft.js';
 import { AI_MODELS } from '../config/aiConfig.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { clientOperationsService } from './clientOperationsService.js';
 import { hasFinancialPermission } from '../utils/financialPermissions.js';
 import { movementType, movementAmount, movementDate, movementCategory, pickReceipt, movementParagraph, MOVEMENT_CATEGORY_LABELS } from '../lib/briaMovementDraft.js';
@@ -1178,7 +1178,7 @@ const executePlanDraft = async ({ db, action, createContentPlan, updateContentPl
 /* ---------------------------------------------------------------- Servicio */
 
 const defaultGenerate = async (request) => {
-  const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+  const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
   return { text: result.text, model: result.model, usage: result.usage || null };
 };
 

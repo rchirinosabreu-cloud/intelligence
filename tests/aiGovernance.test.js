@@ -23,7 +23,7 @@ test('no se cierra un incidente sin comunicación, remediación y aprendizaje', 
 });
 test('un sistema aprobado exige condiciones documentadas del proveedor', () => {
   assert.equal(typeof domain.validateRecord, 'function');
-  assert.throws(() => domain.validateRecord('systems', { name: 'Prueba', status: 'APPROVED', data: { provider: 'openai', model: 'modelo', purpose: 'Revisión', ownerId: 'u', systemType: 'GENERATIVE' } }, { now }), /datos|región|retención|evidencia/i);
+  assert.throws(() => domain.validateRecord('systems', { name: 'Prueba', status: 'APPROVED', data: { provider: 'anthropic', model: 'modelo', purpose: 'Revisión', ownerId: 'u', systemType: 'GENERATIVE' } }, { now }), /datos|región|retención|evidencia/i);
 });
 test('campos desconocidos y claves de prototipo se rechazan', () => {
   assert.equal(typeof domain.validateRecord, 'function');
@@ -37,10 +37,10 @@ test('el riesgo residual no se inventa ni admite valores fuera de escala', () =>
   assert.throws(() => domain.riskScore({ probability: '3x', impact: 4 }));
 });
 
-const system = { id: 's', version: 2, status: 'APPROVED', data: { provider: 'openai', model: 'model-test' } };
+const system = { id: 's', version: 2, status: 'APPROVED', data: { provider: 'anthropic', model: 'model-test' } };
 const risk = { id: 'r', version: 1, status: 'MITIGATED', systemId: 's', clientId: 'c', data: { residualProbability: 1, residualImpact: 2 } };
 const authorization = { id: 'a', clientId: 'c', systemId: 's', riskId: 'r', status: 'APPROVED', data: { useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'], systemVersion: 2, riskVersion: 1, noticeAt: '2026-08-01T10:00', approvedAt: '2026-08-10T10:00', startsAt: '2026-09-01T10:00', expiresAt: '2026-12-01T10:00', evidenceRef: 'Expediente privado A', noticeEvidenceRef: 'Correo archivado B' } };
-const context = { clientId: 'c', provider: 'openai', model: 'model-test', useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'] };
+const context = { clientId: 'c', provider: 'anthropic', model: 'model-test', useCase: 'parrillas.review', dataClasses: ['CONFIDENTIAL'] };
 
 test('horas desbordadas y booleanos no se normalizan silenciosamente', () => {
   assert.throws(() => domain.parseGovernanceDate('2026-09-23T24:00'));

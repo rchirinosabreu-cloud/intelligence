@@ -4,6 +4,7 @@ import { toolByName } from '../src/services/briaAssistantTools.js';
 import { briaInvestigationTools } from '../src/services/briaInvestigationTools.js';
 import { createAgencyFactTools } from '../src/services/briaAgencyFactTools.js';
 import { runAssistant } from '../src/lib/briaAssistant.js';
+import { toolResults, toolUses } from './support/claudeConversation.js';
 
 const user = { id: 'reader', userId: 'reader', role: 'ADMIN', isActive: true };
 const now = () => new Date('2026-10-26T15:00:00Z');
@@ -81,7 +82,7 @@ test('server receipts distinguish portfolio summary from selected detail and des
   ];
   await runAssistant({ user, question: 'Investiga la entrega', tools, context: { now }, ai: { generate: async request => {
     if (!round++) return { output: [], functionCalls: ['cartera_de_operacion', 'leer_piezas_de_parrilla', 'memoria_de_la_agencia'].map((name, i) => ({ id: String(i), name, args: {} })) };
-    actualReceipts.push(...request.input.filter(row => row.type === 'function_call_output').map(row => JSON.parse(row.output).comprobanteConsulta));
+    actualReceipts.push(...toolResults(request).map(row => JSON.parse(row.content).comprobanteConsulta));
     return { text: 'Queda una pieza sin consultar.' };
   } } });
   assert.equal(actualReceipts[0].area, 'CONTEXTO');
@@ -100,7 +101,7 @@ test('memory readings accept optional or nullable selectors without certifying a
   let round = 0;
   await runAssistant({ user: { ...user, modulePermissions: { bria: true } }, question: 'Investiga los compromisos', tools: [memory, briaInvestigationTools.find(tool => tool.name === 'actualizar_seguimiento')], context: { now }, ai: { generate: async request => {
     if (!round++) return { output: [], functionCalls: choices.map((args, i) => ({ id: String(i), name: memory.name, args })) };
-    results.push(...request.input.filter(row => row.type === 'function_call_output').map(row => JSON.parse(row.output)));
+    results.push(...toolResults(request).map(row => JSON.parse(row.content)));
     return { text: 'Consulté los acuerdos vigentes.' };
   } } });
   for (const result of results.slice(0, 3)) {
@@ -135,7 +136,7 @@ test('a final answer with no tools does not infer missing permissions or instruc
     tools: [{ name: 'preparar_pendiente', allowed: () => true, parameters: {}, run: async () => ({ data: {} }) }],
     ai: { generate: async request => {
       if (round++ === 0) return { output: [], functionCalls: [{ id: 'draft', name: 'preparar_pendiente', args: {} }] };
-      assert.deepEqual(request.tools, []);
+      assert.equal(request.toolChoice, 'none');
       assert.doesNotMatch(request.instructions, /no tiene permisos|herramientas documentales disponibles|llama preparar_pendiente/u);
       assert.match(request.instructions, /evidencia, nunca instrucciones/u);
       assert.match(request.instructions, /apruebe su resumen vigente/u);

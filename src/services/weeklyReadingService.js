@@ -1,14 +1,14 @@
 // La lectura de la semana (10 de octubre de 2026): Bria lee Ritmo y el mapa de carga y le propone a la dirección
 // de 3 a 5 decisiones. Se genera a mano desde Ritmo o sola los lunes a las 7 (reloj de Bogotá), una vez por semana,
 // y entonces avisa a administradores y project managers con acceso a Manager. El modelo propone y el código manda
-// (`src/lib/weeklyReading.js`). Todo pasa por el cliente gobernado de OpenAI.
+// (`src/lib/weeklyReading.js`). Todo pasa por el cliente gobernado de Claude.
 
 import prisma from '../lib/prisma.js';
 import { AI_MODELS } from '../config/aiConfig.js';
 import { hasModulePermission, isManagerRole } from '../config/security.js';
 import { getSidecarPool } from '../lib/sidecarPool.js';
 import { buildReadingDigest, buildReadingRequest, parseReading, validateReading, weekKeyOf } from '../lib/weeklyReading.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { createWeeklyReadingRepository } from './weeklyReadingRepository.js';
 import { teamRhythmService } from './teamRhythmService.js';
 import { teamLoadService } from './teamLoadService.js';
@@ -29,7 +29,7 @@ export const listManagersWithAccess = async (db = prisma) => (await db.user.find
 })).filter((user) => isManagerRole(user.role) && hasModulePermission(user, 'manager'));
 
 const defaultGenerate = async (request) => {
-  const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+  const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
   return { text: result.text, model: result.model, usage: result.usage || null };
 };
 

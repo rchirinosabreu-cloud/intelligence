@@ -56,12 +56,12 @@ Criterio de avance: expediente completo y validado, pruebas satisfactorias, resp
 | Indexación y búsqueda de memoria | `briaMemoryService.js`, `openAIClient.js` | Embeddings bloqueados preventivamente bajo la misma condición; no elimina índices existentes ni bloquea lecturas locales |
 | Reportes y visión | `reportVisionService.js`, `routes/api/reports.js`, `aiEgress.js` | Llamadas directas y adaptador común protegidos; autorización individual pendiente. No bloquea cargas previas al almacenamiento |
 | Chat, Manager, aprendizajes editoriales, triage de correo y Radar de Mérito | `openAIClient.js` | Solicitudes sin alcance seguro bloqueadas mientras haya una empresa protegida, incluso si la tarea parece interna |
-| Proxies OpenAI/Fireflies | `proxyController.js` | Transporte protegido, sin aceptar un clientId del navegador como autorización |
+| Proxies de IA y Fireflies | `proxyController.js` | Transporte protegido, sin aceptar un clientId del navegador como autorización |
 | Búsqueda externa Discovery Engine | `discoveryService.js` | Valida antes de la búsqueda y cada alternativa; no detiene ingestión externa configurada en el proveedor |
 | Invitaciones al bot Fireflies | `googleCalendarWriteReliability.js` | Valida antes de insertar/modificar un evento con asistentes del dominio fireflies.ai. Permite quitar al bot. Reuniones ya enviadas y otros bots requieren revisión manual |
 | Herramientas de empleados fuera de la plataforma | Inventario por entrevista y cuentas corporativas | No inspeccionadas; requieren control organizacional y gestión de dispositivos/cuentas |
 
-`src/config/aiConfig.js` configura OpenAI y modelos por variables de entorno. Los nombres por defecto NO demuestran qué modelo se usa en producción. Registrar identificador exacto desplegado, producto, cuenta, tipo, finalidad, categorías de información, región, retención, entrenamiento, subencargados, contrato y responsable. No copiar claves ni variables secretas al inventario. IA generativa y redes neuronales no son categorías mutuamente excluyentes: describir ambas cuando corresponda.
+`src/config/aiConfig.js` configura Claude (y OpenAI para dictado y vectores) y los modelos por variables de entorno. Los nombres por defecto NO demuestran qué modelo se usa en producción. Registrar identificador exacto desplegado, producto, cuenta, tipo, finalidad, categorías de información, región, retención, entrenamiento, subencargados, contrato y responsable. No copiar claves ni variables secretas al inventario. IA generativa y redes neuronales no son categorías mutuamente excluyentes: describir ambas cuando corresponda.
 
 ## Responsabilidades
 

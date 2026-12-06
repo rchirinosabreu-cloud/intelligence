@@ -11,12 +11,12 @@ import { runWithAiContext } from '../src/lib/aiRequestContext.js';
 const output = process.env.BRIA_EVAL_OUTPUT;
 if (!output) throw new Error('Indica BRIA_EVAL_OUTPUT para conservar la evidencia.');
 const config = await loadCaseEvalConfig();
-if (!config.OPENAI_API_KEY) throw new Error('Falta la credencial del modelo.');
-if (config.OPENAI_MODEL_CHAT) process.env.OPENAI_MODEL_CHAT = config.OPENAI_MODEL_CHAT;
-if (config.OPENAI_MODEL) process.env.OPENAI_MODEL = config.OPENAI_MODEL;
+if (!config.ANTHROPIC_API_KEY) throw new Error('Falta la credencial del modelo.');
+if (config.CLAUDE_MODEL_CHAT) process.env.CLAUDE_MODEL_CHAT = config.CLAUDE_MODEL_CHAT;
+if (config.CLAUDE_MODEL) process.env.CLAUDE_MODEL = config.CLAUDE_MODEL;
 const { AI_MODELS } = await import('../src/config/aiConfig.js');
 const usage = [], results = [];
-const ai = await createCaseEvalProvider({ apiKey: config.OPENAI_API_KEY, models: AI_MODELS, usage });
+const ai = await createCaseEvalProvider({ apiKey: config.ANTHROPIC_API_KEY, models: AI_MODELS, usage });
 const index = process.argv.indexOf('--repeticiones');
 const repetitions = Math.max(1, Number(process.argv[index + 1]) || 1);
 await mkdir(path.dirname(path.resolve(output)), { recursive: true });
@@ -68,7 +68,7 @@ for (let repeat = 1; repeat <= repetitions; repeat++) {
       }
     } catch (error) {
       entry.pass = false;
-      entry.failures.push(String(error.message).replaceAll(config.OPENAI_API_KEY, '[REDACTADO]'));
+      entry.failures.push(String(error.message).replaceAll(config.ANTHROPIC_API_KEY, '[REDACTADO]'));
     }
     entry.calls = fixture.calls;
     results.push(entry); await save();

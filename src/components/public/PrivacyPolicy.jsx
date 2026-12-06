@@ -26,9 +26,9 @@ const Row = ({ cells, head = false }) => (
 
 const PROCESSORS = [
   ['Railway Corp.', 'Alojamiento de la plataforma, base de datos y almacenamiento de archivos', 'Estados Unidos'],
-  ['OpenAI, L.L.C.', 'Modelos de inteligencia artificial (análisis, resúmenes, revisión de contenidos, lectura de capturas y archivos adjuntos, búsqueda en documentos y transcripción de dictados voluntarios y de las notas de voz de prospectos que autorizaron)', 'Estados Unidos'],
+  ['OpenAI, L.L.C.', 'Transcripción de los dictados voluntarios y de las notas de voz de prospectos que autorizaron (recibe el audio) y los índices de búsqueda por significado de la memoria de reuniones (recibe fragmentos del texto de las reuniones). No genera las respuestas ni los análisis de la plataforma', 'Estados Unidos'],
   ['Google LLC', 'Correo, calendario, Meet, Drive y hojas de cálculo corporativos (Google Workspace y Gmail); lectura por IMAP de los buzones compartidos conectados; envío de correos transaccionales; almacenamiento y búsqueda de documentos (Google Cloud); tipografías web', 'Estados Unidos'],
-  ['Anthropic, PBC', 'Respuesta rápida de Bria en voz: un modelo de inteligencia artificial contratado por API responde primero las preguntas habladas que no requieren consultar la plataforma. Recibe la pregunta, una parte acotada del diálogo, los pendientes abiertos de quien pregunta y los recuerdos de la agencia pertinentes; no recibe audio ni contraseñas. También atiende por WhatsApp, Instagram y Messenger a quienes escriben a la agencia y autorizan sus datos: recibe esa conversación y el catálogo de servicios', 'Estados Unidos'],
+  ['Anthropic, PBC', 'Modelos de inteligencia artificial de la plataforma (Claude), contratados por API: análisis, resúmenes, minutas, revisión de contenidos, lectura de capturas y archivos adjuntos, búsqueda en documentos y las conversaciones con Bria por escrito, en voz y por WhatsApp. Recibe lo necesario para cada tarea según los permisos de quien la pide; no recibe audio ni contraseñas. También atiende por WhatsApp, Instagram y Messenger a quienes escriben a la agencia y autorizan sus datos: recibe esa conversación y el catálogo de servicios', 'Estados Unidos'],
   ['ElevenLabs Inc.', 'Voz de Bria: convierte en audio el texto de la respuesta que Bria ya escribió, cuando un administrador o project manager le habla en voz alta. Recibe solo ese texto; no recibe la voz de la persona ni el historial', 'Estados Unidos'],
   ['Fireflies.ai Corp.', 'Grabación y transcripción de las reuniones de trabajo de la agencia: su asistente se suma como participante visible a los eventos de calendario que tienen enlace de videollamada', 'Estados Unidos'],
   ['Meta Platforms, Inc.', 'Publicación de las piezas aprobadas en las cuentas de Instagram y Facebook de los clientes que las conectan (texto de la publicación y archivo de la pieza), consulta de las estadísticas agregadas de esas cuentas y de sus campañas publicitarias para los reportes, el canal de WhatsApp Business por el que Bria conversa con las personas del equipo que vinculan su número y por el que recibimos y respondemos los mensajes de quienes escriben a la agencia, y los mensajes directos de Instagram, Messenger y los formularios de anuncios de la página de la agencia que entran al CRM', 'Estados Unidos'],
@@ -99,7 +99,7 @@ const PrivacyPolicy = () => (
       </p>
 
       <H2 id="ia">3. Uso de inteligencia artificial</H2>
-      <p>La plataforma usa modelos de inteligencia artificial de OpenAI, contratados por API empresarial, para:</p>
+      <p>La plataforma usa modelos de inteligencia artificial de Anthropic (Claude), contratados por API, para:</p>
       <List>
         <li>revisar parrillas y piezas de contenido antes de su aprobación;</li>
         <li>convertir la transcripción de las reuniones en minutas con decisiones y compromisos;</li>

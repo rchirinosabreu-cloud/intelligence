@@ -1,5 +1,5 @@
 // Bria en la demo (Rodny, 13 de noviembre de 2026: «actívalo con respuestas inventadas»). La demo no tiene llave de
-// OpenAI, así que Bria contesta con respuestas de muestra según el tema de la pregunta, sobre la Agencia Faro inventada.
+// IA, así que Bria contesta con respuestas de muestra según el tema de la pregunta, sobre la Agencia Faro inventada.
 // Nunca dice que hizo algo que no hizo: para crear o cambiar datos indica dónde hacerlo en la plataforma.
 
 const TOPICS = [

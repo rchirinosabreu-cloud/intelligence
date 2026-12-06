@@ -16,7 +16,7 @@ const fixtureFor = (correction = {}) => {
     if (!read) { read = true; return { functionCalls: [{ id: 'read', name: 'memoria_de_la_agencia', args: { consulta: 'acuerdo', clientId: 'roble', entidad: null } }] }; }
     if (!saved) { saved = true; return { functionCalls: [{ id: 'save', name: 'guardar_en_memoria', args: { request: { intent: 'CORRECT' }, entidad: 'Estudio Roble Ficticio', clientId: 'roble', tipoEntidad: 'cliente', tema: 'acuerdo', afirmacion: 'Octubre no se contrató: la parrilla era una propuesta sin autorización.', certeza: 'CONFIRMADO', proposito: 'operacion', desde: '2026-10-01', hasta: '2026-10-31', reemplaza: [{ id: 'roble-october', revision: 1 }], respondeDuda: null, ...correction } }] }; }
     return { text: 'La corrección quedó guardada para octubre; conservo aparte los compromisos de septiembre.' };
-  } }, { runtimeEnv: { BRIA_CHAT_MODEL: 'gpt-6-luna', BRIA_CHAT_REASONING_EFFORT: 'low' } });
+  } }, { runtimeEnv: { BRIA_CHAT_MODEL: 'claude-sonnet-5-5', BRIA_CHAT_REASONING_EFFORT: 'low' } });
 };
 
 test('a conversational correction survives a new service and changes the next morning without changing counters', async t => {
@@ -28,7 +28,7 @@ test('a conversational correction survives a new service and changes the next mo
   assert.deepEqual(fixture.operationalWrites, []);
   assert.equal(fixture.facts.find(row => row.id === 'roble-october').status, 'SUPERSEDED');
   assert.equal(fixture.facts.find(row => row.id === 'roble-september').status, 'ACTIVE');
-  assert.ok(fixture.requests.filter(row => row.phase !== 'morning').every(row => row.maxOutputTokens === 4800));
+  assert.ok(fixture.requests.filter(row => row.phase !== 'morning').every(row => row.maxOutputTokens === 2400));
   t.diagnostic(`Dry request bounds only (no provider calls): ${JSON.stringify(fixture.requests)}`);
 });
 

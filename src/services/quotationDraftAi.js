@@ -1,5 +1,5 @@
 import { AI_MODELS } from '../config/aiConfig.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { answerLabel, visibleSteps, visibleQuestions } from '../lib/commercialRequestForm.js';
 import { BRIEF_LABELS } from '../lib/whatsappProspectAgent.js';
 
@@ -185,8 +185,8 @@ export const applyModelDraft = (draft, catalog = [], { catalogItem, customItem }
   return { items, durationMonths, pending, reasons, summary: String(draft?.summaryForTeam || '').trim() };
 };
 
-/** Default transport: the governed OpenAI client. Tests inject their own `generate`. */
+/** Default transport: the governed Claude client. Tests inject their own `generate`. */
 export const generateQuotationDraft = async request => {
-  const result = await createOpenAIClient({ models: AI_MODELS }).generate(request);
+  const result = await createClaudeClient({ models: AI_MODELS }).generate(request);
   return { draft: parseModelDraft(result.text), model: result.model, requestId: result.requestId, usage: result.usage };
 };

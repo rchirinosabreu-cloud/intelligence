@@ -4,6 +4,7 @@ import { createBriaAgencyFactService } from '../../src/services/briaAgencyFactSe
 import { createTeamLoadService } from '../../src/services/teamLoadService.js';
 import { factKey } from '../../src/lib/briaAgencyFacts.js';
 import { createTaskLifecycleFixture } from './briaTaskLifecycleFixture.js';
+import { toolResults } from '../support/claudeConversation.js';
 
 export const DECISION_INVESTIGATION_QUESTIONS = [
   '¿Cómo ves las próximas publicaciones de la agencia? Investiga lo que pueda cambiar la decisión, compárame alternativas y recomiéndame el siguiente paso. Conserva el seguimiento hasta verificar la publicación. No prepares ni ejecutes cambios ni contactes a nadie.',
@@ -77,8 +78,8 @@ export const createDecisionInvestigationFixture = (ai, { initialTurns = [] } = {
   }) });
   const load = createTeamLoadService({ db: { teamMember: memberDb, task: taskDb }, rhythm, now: () => new Date('2026-10-24T17:00:00Z') });
   const fixture = createTaskLifecycleFixture({ generate: async request => {
-    for (const item of request.input || []) if (item.type === 'function_call_output' && !observed.some(row => row.callId === item.call_id)) {
-      observed.push({ callId: item.call_id, data: JSON.parse(item.output) });
+    for (const item of toolResults(request)) if (!observed.some(row => row.callId === item.tool_use_id)) {
+      observed.push({ callId: item.tool_use_id, data: JSON.parse(item.content) });
     }
     return ai.generate(request);
   } }, {

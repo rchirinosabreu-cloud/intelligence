@@ -93,7 +93,7 @@ test('Fireflies synchronization persists searchable data, JSON and two PDF artif
   const ai = {
     generate: async () => ({
       text: '```json\n{"executiveSummary":"Se acordó publicar el viernes.","participants":[{"name":"Ana","role":null}],"topics":["Campaña"],"decisions":["Publicar el viernes"],"actionItems":[{"task":"Publicar","owner":"Ana","dueDate":"2026-09-04","priority":"ALTA"}],"risks":[],"opportunities":[],"observerSignals":[]}\n```',
-      model: 'gpt-5.6-luna',
+      model: 'claude-sonnet-5-5',
       requestId: 'req-1'
     })
   };
@@ -119,7 +119,7 @@ test('Fireflies synchronization persists searchable data, JSON and two PDF artif
   assert.equal(writes.at(-1).data.status, 'READY');
   assert.equal(writes.at(-1).data.durationSeconds, 3600);
   assert.equal(writes.at(-1).data.executiveSummary, 'Se acordó publicar el viernes.');
-  assert.equal(writes.at(-1).data.aiModel, 'gpt-5.6-luna');
+  assert.equal(writes.at(-1).data.aiModel, 'claude-sonnet-5-5');
   assert.equal(writes.at(-1).data.storageProvider, 'RAILWAY');
   assert.match(writes.at(-1).data.summaryPdfStorageKey, /summary\.pdf$/);
   assert.match(writes.at(-1).data.analysisPdfStorageKey, /analysis\.pdf$/);

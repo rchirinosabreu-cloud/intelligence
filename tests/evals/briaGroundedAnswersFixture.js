@@ -8,6 +8,7 @@ import { createTeamLoadService } from '../../src/services/teamLoadService.js';
 import { getFinancialDashboard, getFinancialReceivablesLedger } from '../../src/controllers/financialController.js';
 import { listFinancialRecords } from '../../src/services/financialRecordService.js';
 import { listPayablesLedger } from '../../src/services/accountsPayableService.js';
+import { toolResults } from '../support/claudeConversation.js';
 
 export const GROUNDED_NOW = '2026-10-26T14:00:00.000Z';
 export const GROUNDED_QUESTIONS = [
@@ -114,9 +115,9 @@ export const createGroundedAnswersFixture = (ai, { initialTurns = [], maxCalls =
   }) });
   const load = createTeamLoadService({ db: { teamMember: memberDb, task: taskDb }, rhythm, now });
   const model = { generate: async original => {
-    for (const output of original.input || []) if (output.type === 'function_call_output') {
-      const call = calls.find(row => row.id === output.call_id);
-      if (call && !Object.hasOwn(call, 'result')) { call.result = JSON.parse(output.output); call.resultOrder = ++order; }
+    for (const output of toolResults(original)) {
+      const call = calls.find(row => row.id === output.tool_use_id);
+      if (call && !Object.hasOwn(call, 'result')) { call.result = JSON.parse(output.content); call.resultOrder = ++order; }
     }
     if (requests.length >= maxCalls) throw Object.assign(new Error('Fictional evaluation call limit reached before provider'), { code: 'EVAL_CALL_LIMIT' });
     const request = { ...original, maxOutputTokens: Math.min(original.maxOutputTokens || maxOutputTokens, maxOutputTokens) };

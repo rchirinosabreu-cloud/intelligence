@@ -6,7 +6,7 @@ import { prepareGovernedReview } from './aiGovernanceGate.js';
 import { summarizeAiCalls } from '../lib/aiUsage.js';
 import prisma from '../lib/prisma.js';
 import { createReviewAi } from './briaReviewBrain.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { getAIInstance } from './aiService.js';
 import { getContentPlanById } from './contentService.js';
 import { searchBriaMemory } from './briaMemoryService.js';
@@ -105,7 +105,7 @@ const presentEvidence = (item) => ({
   sourceKind: item.sourceKind || 'MEETING_MINUTE', sourceUrl: item.sourceUrl || null,
   content: cleanString(item.content, 1800), score: Number(item.score || 0)
 });
-const defaultAi = () => createReviewAi({ fallback: getAIInstance() || createOpenAIClient({ models: AI_MODELS }) });
+const defaultAi = () => createReviewAi({ base: getAIInstance() || createClaudeClient({ models: AI_MODELS }) });
 const subjectForFinding = (finding, plan) => {
   const item = (plan.items || plan.contentItems || []).find(({ id }) => String(id) === finding.itemId);
   return finding.field === 'plan'

@@ -125,9 +125,9 @@ test('a raw error code from the server is never shown to the team as the explana
 });
 
 test('the technical cause is shown in one short line the team can read', () => {
-  const line = formatReviewDiagnostic({ attempt: 3, at: '2026-09-21T14:02:00.000Z', code: 'OPENAI_TIMEOUT', status: 504, message: 'OpenAI superó el tiempo máximo de respuesta.', retry: false }, { maxAttempts: 3 });
+  const line = formatReviewDiagnostic({ attempt: 3, at: '2026-09-21T14:02:00.000Z', code: 'AI_TIMEOUT', status: 504, message: 'Claude superó el tiempo máximo de respuesta.', retry: false }, { maxAttempts: 3 });
   assert.match(line, /Intento 3 de 3/);
-  assert.match(line, /OPENAI_TIMEOUT/);
+  assert.match(line, /AI_TIMEOUT/);
   assert.match(line, /HTTP 504/);
   assert.match(line, /tiempo máximo/);
   assert.match(line, /09:02/);

@@ -1,7 +1,7 @@
 import { AI_MODELS } from '../config/aiConfig.js';
 import prisma from '../lib/prisma.js';
 import { createReviewAi } from './briaReviewBrain.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { getAIInstance } from './aiService.js';
 import { getGovernanceService } from './aiGovernanceService.js';
 import { prepareGovernedReview } from './aiGovernanceGate.js';
@@ -62,7 +62,7 @@ export const parseFix = (rawText, before) => {
   return { text, note: typeof parsed.note === 'string' ? parsed.note.trim().slice(0, 400) : '' };
 };
 
-const defaultAi = () => createReviewAi({ fallback: getAIInstance() || createOpenAIClient({ models: AI_MODELS }) });
+const defaultAi = () => createReviewAi({ base: getAIInstance() || createClaudeClient({ models: AI_MODELS }) });
 
 export const proposeFindingFix = async ({ planId, findingId, db = prisma, ai = defaultAi(), governance = getGovernanceService(), signal } = {}) => {
   const finding = await db.contentPlanReviewFinding.findFirst({ where: { id: findingId, planId } });

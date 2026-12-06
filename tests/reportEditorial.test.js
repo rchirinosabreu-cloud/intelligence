@@ -87,23 +87,23 @@ test('the editorial action plan contains its wide table inside the mobile scroll
   assert.equal(plan.find('tbody tr').length, report.narrative.editorial.recommendations.length);
 });
 
-test('production generation uses the editorial contract, dedicated economical model and records usage', async () => {
+test('production generation uses the editorial contract, a Claude model only and records usage', async () => {
   const report = reportFixture(); report.normalizedMetrics.readyForNarrative = true;
   report.normalizedMetrics.reviewHistory = [{ secret: 'HISTORY_NOT_FOR_PROMPT' }];
-  const previous = process.env.OPENAI_MODEL; process.env.OPENAI_MODEL = 'gpt-6-astra';
+  const previous = process.env.CLAUDE_MODEL_REPORT_NARRATIVE; process.env.CLAUDE_MODEL_REPORT_NARRATIVE = 'gpt-6-astra';
   let request;
-  const client = { generate: async options => { request = options; return { text: '```json\n' + JSON.stringify(responseFor(editorial.buildEditorialContext(report))) + '\n```', model: options.model, id: 'example-response', raw: { usage: { input_tokens: 100, output_tokens: 200, total_tokens: 300 } } }; } };
+  const client = { generate: async options => { request = options; return { text: '```json\n' + JSON.stringify(responseFor(editorial.buildEditorialContext(report))) + '\n```', model: options.model, id: 'example-response', usage: { input_tokens: 100, output_tokens: 200 } }; } };
   try {
     const narrative = await generateEvidenceNarrative(report, { client });
-    assert.equal(request.model, 'gpt-5.6-terra');
+    assert.equal(request.model, 'claude-opus-5-5');
     assert.ok(request.responseSchema.properties.sectionComments);
     assert.doesNotMatch(request.prompt, /HISTORY_NOT_FOR_PROMPT/);
     assert.match(request.prompt, /cliente sin formación técnica/);
     assert.match(request.prompt, /resultados de este período/);
     assert.equal(narrative.editorial.version, 1);
     assert.equal(narrative.generationMetadata.usage.totalTokens, 300);
-    await assert.rejects(generateEvidenceNarrative(report, { client: { generate: async () => ({ text: '{}', raw: { status: 'incomplete' } }) } }), /interrumpido/i);
-  } finally { if (previous === undefined) delete process.env.OPENAI_MODEL; else process.env.OPENAI_MODEL = previous; }
+    await assert.rejects(generateEvidenceNarrative(report, { client: { generate: async () => ({ text: '{}', incomplete: true }) } }), /interrumpido/i);
+  } finally { if (previous === undefined) delete process.env.CLAUDE_MODEL_REPORT_NARRATIVE; else process.env.CLAUDE_MODEL_REPORT_NARRATIVE = previous; }
 });
 
 test('a Facebook distribution observation can explain its explicit Instagram origin', () => {

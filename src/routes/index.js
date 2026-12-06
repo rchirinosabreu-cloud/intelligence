@@ -407,7 +407,8 @@ router.get('/general-chat', flowController.listGeneral);
 router.post('/general-chat', flowController.addGeneral);
 
 // Proxies
-router.post('/openai/v1/chat/completions', requireModulePermission('manager'), proxyController.openaiProxy);
+router.post('/ai/completions', requireModulePermission('manager'), proxyController.aiCompletion);
+router.post('/ai/transcriptions', requireModulePermission('minutas'), upload.single('file'), proxyController.aiTranscription);
 router.post('/fireflies/graphql', requireModulePermission('minutas'), proxyController.firefliesProxy);
 router.use('/report-pdf', requireModulePermission('minutas'), reportPdfRouter);
 router.use('/minutes', requireModulePermission('minutas'), minutesRouter);

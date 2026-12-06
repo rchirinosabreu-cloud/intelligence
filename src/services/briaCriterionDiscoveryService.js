@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { canValidateClientCriterion, criterionError } from '../lib/briaClientCriteria.js';
 import { criterionContext } from './briaClientCriterionService.js';
-import { createOpenAIClient } from './openAIClient.js';
+import { createClaudeClient } from './claudeClient.js';
 import { collectCriterionSources, discoveryHash, criterionSourceBatches, buildCriterionDiscoveryRequest, parseCriterionSuggestions, hashDiscoveryValue, normalizedCriterion, DISCOVERY_VERSION } from './briaCriterionDiscoveryContract.js';
 
 const LEASE_MS = 120000;
@@ -21,7 +21,7 @@ const publicStatus = row => row ? { state: row.state === 'RUNNING' && Date.now()
 const evidenceKey = proposal => hashDiscoveryValue({ scope: proposal.scope, plan: proposal.scope === 'PLAN' ? proposal.sourcePlanId : null,
   category: proposal.category, sources: proposal.provenance.evidence.map(e => [e.id, e.sourceHash]).sort() });
 
-export const createCriterionDiscoveryService = ({ db = prisma, generate = async ({ sources, criteria, signal }) => createOpenAIClient().generate(buildCriterionDiscoveryRequest(sources, criteria, signal)), timeoutMs = 90000 } = {}) => ({
+export const createCriterionDiscoveryService = ({ db = prisma, generate = async ({ sources, criteria, signal }) => createClaudeClient().generate(buildCriterionDiscoveryRequest(sources, criteria, signal)), timeoutMs = 90000 } = {}) => ({
   async status({ planId, actorUserId }) {
     const { plan } = await criterionContext(db, planId, actorUserId);
     return publicStatus(await db.clientCriterionDiscovery.findUnique({ where: { clientId: plan.clientId } }));

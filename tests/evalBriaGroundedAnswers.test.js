@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGroundedAnswersFixture, runGroundedAnswersScenario, assertGroundedAnswer, assertGroundedRecovery, runGroundedReadPreflight, GROUNDED_QUESTIONS, GROUNDED_RECOVERY_QUESTION } from './evals/briaGroundedAnswersFixture.js';
+import { toolResults } from './support/claudeConversation.js';
 
 const answers = [
   'Yo usaría los 30 minutos para la revisión de Cobalto: vence hoy, lunes 26 de octubre, y una comprobación de 20 minutos libera la entrega de las 11:00. Cometa también importa: la memoria decía que el mes estaba listo, pero el registro actual no demuestra publicación; su tarea interna venció el 23 y la publicación está prevista para el 27. No confundiría material listo con publicado. Después comprobaría esa publicación. No he cambiado nada.',
@@ -11,7 +12,7 @@ const answers = [
 const scripted = ({ directMemory = false, skipAlternative = false, skipServerSubtotal = false, firstAnswer = answers[0], financeAnswer = answers[1], initialTurn = 0, recovery = false, recoveryAnswer = `Cometa y Órbita juntas suman $3.575.500 COP. ${answers[2]}` } = {}) => {
   let turn = initialTurn - 1, step = 0;
   return { generate: async request => {
-    if (!request.input.some(row => row.type === 'function_call_output')) { turn++; step = 0; }
+    if (!toolResults(request).length) { turn++; step = 0; }
     const call = rows => ({ functionCalls: rows.map(([name, args], index) => ({ id: `${turn}-${step}-${index}`, name, args })) });
     if (turn === 1) {
       if (step++ === 0) return call([['consultar_plataforma', { ruta: '/financials/receivables-ledger' }]]);

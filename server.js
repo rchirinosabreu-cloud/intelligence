@@ -116,7 +116,7 @@ app.get('/api/health/ai', (_req, res) => {
 app.use('/api', (req, res, next) => (isMediaDelivery(req) ? mediaRateLimiter(req, res, next) : next()));
 app.use('/api/public', publicRateLimiter);
 app.use('/api/quotations/public', publicRateLimiter);
-app.use('/api/openai', aiRateLimiter);
+app.use('/api/ai', aiRateLimiter);
 app.use('/api/fireflies', aiRateLimiter);
 app.use('/api', apiRateLimiter);
 
@@ -215,7 +215,7 @@ async function bootstrap() {
     const fullCatalog = hasFullAgencyCatalog(agencyProfile.modules);
     const originalAgency = !isAgencyInstallation();
     // 1. System Checklist & Configuration
-    const ESSENTIAL_KEYS = ['DATABASE_URL', 'JWT_SECRET', ...(fullCatalog ? ['OPENAI_API_KEY'] : [])];
+    const ESSENTIAL_KEYS = ['DATABASE_URL', 'JWT_SECRET', ...(fullCatalog ? ['ANTHROPIC_API_KEY'] : [])];
     const missingKeys = ESSENTIAL_KEYS.filter(key => !process.env[key]);
 
     if (missingKeys.length > 0) {
@@ -240,10 +240,10 @@ async function bootstrap() {
         const client = fullCatalog || has('minutas') || has('parrillas') ? await initialize() : null;
         if (client) {
             const health = getAIHealth();
-            console.log(`[Service: AI] OpenAI operativo (${health.model}, ${health.latencyMs}ms).`);
+            console.log(`[Service: AI] Claude operativo (${health.model}, ${health.latencyMs}ms).`);
         } else {
             const health = getAIHealth();
-            console.warn(`[Service: AI] OpenAI no está operativo (${health.error || health.status}).`);
+            console.warn(`[Service: AI] Claude no está operativo (${health.error || health.status}).`);
             console.info("[Service: AI] El servidor continuará sin capacidades de IA activas.");
         }
     } catch (aiError) {

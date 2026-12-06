@@ -31,7 +31,7 @@ export const PLATFORM_EXCLUDED = [
   { match: /^\w+ \/team-chat\/(events|channels\/:id\/uploads|messages\/:messageId\/attachments)/, reason: 'flujo en vivo y archivos del chat' },
   { match: /^\w+ \/bria(\/|$)/, reason: 'es la propia Bria' },
   { match: /^\w+ \/vault(\/|$)/, reason: 'la bóveda tiene su propio camino conversacional y nunca pasa valores por el modelo' },
-  { match: /^\w+ \/(client-errors|auth\/me|openai|fireflies|report-pdf)(\/|$)/, reason: 'interno de la plataforma' },
+  { match: /^\w+ \/(client-errors|auth\/me|ai|fireflies|report-pdf)(\/|$)/, reason: 'interno de la plataforma' },
   { match: /^\w+ \/push(\/|$)/, reason: 'suscripciones del dispositivo' },
   { match: /^POST \/content\/media-ticket$/, reason: 'pase de reproducción de videos: lo pide la pantalla para su reproductor y no abre nada que la sesión no abra ya' },
   { match: /^\w+ \/incident-reports(\/|$)/, reason: 'un reporte de incidente de seguridad se escribe en su diálogo y nunca pasa por un proveedor de IA' },

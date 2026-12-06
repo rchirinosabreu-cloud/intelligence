@@ -19,8 +19,8 @@ if (!output) throw new Error('Falta BRIA_EVAL_OUTPUT.');
 const config = await loadCaseEvalConfig({ load: async () => { throw new Error('Inyecta solo credencial y modelo.'); } });
 const { AI_MODELS } = await import('../src/config/aiConfig.js');
 const usage = [], results = [];
-const ai = await createCaseEvalProvider({ apiKey: config.OPENAI_API_KEY, models: AI_MODELS, usage, fetchImpl: (url, init) => {
-  if (String(url) !== 'https://api.openai.com/v1/responses') throw new Error('Solo proveedor real; sin otras salidas.');
+const ai = await createCaseEvalProvider({ apiKey: config.ANTHROPIC_API_KEY, models: AI_MODELS, usage, fetchImpl: (url, init) => {
+  if (!String(url).startsWith('https://api.anthropic.com/v1/messages')) throw new Error('Solo proveedor real; sin otras salidas.');
   return fetch(url, init);
 } });
 const instant = new Date('2026-10-26T15:30:00Z');
@@ -101,7 +101,7 @@ for (let repeat = 1; repeat <= repetitions; repeat++) for (const scenario of sce
       const a = await runWithAiContext({ actorId: f.user.id, module: 'bria', route: 'MAINTENANCE FICTIONAL PLATFORM CAPABILITIES' }, () => f.send(question));
       check(a);
     }
-  } catch (error) { entry.pass = false; entry.failures.push(String(error.message).replaceAll(config.OPENAI_API_KEY, '[REDACTADO]')); }
+  } catch (error) { entry.pass = false; entry.failures.push(String(error.message).replaceAll(config.ANTHROPIC_API_KEY, '[REDACTADO]')); }
   Object.assign(entry, { turns: f.traces, calls: f.calls, created: f.created, apiReads: f.apiReads });
   results.push(entry);
   await writeFile(output, JSON.stringify({ fictional: true, model: AI_MODELS.chat, results, usage }, null, 2));

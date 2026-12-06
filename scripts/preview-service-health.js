@@ -20,7 +20,7 @@ const SCENARIOS = {
     meta: { status: 'NOT_CONFIGURED', message: 'Falta el token del usuario del sistema de Meta.' }
   },
   problemas: {
-    openai: { status: 'WARN', message: '3 minutas esperan a que la IA vuelva a atender.' },
+    claude: { status: 'WARN', message: '3 minutas esperan a que la IA vuelva a atender.' },
     fireflies: { status: 'FAIL', critical: true, errorCode: 'AUTH', message: 'Fireflies rechazó la clave: hay que revisarla.' },
     'google-calendar': { status: 'WARN', message: 'Pide volver a conectarse: diseno@brainstudioagencia.com.' },
     email: { status: 'FAIL', errorCode: 'TIMEOUT', message: 'No respondió a tiempo.' },
@@ -30,6 +30,7 @@ const SCENARIOS = {
 
 const OK_MESSAGES = {
   database: 'Responde con normalidad.',
+  claude: 'Responde con normalidad.',
   openai: 'Responde con normalidad.',
   fireflies: 'Responde con normalidad.',
   'google-calendar': '2 cuentas conectadas y sincronizando.',
@@ -72,7 +73,7 @@ const seed = (db, scenario) => {
       const checkedAt = new Date(now - age * MIN);
       let outcome = { status: 'OK', message: OK_MESSAGES[service.id], latencyMs: 150 };
       // Una caída corta de OpenAI hace nueve horas, para que el historial cuente algo.
-      if (service.id === 'openai' && age > 8.5 * 60 && age < 9.5 * 60) outcome = { status: 'FAIL', errorCode: 'HTTP_503', message: 'El proveedor tiene una falla de su lado.' };
+      if (service.id === 'claude' && age > 8.5 * 60 && age < 9.5 * 60) outcome = { status: 'FAIL', errorCode: 'HTTP_503', message: 'El proveedor tiene una falla de su lado.' };
       const current = SCENARIOS[scenario][service.id];
       if (current?.status === 'NOT_CONFIGURED') outcome = current;
       if (scenario === 'problemas' && service.id === 'fireflies' && age < 50) outcome = current;

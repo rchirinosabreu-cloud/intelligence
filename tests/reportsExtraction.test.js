@@ -2,35 +2,23 @@ import test from 'node:test';
 import './syntheticAiGovernance.fixture.js';
 import assert from 'node:assert';
 import {
-    extractMetricsWithOpenAI,
+    extractMetricsWithAI,
     filterExtractedTopContentRows,
     validateAndCleanSourceExtraction,
     mergeSourceMetricsIntoAccumulator,
     finalizeNormalizedMetrics
 } from '../src/services/reportVisionService.js';
 
-test('OpenAI vision extraction sends image input and structured output schema', async () => {
-    const originalFetch = globalThis.fetch;
-    const originalApiKey = process.env.OPENAI_API_KEY;
-    process.env.OPENAI_API_KEY = 'mock-openai-key';
-    let requestBody;
-    globalThis.fetch = async (_url, options) => {
-        requestBody = JSON.parse(options.body);
-        return new Response(JSON.stringify({
-            output_text: JSON.stringify({ metrics: [], screenType: 'UNKNOWN' })
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    };
-
-    try {
-        const result = await extractMetricsWithOpenAI(Buffer.from('mock-image'), 'image/png');
-        assert.deepEqual(result.metrics, []);
-        assert.strictEqual(requestBody.text.format.type, 'json_schema');
-        assert.match(requestBody.input[0].content[1].image_url, /^data:image\/png;base64,/);
-        assert.strictEqual(requestBody.input[0].content[1].type, 'input_image');
-    } finally {
-        globalThis.fetch = originalFetch;
-        process.env.OPENAI_API_KEY = originalApiKey;
-    }
+test('vision extraction sends the image and the structured output schema to Claude', async () => {
+    let request;
+    const client = { generate: async options => { request = options; return { text: JSON.stringify({ metrics: [], screenType: 'UNKNOWN' }) }; } };
+    const result = await extractMetricsWithAI(Buffer.from('mock-image'), 'image/png', {}, { client });
+    assert.deepEqual(result.metrics, []);
+    assert.strictEqual(request.responseSchema.type, 'object');
+    const image = request.input[0].content[0];
+    assert.strictEqual(image.type, 'image');
+    assert.deepEqual({ type: image.source.type, media_type: image.source.media_type }, { type: 'base64', media_type: 'image/png' });
+    assert.strictEqual(image.source.data, Buffer.from('mock-image').toString('base64'));
 });
 
 test('Vision Extraction Service - Math Validation and Consolidation', async (t) => {

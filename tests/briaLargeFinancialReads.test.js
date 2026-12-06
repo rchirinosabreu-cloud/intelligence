@@ -4,6 +4,7 @@ import { createBriaPlatformClient, PLATFORM_RESPONSE_LIMIT } from '../src/lib/br
 import { createBriaPlatformTools } from '../src/services/briaPlatformTools.js';
 import { runAssistant } from '../src/lib/briaAssistant.js';
 import { unsupportedFigures } from '../src/lib/briaFigures.js';
+import { toolResults, toolUses } from './support/claudeConversation.js';
 
 const route = '/financials/receivables-ledger?year=2026';
 const ledger = {
@@ -88,7 +89,7 @@ test('the assistant answers a total and a subtotal from large native reads witho
       { name: 'actualizar_seguimiento', allowed: () => true, parameters: {}, run: async () => assert.fail('no write requested') }],
     ai: { generate: async request => {
       if (step++ === 0) return { functionCalls: [{ id: 'total', name: 'consultar_plataforma', args: { ruta: route } }, { id: 'subset', name: 'consultar_plataforma', args: { ruta: route, idsParaSumar: ['last'] } }] };
-      outputs.push(...request.input.filter(row => row.type === 'function_call_output').map(row => JSON.parse(row.output)));
+      outputs.push(...toolResults(request).map(row => JSON.parse(row.content)));
       assert.equal(outputs.length, 2);
       assert.deepEqual([receipt(outputs[0])?.importe, receipt(outputs[1], ['last'])?.importe], ['301.00', '200.75']);
       assert.ok(outputs.every(row => JSON.stringify(row).length < PLATFORM_RESPONSE_LIMIT + 6000));

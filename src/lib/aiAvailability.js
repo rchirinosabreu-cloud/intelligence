@@ -3,11 +3,12 @@
 // real chance, and burning attempts against a wall loses minutes permanently.
 const UNAVAILABLE_CODES = new Set([
   'credit_balance_exhausted',
-  'insufficient_quota',
-  'rate_limit_exceeded',
-  'server_error',
-  'OPENAI_TIMEOUT',
-  'OPENAI_NOT_CONFIGURED',
+  'rate_limit_error',
+  'overloaded_error',
+  'api_error',
+  'billing_error',
+  'AI_TIMEOUT',
+  'AI_NOT_CONFIGURED',
   'ECONNRESET',
   'ECONNREFUSED',
   'ETIMEDOUT',
@@ -15,7 +16,7 @@ const UNAVAILABLE_CODES = new Set([
   'ENOTFOUND',
   'UND_ERR_CONNECT_TIMEOUT'
 ]);
-const UNAVAILABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const UNAVAILABLE_STATUSES = new Set([429, 500, 502, 503, 504, 529]);
 
 export const isProviderUnavailable = (error) => {
   if (!error || typeof error !== 'object') return false;

@@ -38,7 +38,7 @@ const GeneralSummary = ({ files, content, reportMeta }) => {
       // Use the template from utils
       const prompt = SUMMARY_PROMPT_TEMPLATE.replace('{{CONTENT}}', combinedPrompt);
 
-      console.log(`[GeneralSummary] Sending prompt to OpenAI. Total length: ${prompt.length}`);
+      console.log(`[GeneralSummary] Sending prompt to the AI. Total length: ${prompt.length}`);
 
       const systemPrompt = `Actúa como un Secretario Ejecutivo de Alta Gerencia. Sintetiza la reunión con foco en ejecución.
 Es obligatorio responder en JSON siguiendo estrictamente la estructura solicitada, profundizando en:

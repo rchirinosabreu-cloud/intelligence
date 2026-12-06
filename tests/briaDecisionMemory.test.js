@@ -59,7 +59,7 @@ test('Bria reads what she proposed, what was decided, why, and what happened', (
   assert.match(state.text, /siguen sin respuesta: «Revisar la carga de Laura»/);
   assert.match(state.text, /pregunta de pasada cómo salió: «Mover dos tareas de Brayan a Camila»/);
   const message = decisionMemoryMessage(state);
-  assert.equal(message.role, 'developer');
+  assert.equal(message.role, 'platform');
   assert.match(message.content, /no vuelvas a proponer lo que ya se descartó/);
   assert.equal(decisionMemoryMessage(decisionMemory({ today: TODAY })), null, 'sin nada anotado no se dice nada');
 });

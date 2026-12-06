@@ -6,7 +6,7 @@ const root=new URL('../',import.meta.url).href;
 if(!process.env.BRIA_EVALUATOR_ID || !process.env.BRIA_EVALUATION_OUTPUT) throw new Error('Indica BRIA_EVALUATOR_ID y BRIA_EVALUATION_OUTPUT.');
 const config=await loadResearchConfig(process.env.BRIA_PROJECT_ENV || '.env');
 Object.assign(process.env,config,{NODE_ENV:'production'});
-const {createOpenAIClient}=await import(root+'src/services/openAIClient.js');
+const {createClaudeClient}=await import(root+'src/services/claudeClient.js');
 const {runAssistant}=await import(root+'src/lib/briaAssistant.js');
 const {briaAssistantTools}=await import(root+'src/services/briaAssistantTools.js');
 const {runWithAiContext}=await import(root+'src/lib/aiRequestContext.js');
@@ -34,12 +34,12 @@ const baseTools=briaAssistantTools.filter(t=>['buscar_cliente','parrilla_de_clie
 const schema={type:'object',properties:{consulta:{type:'string'},id:{type:'string'},desde:{type:'integer'}}};
 baseTools.push({name:'buscar_memoria_de_agencia',description:'Busca antecedentes documentales; solo evidencia histórica.',parameters:schema,allowed:()=>true,run:async()=>({data:[{id:'historic-fiction',titulo:'Brief ficticio 2024',fecha:'2024-05-12',excerpt:'Propuesta de 4 reels; vigencia por confirmar.'}]})},{name:'leer_documento_de_agencia',description:'Lee un antecedente ya encontrado.',parameters:schema,allowed:()=>true,run:async()=>({data:{id:'historic-fiction',fecha:'2024-05-12',excerpt:'Propuesta comercial ficticia: cuatro reels al mes. No consta firma, aprobación ni pago.',nextOffset:null}})});
 const results=[];
-for(const model of ['gpt-5.6-luna','gpt-6-luna','gpt-6.1-sol','gpt-6-astra']){
- const provider=createOpenAIClient({apiKey:config.OPENAI_API_KEY});
+for(const model of ['claude-haiku-5-5','claude-sonnet-5-5','claude-opus-5-5']){
+ const provider=createClaudeClient({apiKey:config.ANTHROPIC_API_KEY});
  for(let repeat=0;repeat<2;repeat++)for(const item of cases){
   const calls=[],toolCalls=[];const start=Date.now();
   const tools=baseTools.map(tool=>({...tool,run:async args=>{toolCalls.push({name:tool.name,args});return tool.run(args);}}));
-  const ai={generate:async request=>{const before=Date.now();const response=await provider.generate({...request,model,reasoningEffort:model==='gpt-5.6-luna'?'none':'low',maxOutputTokens:4800,promptCacheKey:'bria-fiction-eval-v1',safetyIdentifier:'bria-fiction-eval'});calls.push({model:response.model,usage:response.usage,latencyMs:Date.now()-before});return response;}};
+  const ai={generate:async request=>{const before=Date.now();const response=await provider.generate({...request,model,reasoningEffort:'low',maxOutputTokens:4800,promptCacheKey:'bria-fiction-eval-v1',safetyIdentifier:'bria-fiction-eval'});calls.push({model:response.model,usage:response.usage,latencyMs:Date.now()-before});return response;}};
   try{
    const answer=await runWithAiContext({actorId:user.userId,module:'bria',route:'MAINTENANCE FICTIONAL MODEL COMPARISON'},()=>runAssistant({...item,user,person,tools,ai,today:'2026-10-07'}));
    results.push({model,repeat,case:item.id,latencyMs:Date.now()-start,calls,toolCalls,requiredTools:item.required,toolGate:item.required.every(name=>answer.toolsUsed.includes(name)),answer});

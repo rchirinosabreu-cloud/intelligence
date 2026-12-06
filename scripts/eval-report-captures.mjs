@@ -59,7 +59,7 @@ async function loadAPIEnvironment() {
   // Select only API settings: never load DATABASE_URL or initialize persistence.
   const contents = await fs.readFile('.env', 'utf8').catch(error => error.code === 'ENOENT' ? '' : Promise.reject(error));
   const local = parseEnv(contents);
-  for (const key of ['OPENAI_API_KEY', 'OPENAI_MODEL', 'OPENAI_MODEL_VISION', 'OPENAI_MODEL_REPORT_VISION']) {
+  for (const key of ['ANTHROPIC_API_KEY', 'CLAUDE_MODEL', 'CLAUDE_MODEL_VISION', 'CLAUDE_MODEL_REPORT_VISION']) {
     if (!process.env[key] && local[key]) process.env[key] = local[key];
   }
 }
@@ -80,7 +80,7 @@ export async function main(argv = process.argv.slice(2)) {
     return;
   }
   await loadAPIEnvironment();
-  if (!process.env.OPENAI_API_KEY) throw new Error('Falta OPENAI_API_KEY.');
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('Falta ANTHROPIC_API_KEY.');
   await fs.mkdir(args.out, { recursive: true });
   // Refuse accidental repeated paid runs into an existing output folder.
   for (const file of files) {
@@ -111,7 +111,7 @@ export async function main(argv = process.argv.slice(2)) {
           referenceChecks: evaluateObservationReferences(cleaned.observations, references[file.id] || [])
         };
       } catch (error) {
-        const safeMessage = String(error?.message || error).split(process.env.OPENAI_API_KEY).join('[REDACTED]');
+        const safeMessage = String(error?.message || error).split(process.env.ANTHROPIC_API_KEY).join('[REDACTED]');
         result = { sourceId: file.id, client: file.client, title: file.title, status: 'FAILED', durationMs: Date.now() - started, error: safeMessage };
       }
       results[index] = result;
@@ -129,7 +129,7 @@ export async function main(argv = process.argv.slice(2)) {
   const summary = {
     scope: 'Real vision extraction, local files only. No production DB, narrative generation or publication.',
     referenceStatus: args.references ? 'LOCAL_REFERENCES; selected checkpoints, not complete accuracy certification' : 'NOT_PROVIDED; no accuracy checkpoints evaluated',
-    reportPeriod, extractorHash, model: results.find(result => result.extracted?.extractionMetadata?.model)?.extracted.extractionMetadata.model || process.env.OPENAI_MODEL_REPORT_VISION || process.env.OPENAI_MODEL_VISION || process.env.OPENAI_MODEL || null,
+    reportPeriod, extractorHash, model: results.find(result => result.extracted?.extractionMetadata?.model)?.extracted.extractionMetadata.model || process.env.CLAUDE_MODEL_REPORT_VISION || process.env.CLAUDE_MODEL_VISION || process.env.CLAUDE_MODEL || null,
     usage: { responsesWithUsage: usages.length, inputTokensKnown: knownTokens('inputTokens'), outputTokensKnown: knownTokens('outputTokens'), totalTokensKnown: knownTokens('totalTokens'), cachedInputTokensKnown: knownTokens('cachedInputTokens') },
     requested: files.length, extracted: results.filter(result => result.status === 'EXTRACTED').length,
     failed: results.filter(result => result.status === 'FAILED').length,

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as assistant from '../src/lib/briaAssistant.js';
 import { createBriaPlatformTools } from '../src/services/briaPlatformTools.js';
+import { toolResults, toolUses } from './support/claudeConversation.js';
 
 const now = new Date('2026-10-27T02:30:00Z'); // Aún es lunes en Bogotá.
 const today = '2026-10-26';
@@ -20,7 +21,7 @@ test('tool date context distinguishes today from future and never treats an ISO 
     tools: [{ name: 'consultar_fechas', allowed: () => true, parameters: {}, run: async () => ({ data }) }],
     ai: { generate: async request => {
       if (step++ === 0) return { functionCalls: [{ id: 'dates', name: 'consultar_fechas', args: {} }] };
-      const output = JSON.parse(request.input.find(row => row.type === 'function_call_output').output);
+      const output = JSON.parse(toolResults(request)[0].content);
       assert.equal(output.contextoTemporal.hoy, today);
       assert.equal(output.contextoTemporal.zonaHoraria, 'America/Bogota');
       assert.deepEqual(output.contextoTemporal.fechas, {

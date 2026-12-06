@@ -30,7 +30,9 @@ test('la política de datos cumple el contenido mínimo del Decreto 1074 de 2015
     ]) {
         assert.ok(page.includes(expected), `Falta en la política: ${expected}`);
     }
-    assert.match(PRIVACY_POLICY_VERSION, /^2\.32 · 2026-12-04$/);
+    assert.match(PRIVACY_POLICY_VERSION, /^2\.33 · 2026-12-05$/);
+    // 5 de diciembre de 2026: la inteligencia artificial de la plataforma es la de Anthropic; OpenAI queda en el dictado y la memoria de reuniones.
+    assert.match(page, /modelos de inteligencia artificial de Anthropic \(Claude\)/); assert.match(page, /No genera las respuestas ni los análisis de la plataforma/);
     // 4 de diciembre de 2026: las notas de voz de prospectos que autorizaron se transcriben con OpenAI.
     assert.match(page, /notas de voz de prospectos que autorizaron/); assert.match(page, /el audio se envía a OpenAI, el mismo servicio del dictado, solo para transcribirlo/);
     // 21 de noviembre de 2026: la respuesta rápida de Bria en voz nombra a Anthropic como encargado.
@@ -89,7 +91,7 @@ test('la política cita los artículos que de verdad dicen lo que afirma', async
 
 test('la política nombra a los proveedores que de verdad reciben datos y el uso de IA', async () => {
     const page = await read('src/components/public/PrivacyPolicy.jsx');
-    for (const provider of ['Railway', 'OpenAI', 'Google', 'Fireflies']) assert.ok(page.includes(provider), `Falta el proveedor ${provider}`);
+    for (const provider of ['Railway', 'Anthropic', 'OpenAI', 'Google', 'Fireflies']) assert.ok(page.includes(provider), `Falta el proveedor ${provider}`);
     assert.match(page, /no usa la información enviada para entrenar/);
     assert.match(page, /Supervisión humana/);
     assert.match(page, /no vende ni alquila datos personales/);
